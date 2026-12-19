@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controller+ local game</title><link rel="stylesheet" href="/style.css">
+<main><header><small>Controller+ · Local example</small><h1 id="title">Connecting…</h1><p id="hint"></p></header>
+<div class="layout"><section><div id="stage"><canvas id="game" width="900" height="560"></canvas></div>
+<p id="score" aria-live="polite"></p></section><aside><h2>Scan to join</h2>
+<img id="qr" width="224" height="224" alt="Player invitation QR"><a id="join">Open phone controller</a>
+<p>Connect two phones to the same Wi-Fi as this computer.</p><ol id="roster"></ol>
+<p class="note">Reopen the current invitation in the same phone tab to resume. To free a seat, type <code>remove p1</code> in the server terminal.</p></aside></div></main>
+<script type="module" src="/game.mjs"></script></html>

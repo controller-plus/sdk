@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(controller_plus_native_session_example C CXX)
+set(CONTROLLER_PLUS_SDK "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "SDK source directory")
+add_subdirectory("${CONTROLLER_PLUS_SDK}/integrations/native-session" session)
+add_executable(dot_catch game.c)
+set_target_properties(dot_catch PROPERTIES C_STANDARD 99 LINKER_LANGUAGE CXX)
+target_link_libraries(dot_catch PRIVATE controller_plus_session_static)

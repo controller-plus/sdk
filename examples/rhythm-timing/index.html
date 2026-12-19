@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tap with the beat</title>
+<style>body{max-width:48rem;margin:2rem auto;padding:0 1rem;font:18px/1.5 system-ui;background:#17171d;color:#eee}img{width:240px;max-width:100%}button,input{font:inherit;padding:.5rem}output{display:block;white-space:pre-wrap;margin-top:1rem}</style>
+<h1>Tap with the beat</h1>
+<p>Scan to join. Press Tap on your phone with each of the sixteen beats.</p>
+<img src="/qr.svg" alt="Scan to join the rhythm example">
+<p><label>Timing correction in milliseconds <input type="number" value="0" min="-250" max="250" step="5"></label></p>
+<button>Start the beat</button><output aria-live="polite"></output>
+<script type="module" src="/client.mjs"></script></html>

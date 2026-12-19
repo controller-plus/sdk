@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"ControllerPlusAPI",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"ControllerPlusAPI",
+  "parent":{
+    "name":"Controller+",
+    "path":"folders/Controller+.yy",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

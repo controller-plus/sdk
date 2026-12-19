@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Maven manifest for consumers and CI. It builds the library jar only; the sample and the tests are built by build.sh.
+     Not run in the environment that produced the tested build (no Maven there): build.sh is what was tested. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>plus.controller</groupId>
+  <artifactId>controller-plus-host</artifactId>
+  <version>0.23.0</version>
+  <packaging>jar</packaging>
+  <name>Controller+ host client for the JVM</name>
+  <description>Phones as game controllers for Java games: seats by stable player id, counted presses, private views and feedback.</description>
+  <licenses>
+    <license>
+      <name>Controller+ SDK Integration License, version 0.1</name>
+      <comments>See the included LICENSE.md. It permits using and modifying the SDK in games, including commercial games, under the terms stated there.</comments>
+    </license>
+  </licenses>
+
+  <properties>
+    <maven.compiler.release>11</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <version>2.15.0</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>11</release>
+          <proc>none</proc>
+          <compilerArgs>
+            <arg>-Xlint:all</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

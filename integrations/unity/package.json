@@ -1,0 +1,35 @@
+{
+  "name": "plus.controller.input",
+  "version": "0.23.0",
+  "displayName": "Controller+ Input",
+  "description": "Phone controllers and private phone views through Unity Input System.",
+  "unity": "2021.3",
+  "dependencies": {
+    "com.unity.inputsystem": "1.7.0"
+  },
+  "samples": [
+    {
+      "displayName": "Phone Dots",
+      "description": "Open PhoneDotsScene and press Play. It opens a room and shows a join code and QR; each phone moves one box with the left stick and counts presses of the bottom face button. Reads a developer host session file instead when you supply one.",
+      "path": "Samples~/PhoneDots"
+    },
+    {
+      "displayName": "Add phones to an existing game",
+      "description": "PhoneSeats.cs: one component for a game you already have. Stable seat IDs, one phone's controls, and rumble or a sound cue on one phone. Does not change your input or scenes.",
+      "path": "Samples~/ExistingGame"
+    }
+  ],
+  "documentationUrl": "https://controller.plus/docs/unity.html",
+  "changelogUrl": "https://controller.plus/docs/changelog.html",
+  "keywords": [
+    "input",
+    "gamepad",
+    "phone",
+    "multiplayer"
+  ],
+  "author": {
+    "name": "Controller+"
+  },
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md"
+}

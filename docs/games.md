@@ -1,0 +1,80 @@
+# Demo games
+
+The SDK includes games and controller playgrounds. Each works with one player; games that need teammates add computer players or a solo puzzle. Game modules contain rules and phone views. Your host supplies the room, player roster and shared display.
+
+
+| Game ID | Players | Phone controls |
+| --- | --- | --- |
+| `racket-demo` | 1 | Aim at wall targets, swing for power, and keep a rally going with motion, keys or a stick. |
+| `gamepad-demo` | 1–4 | [A 3D island toy](gamepad-demo.md): each player's controller drawing lights up control by control, with a beach ball and goals. |
+| `shooter-demo` | 1 | The phone is a light gun, held like a gun: three shots line it up with the screen, then shoot cans off a fence and keep them in the air. Motion, the aim glass, keys or a stick. |
+| `plane-demo` | 1 | Flight or gamepad, tilt, throttle, live attitude. An endless trail of rings, named loops and rolls, fireworks; assisted, no timer or game over. |
+| `car-demo` | 1 | Wheel or gamepad: tilt to steer a little car down an endless desert road, with boost pads, jump ramps, drifts and nitro. No score or goals. |
+| `run-and-gun-demo` | 1 | [A first-person shooter in a western town](run-and-gun-demo.md): held like a gun, the phone aims and fires while a stick under the other thumb walks; the crosshair stays in the middle and the view follows the phone. Outlaw boards flip up all round and fire if you are slow; stars to grab, tumbleweeds to shoot or step away from, more help with every shot. |
+| `bumper-circuit` | 1–8 | Wheel or gamepad kart race on a twisty circuit: rocket starts, drift boosts, slipstream, CPU racers and catch-up. |
+| `sky-slalom` | 1–4 | Flight or gamepad, throttle, attitude display. A race through 24 rings above a city at dusk, against CPU pilots or split screen. |
+| `orbit-crew` | 1–6 | Gamepad: fly, FIRE (the ship aims for you), SHIELD knocks enemy shots back, DASH. Three waves, then the mothership. |
+| `midnight-table` | 1–8 | A covered role screen, then point at your suspect; the most-pointed player is out. Surface or gamepad. |
+| `ink-heist` | 1–8 | Pick a word, draw it on the phone, or type guesses while letters appear. Surface or gamepad. |
+| `signal-vault` | 1–6 | Private clues, a PIN-style code pad that shows which dials were right, and a shared hold. Surface or gamepad. |
+| `rally-court` | 1–4 | The phone is the racket: its face aims, a swing hits; keys and gamepad too. |
+
+
+## Choose and run a round
+
+Import `GAMES`, `GAME_LIST`, `createGame` and `restoreGame` from `@controller-plus/sdk/games`, or `/sdk/examples/games/index.mjs` in a browser. `createGame(id, players, seed, options = {})` returns `{ module, state }`. Players need `id` and `name`; the function checks the game's player-count limits. `GAME_LIST` contains the definitions; `GAMES[id]` supplies the module.
+
+With an existing direct `host` and at least one connected phone:
+
+<!-- example: demo-game -->
+```js
+import { createGame } from '@controller-plus/sdk/games';
+const players = host.state().room.players.filter(p => p.connected);
+const { module: game, state } = createGame('bumper-circuit', players, 42);
+const round = game.connect(host, state, { autoStart: false });
+// From your simulation loop, with elapsed seconds:
+round.tick(1 / 60);
+// Read state.public for the shared screen. Keep the rest private.
+// When leaving this round:
+round.close();
+```
+
+Every module exposes `connect(api, state, options)`, accepting a `ControllerHost` or `RelayRoom`. The returned binding has `inputs`, `tick(dt)`, `sync()` and `close()`. It binds public input/lifecycle events, sends private views and feedback, and publishes public state. By default it owns its timer; use `autoStart: false` when your game loop calls `tick`. Close the binding before a rematch. It does not close the room or your shared renderer.
+
+Plane Demo and Car Demo start immediately and run until the host closes them. Each draws an endless, chunked Three.js world with its own renderer: Plane Demo `plane-3d` (`examples/games/plane-scene.mjs`, over the world in `demo-world.mjs`) and Car Demo `car-3d` (`examples/games/car-scene.mjs`, over the road and physics in `car-drive.mjs`). Each exports `render(ctx, state.public, options)` for the TV's 2D canvas; the renderer composites an offscreen WebGL frame and adds live input/calibration help. See [the free roam guide](free-roam-demos.md) for local startup, controls, integration and tests.
+
+Sky Slalom draws with `slalom-3d` (`examples/games/slalom-scene.mjs`): one view per person (full screen, two stacked or four quadrants), CPU pilots seen in the world. A ring the pilot is heading for draws the plane in, the plane pulls up over rooftops on its own, buildings are solid where they are drawn, and whoever is behind flies up to 15% faster. Missing a ring adds 3 seconds; popping a drone takes one off. The city is derived from the course (`slalom-city.mjs`), so a saved race restores the same city. Keys read FIRE, BRAKE, STEADY and BOOST on the phone, as in Plane Demo; on a gamepad L and R reach BRAKE and BOOST.
+
+Racket Demo follows the phone’s angle to aim at wall targets. Swings add power, the wall returns the ball, and each wall hit adds to the rally. See [the racket guide](racket-demo.md) for controls, local startup and integration.
+
+Shooter Demo has the phone held like a gun (on its long edge, a thumb on the trigger key) and aimed at the screen. Three shots (the middle of the screen, its top left, its bottom right) line the aim up with that screen, a crosshair then follows the phone, and a round of cans and bottles lasts 60 seconds. It draws with `shooter-3d` (`examples/games/shooter-scene.mjs`). See [the shooter guide](shooter-demo.md) for the line-up, the rules and integration, and [Aim at the screen](remote.md#aim-at-the-screen) for the helpers it is built on.
+
+Run and Gun Demo is a first-person shooter on Shooter Demo's gun: you walk a little western town and shoot the outlaw boards that flip up in its windows and on its roofs before they fire. Its Remote view asks for a stick under the other thumb (`stickHand: 'other'`): on a phone held sideways like a gun the stick sits in the very corner of the far end, so one thumb walks while the phone aims and the other thumb fires; the crosshair stays in the middle and the view follows the phone, turning on while it points past a side of the screen. Shot boards and cans drop stars to walk over, tumbleweeds roll in to be shot or stepped away from, and a shot counts from further off than in Shooter Demo. It draws with `run-and-gun-3d` (`examples/games/town-scene.mjs`). See [its guide](run-and-gun-demo.md).
+
+Ink Heist, Midnight Table and Signal Vault export `lobbyView(again, {mode})` for the phones of a room that has not started. It shows the game's own controller with START and deals nothing: no role, word or code is created until you call `createGame`. With `mode: 'surface'`, START sends the `start-game` event; with `mode: 'gamepad'` or `'keyboard'` it is button 9.
+
+Midnight Table and Ink Heist need a private screen for every person: a phone, or a host with a separate screen per player. Never draw their roles or words on a shared screen. Signal Vault supports players at the computer's keyboard or gamepads: give their roster entries `source: 'keyboard'` or `source: 'gamepad'`. The game publishes only those players' clues in `state.public.localClues`, and the shared screen prints each one beside its name; phone clues stay private.
+
+Ink Heist and Midnight Table also accept a `modes` map keyed by player ID: `surface` or `gamepad`. Signal Vault accepts `controller: 'gamepad'` in `createGame` options, and its binding has `setMode(id, mode)`. These are demo settings. `surface` and `keyboard` in game definitions are not values for a phone's built-in `view.modes` list.
+
+Rally Court also has its own host and 3D scene; use [the tennis guide](rally-court.md). The other shared-screen renderer is [render.mjs](../examples/games/render.mjs); [scene.mjs](../examples/games/scene.mjs) adds animation, interpolation and sound.
+
+`JSON.stringify(state)` omits the random function but retains its state in `rngBox`. Pass the parsed state to `restoreGame(id, savedState)` to rebuild that function. Save the whole state privately; only `state.public` belongs in broadcasts. Persistence and room credentials remain your host's responsibility.
+
+## Let the game select its controller
+
+Car Demo and Bumper Circuit send `modes: ['wheel', 'gamepad']`; Plane Demo and Sky Slalom send `['flight', 'gamepad']`. Orbit Crew sends `['gamepad']`, and Rally Court sends `['remote', 'gamepad']`. On a new title/mode list, the browser selects its first supported mode. A player's MENU choice then stays selected while it remains supported by that same title/list. Keep both stable during readout updates.
+
+Changing mode does not grant motion permission. Touch steering, aiming and buttons remain available when motion is off or denied. See [input mappings](input-api.md#gamepad-wheel-flight-and-remote) and [Remote](remote.md).
+
+## Keep a player's place
+
+Bindings preserve a disconnected player's progress and release its input. Use `disconnect` to pause and `removed` for final departure. RelayRoom also reserves unplugged local gamepads for five minutes; returning in the same browser slot resumes that seat.
+
+Orbit Crew is a co-op defence for one to six players, with CPU crewmates on request (`bot: true` in the roster). Groups of enemies are announced by arrows at the edge they come from. The gun locks onto enemies in front of the ship, so flying toward the danger matters; a right stick aims by hand. Gunships fire slow shots at the reactor or a nearby ship: holding SHIELD knocks a shot back into the gunship that fired it. Destroyed gunships may drop a green cross that repairs the reactor when a ship flies through it. A downed ship flies again beside the reactor after three seconds; only a broken reactor loses. Waves grow with the crew; a CPU crewmate guards the side away from the human players and counts for three quarters of a player. `options.waves` (1–3) shortens a round, and `options.limit` adds a time limit in seconds.
+
+Bumper Circuit and Orbit Crew additionally expose `connections(state, api, inputs)`, returning an unsubscribe function, for per-player connection badges and reserved-seat behavior. See [connection quality](connection-quality.md#example-games). Your game must still decide how absence affects timers, collisions and fairness.
+
+For a small complete host, start with [Phaser](phaser-arena.md), [Wheel race](../examples/wheel-race/README.md), [Flight](../examples/flight/README.md) or [Private quiz](../examples/private-choice/README.md). Headless checks cover software input and rendering; real sensors, grip, sound and vibration need device checks.
+
+[All start pages](index.md) · [Search developer docs](search.md) · [Ship a game](shipping.md)

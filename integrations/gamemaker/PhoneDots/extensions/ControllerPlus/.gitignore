@@ -1,0 +1,4 @@
+# Native libraries are build output. tools/build.sh creates them in a scratch folder.
+*.dylib
+*.dll
+*.so

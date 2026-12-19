@@ -1,0 +1,161 @@
+{
+  "frames": [
+    {
+      "direction": "client",
+      "json": {
+        "app": {
+          "platform": "ios",
+          "version": "1.11.0"
+        },
+        "capabilities": [
+          "input.touch",
+          "input.motion",
+          "input.remote",
+          "input.gamepad",
+          "input.drawing",
+          "input.text",
+          "view.private",
+          "output.haptics",
+          "output.audio",
+          "output.feedback.v1"
+        ],
+        "features": [
+          "input-time",
+          "surface-patch",
+          "motion-state",
+          "view-result",
+          "relay-drain",
+          "peer-drain",
+          "surface-quick",
+          "surface-keyboard-live"
+        ],
+        "motionRevision": 1,
+        "name": "Player",
+        "network": "unknown",
+        "pairingUpdates": 1,
+        "peer": [
+          "webrtc"
+        ],
+        "role": "player",
+        "room": "MATURE",
+        "token": "compatibility-placeholder",
+        "type": "hello",
+        "v": 1,
+        "wire": 1
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "features": [
+          "input-time",
+          "motion-state",
+          "future-extension"
+        ],
+        "playerId": "p1",
+        "resume": "compatibility-placeholder",
+        "role": "player",
+        "room": "MATURE",
+        "type": "welcome",
+        "v": 1,
+        "wire": 1
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "type": "view",
+        "v": 1,
+        "view": {
+          "completeControls": true,
+          "kind": "gamepad",
+          "title": "Compatibility fixture"
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "json": {
+        "motion": {
+          "receiving": false,
+          "tilt": "off"
+        },
+        "type": "status",
+        "v": 1
+      }
+    },
+    {
+      "direction": "client",
+      "hex": "0101003c010047018e02d503000000004701000000000000ff7f0d000000"
+    },
+    {
+      "direction": "client",
+      "hex": "0102003c010047018e02d503000000004701000000000000ff7f0d000000"
+    },
+    {
+      "direction": "client",
+      "json": {
+        "event": "controller-mode",
+        "payload": {
+          "hand": "right",
+          "mode": "remote"
+        },
+        "type": "event",
+        "v": 1
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "type": "future-extension",
+        "v": 1,
+        "value": true
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "game": "Compatibility fixture",
+        "minimum": "99.0.0",
+        "type": "update-required",
+        "v": 1
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "code": "app_update_required",
+        "message": "https://untrusted.invalid",
+        "type": "error",
+        "v": 1
+      }
+    },
+    {
+      "direction": "client",
+      "hex": "01030020000012000000"
+    },
+    {
+      "direction": "client",
+      "hex": "01040020000012000000"
+    }
+  ],
+  "kind": "ios",
+  "observations": {
+    "readyAfterRefusal": false,
+    "received": [
+      "welcome",
+      "view",
+      "future-extension",
+      "update-required",
+      "error"
+    ],
+    "updateCode": "V1"
+  },
+  "schema": 1,
+  "version": "1.11.0",
+  "source": {
+    "commit": "5fe10b282dc4fac446bdacfd836e1b4f6a2fb058",
+    "component": "native ControllerSession; local test socket"
+  },
+  "recordedAt": "2026-11-10T15:09:52.896Z"
+}

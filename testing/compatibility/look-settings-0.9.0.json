@@ -1,0 +1,1136 @@
+{
+  "schema": 1,
+  "version": "0.9.0",
+  "source": {
+    "commit": "daadfa11c3fe7575e43820a2ad8adfa5c9d19063",
+    "component": "web/controller.mjs; actual browser settings report"
+  },
+  "settings": [
+    {
+      "id": "mode",
+      "title": "Mode",
+      "value": "gamepad",
+      "options": [
+        [
+          "gamepad",
+          "Gamepad"
+        ],
+        [
+          "wheel",
+          "Wheel"
+        ],
+        [
+          "flight",
+          "Flight"
+        ],
+        [
+          "remote",
+          "Remote"
+        ]
+      ]
+    },
+    {
+      "id": "layout",
+      "title": "Layout",
+      "value": "auto",
+      "options": [
+        [
+          "auto",
+          "Auto"
+        ],
+        [
+          "full",
+          "Full"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "stick",
+          "Stick"
+        ],
+        [
+          "two",
+          "2 buttons"
+        ]
+      ]
+    },
+    {
+      "id": "finish",
+      "title": "Finish",
+      "value": "classic",
+      "options": [
+        [
+          "mix",
+          "Mix"
+        ],
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "brick",
+          "Brick"
+        ],
+        [
+          "graphite",
+          "Graphite"
+        ],
+        [
+          "snow",
+          "Snow"
+        ],
+        [
+          "sand",
+          "Sand"
+        ],
+        [
+          "slate",
+          "Slate"
+        ],
+        [
+          "olive",
+          "Olive"
+        ],
+        [
+          "classic_dual",
+          "Classic, two sticks"
+        ],
+        [
+          "cherry",
+          "Cherry"
+        ],
+        [
+          "tangerine",
+          "Tangerine"
+        ],
+        [
+          "sunflower",
+          "Sunflower"
+        ],
+        [
+          "lagoon",
+          "Lagoon"
+        ],
+        [
+          "cobalt",
+          "Cobalt"
+        ],
+        [
+          "grape-soda",
+          "Grape Soda"
+        ],
+        [
+          "flamingo",
+          "Flamingo"
+        ],
+        [
+          "lime-soda",
+          "Lime Soda"
+        ],
+        [
+          "mint",
+          "Mint"
+        ],
+        [
+          "bubblegum",
+          "Bubblegum"
+        ],
+        [
+          "lavender",
+          "Lavender"
+        ],
+        [
+          "peach",
+          "Peach"
+        ],
+        [
+          "super-purple",
+          "Super Purple"
+        ],
+        [
+          "eight-bit",
+          "Eight-Bit"
+        ],
+        [
+          "cube",
+          "Cube"
+        ],
+        [
+          "spice",
+          "Spice"
+        ],
+        [
+          "robot-white",
+          "Robot White"
+        ],
+        [
+          "midnight-six",
+          "Midnight Six"
+        ],
+        [
+          "red-visor",
+          "Red Visor"
+        ],
+        [
+          "arcade",
+          "Arcade"
+        ],
+        [
+          "swirl",
+          "Swirl"
+        ],
+        [
+          "indigo",
+          "Indigo"
+        ],
+        [
+          "crystal",
+          "Crystal"
+        ],
+        [
+          "atomic",
+          "Atomic"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "smoke",
+          "Smoke"
+        ],
+        [
+          "gold",
+          "Gold"
+        ],
+        [
+          "chrome",
+          "Chrome"
+        ],
+        [
+          "woodgrain",
+          "Woodgrain"
+        ],
+        [
+          "carbon",
+          "Carbon"
+        ],
+        [
+          "camo",
+          "Camo"
+        ],
+        [
+          "neon",
+          "Neon"
+        ],
+        [
+          "afterglow",
+          "Afterglow"
+        ],
+        [
+          "galaxy",
+          "Galaxy"
+        ],
+        [
+          "lava",
+          "Lava"
+        ],
+        [
+          "synthwave",
+          "Synthwave"
+        ],
+        [
+          "aurora",
+          "Aurora"
+        ],
+        [
+          "rainbow",
+          "Rainbow"
+        ],
+        [
+          "split-neon",
+          "Split Neon"
+        ],
+        [
+          "fire",
+          "Fire"
+        ],
+        [
+          "jungle",
+          "Jungle"
+        ]
+      ],
+      "looks": []
+    },
+    {
+      "id": "look-body",
+      "title": "Body",
+      "value": "classic",
+      "options": [
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "brick",
+          "Brick"
+        ],
+        [
+          "graphite",
+          "Graphite"
+        ],
+        [
+          "snow",
+          "Snow"
+        ],
+        [
+          "sand",
+          "Sand"
+        ],
+        [
+          "slate",
+          "Slate"
+        ],
+        [
+          "olive",
+          "Olive"
+        ],
+        [
+          "cherry",
+          "Cherry"
+        ],
+        [
+          "tangerine",
+          "Tangerine"
+        ],
+        [
+          "sunflower",
+          "Sunflower"
+        ],
+        [
+          "lagoon",
+          "Lagoon"
+        ],
+        [
+          "cobalt",
+          "Cobalt"
+        ],
+        [
+          "grape-soda",
+          "Grape Soda"
+        ],
+        [
+          "flamingo",
+          "Flamingo"
+        ],
+        [
+          "lime-soda",
+          "Lime Soda"
+        ],
+        [
+          "mint",
+          "Mint"
+        ],
+        [
+          "bubblegum",
+          "Bubblegum"
+        ],
+        [
+          "lavender",
+          "Lavender"
+        ],
+        [
+          "peach",
+          "Peach"
+        ],
+        [
+          "super-purple",
+          "Super Purple"
+        ],
+        [
+          "eight-bit",
+          "Eight-Bit"
+        ],
+        [
+          "cube",
+          "Cube"
+        ],
+        [
+          "spice",
+          "Spice"
+        ],
+        [
+          "robot-white",
+          "Robot White"
+        ],
+        [
+          "midnight-six",
+          "Midnight Six"
+        ],
+        [
+          "red-visor",
+          "Red Visor"
+        ],
+        [
+          "arcade",
+          "Arcade"
+        ],
+        [
+          "swirl",
+          "Swirl"
+        ],
+        [
+          "indigo",
+          "Indigo"
+        ],
+        [
+          "crystal",
+          "Crystal"
+        ],
+        [
+          "atomic",
+          "Atomic"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "smoke",
+          "Smoke"
+        ],
+        [
+          "gold",
+          "Gold"
+        ],
+        [
+          "chrome",
+          "Chrome"
+        ],
+        [
+          "woodgrain",
+          "Woodgrain"
+        ],
+        [
+          "carbon",
+          "Carbon"
+        ],
+        [
+          "camo",
+          "Camo"
+        ],
+        [
+          "neon",
+          "Neon"
+        ],
+        [
+          "afterglow",
+          "Afterglow"
+        ],
+        [
+          "galaxy",
+          "Galaxy"
+        ],
+        [
+          "lava",
+          "Lava"
+        ],
+        [
+          "synthwave",
+          "Synthwave"
+        ],
+        [
+          "aurora",
+          "Aurora"
+        ],
+        [
+          "rainbow",
+          "Rainbow"
+        ],
+        [
+          "split-neon",
+          "Split Neon"
+        ],
+        [
+          "fire",
+          "Fire"
+        ],
+        [
+          "jungle",
+          "Jungle"
+        ]
+      ],
+      "help": "Change the shell colour and material. Mixing parts needs Pro.",
+      "custom": "color"
+    },
+    {
+      "id": "look-buttons",
+      "title": "Buttons",
+      "value": "classic",
+      "options": [
+        [
+          "classic",
+          "Classic"
+        ],
+        [
+          "brick",
+          "Brick"
+        ],
+        [
+          "graphite",
+          "Graphite"
+        ],
+        [
+          "snow",
+          "Snow"
+        ],
+        [
+          "sand",
+          "Sand"
+        ],
+        [
+          "slate",
+          "Slate"
+        ],
+        [
+          "olive",
+          "Olive"
+        ],
+        [
+          "cherry",
+          "Cherry"
+        ],
+        [
+          "tangerine",
+          "Tangerine"
+        ],
+        [
+          "sunflower",
+          "Sunflower"
+        ],
+        [
+          "lagoon",
+          "Lagoon"
+        ],
+        [
+          "cobalt",
+          "Cobalt"
+        ],
+        [
+          "grape-soda",
+          "Grape Soda"
+        ],
+        [
+          "flamingo",
+          "Flamingo"
+        ],
+        [
+          "lime-soda",
+          "Lime Soda"
+        ],
+        [
+          "mint",
+          "Mint"
+        ],
+        [
+          "bubblegum",
+          "Bubblegum"
+        ],
+        [
+          "lavender",
+          "Lavender"
+        ],
+        [
+          "peach",
+          "Peach"
+        ],
+        [
+          "super-purple",
+          "Super Purple"
+        ],
+        [
+          "eight-bit",
+          "Eight-Bit"
+        ],
+        [
+          "cube",
+          "Cube"
+        ],
+        [
+          "spice",
+          "Spice"
+        ],
+        [
+          "robot-white",
+          "Robot White"
+        ],
+        [
+          "midnight-six",
+          "Midnight Six"
+        ],
+        [
+          "red-visor",
+          "Red Visor"
+        ],
+        [
+          "arcade",
+          "Arcade"
+        ],
+        [
+          "swirl",
+          "Swirl"
+        ],
+        [
+          "indigo",
+          "Indigo"
+        ],
+        [
+          "crystal",
+          "Crystal"
+        ],
+        [
+          "atomic",
+          "Atomic"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "smoke",
+          "Smoke"
+        ],
+        [
+          "gold",
+          "Gold"
+        ],
+        [
+          "chrome",
+          "Chrome"
+        ],
+        [
+          "woodgrain",
+          "Woodgrain"
+        ],
+        [
+          "carbon",
+          "Carbon"
+        ],
+        [
+          "camo",
+          "Camo"
+        ],
+        [
+          "neon",
+          "Neon"
+        ],
+        [
+          "afterglow",
+          "Afterglow"
+        ],
+        [
+          "galaxy",
+          "Galaxy"
+        ],
+        [
+          "lava",
+          "Lava"
+        ],
+        [
+          "synthwave",
+          "Synthwave"
+        ],
+        [
+          "aurora",
+          "Aurora"
+        ],
+        [
+          "rainbow",
+          "Rainbow"
+        ],
+        [
+          "split-neon",
+          "Split Neon"
+        ],
+        [
+          "fire",
+          "Fire"
+        ],
+        [
+          "jungle",
+          "Jungle"
+        ]
+      ],
+      "help": "Choose the face buttons, D-pad and sticks. Mixing parts needs Pro.",
+      "custom": "colors4"
+    },
+    {
+      "id": "look-screen",
+      "title": "Screen",
+      "value": "finish:classic",
+      "options": [
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "brick-green",
+          "Brick green"
+        ],
+        [
+          "amber",
+          "Amber"
+        ],
+        [
+          "ice",
+          "Ice"
+        ],
+        [
+          "paper",
+          "Paper"
+        ],
+        [
+          "night",
+          "Night"
+        ],
+        [
+          "finish:classic",
+          "Classic screen"
+        ],
+        [
+          "finish:brick",
+          "Brick screen"
+        ],
+        [
+          "finish:graphite",
+          "Graphite screen"
+        ],
+        [
+          "finish:snow",
+          "Snow screen"
+        ],
+        [
+          "finish:sand",
+          "Sand screen"
+        ],
+        [
+          "finish:slate",
+          "Slate screen"
+        ],
+        [
+          "finish:olive",
+          "Olive screen"
+        ],
+        [
+          "finish:cherry",
+          "Cherry screen"
+        ],
+        [
+          "finish:tangerine",
+          "Tangerine screen"
+        ],
+        [
+          "finish:sunflower",
+          "Sunflower screen"
+        ],
+        [
+          "finish:lagoon",
+          "Lagoon screen"
+        ],
+        [
+          "finish:cobalt",
+          "Cobalt screen"
+        ],
+        [
+          "finish:grape-soda",
+          "Grape Soda screen"
+        ],
+        [
+          "finish:flamingo",
+          "Flamingo screen"
+        ],
+        [
+          "finish:lime-soda",
+          "Lime Soda screen"
+        ],
+        [
+          "finish:mint",
+          "Mint screen"
+        ],
+        [
+          "finish:bubblegum",
+          "Bubblegum screen"
+        ],
+        [
+          "finish:lavender",
+          "Lavender screen"
+        ],
+        [
+          "finish:peach",
+          "Peach screen"
+        ],
+        [
+          "finish:super-purple",
+          "Super Purple screen"
+        ],
+        [
+          "finish:eight-bit",
+          "Eight-Bit screen"
+        ],
+        [
+          "finish:cube",
+          "Cube screen"
+        ],
+        [
+          "finish:spice",
+          "Spice screen"
+        ],
+        [
+          "finish:robot-white",
+          "Robot White screen"
+        ],
+        [
+          "finish:midnight-six",
+          "Midnight Six screen"
+        ],
+        [
+          "finish:red-visor",
+          "Red Visor screen"
+        ],
+        [
+          "finish:arcade",
+          "Arcade screen"
+        ],
+        [
+          "finish:swirl",
+          "Swirl screen"
+        ],
+        [
+          "finish:indigo",
+          "Indigo screen"
+        ],
+        [
+          "finish:crystal",
+          "Crystal screen"
+        ],
+        [
+          "finish:atomic",
+          "Atomic screen"
+        ],
+        [
+          "finish:ice",
+          "Ice screen"
+        ],
+        [
+          "finish:smoke",
+          "Smoke screen"
+        ],
+        [
+          "finish:gold",
+          "Gold screen"
+        ],
+        [
+          "finish:chrome",
+          "Chrome screen"
+        ],
+        [
+          "finish:woodgrain",
+          "Woodgrain screen"
+        ],
+        [
+          "finish:carbon",
+          "Carbon screen"
+        ],
+        [
+          "finish:camo",
+          "Camo screen"
+        ],
+        [
+          "finish:neon",
+          "Neon screen"
+        ],
+        [
+          "finish:afterglow",
+          "Afterglow screen"
+        ],
+        [
+          "finish:galaxy",
+          "Galaxy screen"
+        ],
+        [
+          "finish:lava",
+          "Lava screen"
+        ],
+        [
+          "finish:synthwave",
+          "Synthwave screen"
+        ],
+        [
+          "finish:aurora",
+          "Aurora screen"
+        ],
+        [
+          "finish:rainbow",
+          "Rainbow screen"
+        ],
+        [
+          "finish:split-neon",
+          "Split Neon screen"
+        ],
+        [
+          "finish:fire",
+          "Fire screen"
+        ],
+        [
+          "finish:jungle",
+          "Jungle screen"
+        ]
+      ],
+      "help": "Choose the screen glass and text colours. Custom screens need Pro."
+    },
+    {
+      "id": "look-effect",
+      "title": "Effect",
+      "value": "none",
+      "options": [
+        [
+          "none",
+          "None"
+        ],
+        [
+          "sheen",
+          "Sheen"
+        ],
+        [
+          "neon",
+          "Neon"
+        ],
+        [
+          "crystal",
+          "Crystal"
+        ],
+        [
+          "afterglow",
+          "Afterglow"
+        ],
+        [
+          "indigo",
+          "Indigo"
+        ],
+        [
+          "galaxy",
+          "Galaxy"
+        ],
+        [
+          "lava",
+          "Lava"
+        ],
+        [
+          "synthwave",
+          "Synthwave"
+        ],
+        [
+          "aurora",
+          "Aurora"
+        ],
+        [
+          "rainbow",
+          "Rainbow"
+        ]
+      ],
+      "help": "Add light or motion to the shell, under the controls. Custom effects need Pro."
+    },
+    {
+      "id": "look-surprise",
+      "title": "Surprise me",
+      "value": "random",
+      "options": [
+        [
+          "random",
+          "Surprise me"
+        ]
+      ],
+      "help": "Try a random body, button set, screen and effect. Mixes need Pro."
+    },
+    {
+      "id": "look-save",
+      "title": "Save this look",
+      "value": "save",
+      "options": [
+        [
+          "save",
+          "Save this look"
+        ]
+      ],
+      "help": "Name this look and keep it on this controller. You can save six."
+    },
+    {
+      "id": "hand",
+      "title": "Hand",
+      "value": "right",
+      "options": [
+        [
+          "right",
+          "Right"
+        ],
+        [
+          "left",
+          "Left"
+        ]
+      ]
+    },
+    {
+      "id": "buttons",
+      "title": "Remote buttons",
+      "value": "two",
+      "options": [
+        [
+          "one",
+          "One"
+        ],
+        [
+          "two",
+          "Two"
+        ]
+      ]
+    },
+    {
+      "id": "stick",
+      "title": "Stick",
+      "value": "off",
+      "options": [
+        [
+          "off",
+          "Off"
+        ],
+        [
+          "on",
+          "On"
+        ]
+      ]
+    },
+    {
+      "id": "effects",
+      "title": "Effects",
+      "value": "on",
+      "options": [
+        [
+          "on",
+          "On"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
+    },
+    {
+      "id": "triggers",
+      "title": "Triggers",
+      "value": "inner",
+      "options": [
+        [
+          "inner",
+          "Inside"
+        ],
+        [
+          "stacked",
+          "Top"
+        ]
+      ]
+    },
+    {
+      "id": "labels",
+      "title": "Button letters",
+      "value": "auto",
+      "options": [
+        [
+          "auto",
+          "Follow game"
+        ],
+        [
+          "standard",
+          "A at the bottom (Xbox style)"
+        ],
+        [
+          "classic",
+          "B at the bottom (Nintendo style)"
+        ]
+      ]
+    },
+    {
+      "id": "button-sound",
+      "title": "Button sound",
+      "value": "click",
+      "options": [
+        [
+          "click",
+          "Click"
+        ],
+        [
+          "retro",
+          "Retro"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
+    },
+    {
+      "id": "button-haptics",
+      "title": "Button haptics",
+      "value": "2",
+      "options": [
+        [
+          "1",
+          "Light"
+        ],
+        [
+          "2",
+          "Normal"
+        ],
+        [
+          "3",
+          "Strong"
+        ],
+        [
+          "0",
+          "Off"
+        ]
+      ]
+    },
+    {
+      "id": "game-rumble",
+      "title": "Game rumble",
+      "value": "on",
+      "options": [
+        [
+          "on",
+          "On"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
+    },
+    {
+      "id": "game-sounds",
+      "title": "Game sounds",
+      "value": "on",
+      "options": [
+        [
+          "on",
+          "On"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
+    }
+  ]
+}

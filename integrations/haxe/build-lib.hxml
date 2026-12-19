@@ -1,0 +1,6 @@
+# Type-checks the whole library (extern layer, room, seats) for both ways of reaching the SDK.
+-cp src
+--macro include('controllerplus')
+-js /dev/null
+--no-output
+-D js-es=6

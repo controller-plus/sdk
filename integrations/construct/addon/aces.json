@@ -1,0 +1,704 @@
+{
+	"room": {
+		"conditions": [
+			{
+				"id": "on-room-ready",
+				"scriptName": "OnRoomReady",
+				"highlight": true,
+				"isTrigger": true
+			},
+			{
+				"id": "on-error",
+				"scriptName": "OnError",
+				"isTrigger": true
+			},
+			{
+				"id": "on-connection-lost",
+				"scriptName": "OnConnectionLost",
+				"isTrigger": true
+			},
+			{
+				"id": "on-connection-restored",
+				"scriptName": "OnConnectionRestored",
+				"isTrigger": true
+			},
+			{
+				"id": "on-invitation-changed",
+				"scriptName": "OnInvitationChanged",
+				"isTrigger": true
+			},
+			{
+				"id": "on-room-closed",
+				"scriptName": "OnRoomClosed",
+				"isTrigger": true
+			},
+			{
+				"id": "is-room-open",
+				"scriptName": "IsRoomOpen"
+			}
+		],
+		"actions": [
+			{
+				"id": "open-hosted-room",
+				"scriptName": "OpenHostedRoom",
+				"highlight": true,
+				"isAsync": true,
+				"params": [
+					{
+						"id": "name",
+						"type": "string",
+						"initialValue": "\"My game\""
+					},
+					{
+						"id": "max-players",
+						"type": "number",
+						"initialValue": "4"
+					}
+				]
+			},
+			{
+				"id": "open-local-room",
+				"scriptName": "OpenLocalRoom",
+				"isAsync": true,
+				"params": [
+					{
+						"id": "endpoint",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "room",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "token",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "join-url",
+						"type": "string",
+						"initialValue": "\"\""
+					}
+				]
+			},
+			{
+				"id": "open-local-room-from-url",
+				"scriptName": "OpenLocalRoomFromURL",
+				"highlight": true,
+				"isAsync": true,
+				"params": [
+					{
+						"id": "url",
+						"type": "string",
+						"initialValue": "\"http://127.0.0.1:49070/host-credentials\""
+					}
+				]
+			},
+			{
+				"id": "close-room",
+				"scriptName": "CloseRoom"
+			},
+			{
+				"id": "show-qr-overlay",
+				"scriptName": "ShowQROverlay",
+				"params": [
+					{
+						"id": "size",
+						"type": "number",
+						"initialValue": "280"
+					}
+				]
+			},
+			{
+				"id": "hide-qr-overlay",
+				"scriptName": "HideQROverlay"
+			}
+		],
+		"expressions": [
+			{
+				"id": "status",
+				"expressionName": "Status",
+				"returnType": "string"
+			},
+			{
+				"id": "last-error",
+				"expressionName": "LastError",
+				"returnType": "string"
+			},
+			{
+				"id": "room-code",
+				"expressionName": "RoomCode",
+				"returnType": "string"
+			},
+			{
+				"id": "join-url",
+				"expressionName": "JoinURL",
+				"returnType": "string"
+			},
+			{
+				"id": "join-code",
+				"expressionName": "JoinCode",
+				"returnType": "string"
+			},
+			{
+				"id": "qr-data-url",
+				"expressionName": "QRDataURL",
+				"returnType": "string",
+				"params": [
+					{
+						"id": "scale",
+						"type": "number"
+					}
+				]
+			},
+			{
+				"id": "qr-svg",
+				"expressionName": "QRSVG",
+				"returnType": "string"
+			},
+			{
+				"id": "qr-size",
+				"expressionName": "QRSize",
+				"returnType": "number"
+			},
+			{
+				"id": "qr-module",
+				"expressionName": "QRModule",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "x",
+						"type": "number"
+					},
+					{
+						"id": "y",
+						"type": "number"
+					}
+				]
+			}
+		]
+	},
+	"players": {
+		"conditions": [
+			{
+				"id": "on-player-joined",
+				"scriptName": "OnPlayerJoined",
+				"highlight": true,
+				"isTrigger": true
+			},
+			{
+				"id": "on-player-resumed",
+				"scriptName": "OnPlayerResumed",
+				"isTrigger": true
+			},
+			{
+				"id": "on-player-left",
+				"scriptName": "OnPlayerLeft",
+				"isTrigger": true
+			},
+			{
+				"id": "on-player-removed",
+				"scriptName": "OnPlayerRemoved",
+				"isTrigger": true
+			},
+			{
+				"id": "is-player-connected",
+				"scriptName": "IsPlayerConnected",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"p1\""
+					}
+				]
+			}
+		],
+		"actions": [
+			{
+				"id": "remove-player",
+				"scriptName": "RemovePlayer",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"p1\""
+					}
+				]
+			}
+		],
+		"expressions": [
+			{
+				"id": "player-count",
+				"expressionName": "PlayerCount",
+				"returnType": "number"
+			},
+			{
+				"id": "player-id-at",
+				"expressionName": "PlayerIDAt",
+				"returnType": "string",
+				"params": [
+					{
+						"id": "index",
+						"type": "number"
+					}
+				]
+			},
+			{
+				"id": "player-name",
+				"expressionName": "PlayerName",
+				"returnType": "string",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					}
+				]
+			},
+			{
+				"id": "player-connected",
+				"expressionName": "PlayerConnected",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					}
+				]
+			},
+			{
+				"id": "current-player",
+				"expressionName": "CurrentPlayer",
+				"returnType": "string"
+			},
+			{
+				"id": "current-player-name",
+				"expressionName": "CurrentPlayerName",
+				"returnType": "string"
+			}
+		]
+	},
+	"input": {
+		"conditions": [
+			{
+				"id": "on-button-pressed",
+				"scriptName": "OnButtonPressed",
+				"highlight": true,
+				"isTrigger": true,
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "button",
+						"type": "combo",
+						"initialValue": "face-south",
+						"items": [
+							"face-south",
+							"face-east",
+							"face-west",
+							"face-north",
+							"shoulder-left",
+							"shoulder-right",
+							"trigger-left",
+							"trigger-right",
+							"menu-select",
+							"menu-start",
+							"stick-left-press",
+							"stick-right-press",
+							"dpad-up",
+							"dpad-down",
+							"dpad-left",
+							"dpad-right"
+						]
+					}
+				]
+			},
+			{
+				"id": "on-button-released",
+				"scriptName": "OnButtonReleased",
+				"isTrigger": true,
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "button",
+						"type": "combo",
+						"initialValue": "face-south",
+						"items": [
+							"face-south",
+							"face-east",
+							"face-west",
+							"face-north",
+							"shoulder-left",
+							"shoulder-right",
+							"trigger-left",
+							"trigger-right",
+							"menu-select",
+							"menu-start",
+							"stick-left-press",
+							"stick-right-press",
+							"dpad-up",
+							"dpad-down",
+							"dpad-left",
+							"dpad-right"
+						]
+					}
+				]
+			},
+			{
+				"id": "on-action-pressed",
+				"scriptName": "OnActionPressed",
+				"highlight": true,
+				"isTrigger": true,
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "action",
+						"type": "combo",
+						"initialValue": "primary",
+						"items": [
+							"primary",
+							"secondary",
+							"extra",
+							"special",
+							"pause",
+							"back",
+							"leftTrigger",
+							"rightTrigger"
+						]
+					}
+				]
+			},
+			{
+				"id": "on-action-released",
+				"scriptName": "OnActionReleased",
+				"isTrigger": true,
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "action",
+						"type": "combo",
+						"initialValue": "primary",
+						"items": [
+							"primary",
+							"secondary",
+							"extra",
+							"special",
+							"pause",
+							"back",
+							"leftTrigger",
+							"rightTrigger"
+						]
+					}
+				]
+			},
+			{
+				"id": "is-button-held",
+				"scriptName": "IsButtonHeld",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"p1\""
+					},
+					{
+						"id": "button",
+						"type": "combo",
+						"initialValue": "face-south",
+						"items": [
+							"face-south",
+							"face-east",
+							"face-west",
+							"face-north",
+							"shoulder-left",
+							"shoulder-right",
+							"trigger-left",
+							"trigger-right",
+							"menu-select",
+							"menu-start",
+							"stick-left-press",
+							"stick-right-press",
+							"dpad-up",
+							"dpad-down",
+							"dpad-left",
+							"dpad-right"
+						]
+					}
+				]
+			},
+			{
+				"id": "on-player-event",
+				"scriptName": "OnPlayerEvent",
+				"isTrigger": true,
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "event",
+						"type": "string",
+						"initialValue": "\"choice\""
+					}
+				]
+			}
+		],
+		"actions": [],
+		"expressions": [
+			{
+				"id": "button",
+				"expressionName": "Button",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					},
+					{
+						"id": "index",
+						"type": "number"
+					}
+				]
+			},
+			{
+				"id": "axis",
+				"expressionName": "Axis",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					},
+					{
+						"id": "index",
+						"type": "number"
+					}
+				]
+			},
+			{
+				"id": "move-x",
+				"expressionName": "MoveX",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					}
+				]
+			},
+			{
+				"id": "move-y",
+				"expressionName": "MoveY",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					}
+				]
+			},
+			{
+				"id": "aim-x",
+				"expressionName": "AimX",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					}
+				]
+			},
+			{
+				"id": "aim-y",
+				"expressionName": "AimY",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "player",
+						"type": "string"
+					}
+				]
+			},
+			{
+				"id": "button-index",
+				"expressionName": "ButtonIndex",
+				"returnType": "number",
+				"params": [
+					{
+						"id": "name",
+						"type": "string"
+					}
+				]
+			},
+			{
+				"id": "current-button",
+				"expressionName": "CurrentButton",
+				"returnType": "string"
+			},
+			{
+				"id": "current-action",
+				"expressionName": "CurrentAction",
+				"returnType": "string"
+			},
+			{
+				"id": "current-event",
+				"expressionName": "CurrentEvent",
+				"returnType": "string"
+			},
+			{
+				"id": "current-target",
+				"expressionName": "CurrentTarget",
+				"returnType": "string"
+			}
+		]
+	},
+	"output": {
+		"conditions": [],
+		"actions": [
+			{
+				"id": "set-gamepad",
+				"scriptName": "SetGamepad",
+				"highlight": true,
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "title",
+						"type": "string",
+						"initialValue": "\"Play\""
+					},
+					{
+						"id": "hint",
+						"type": "string",
+						"initialValue": "\"Move and press A\""
+					}
+				]
+			},
+			{
+				"id": "show-message",
+				"scriptName": "ShowMessage",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"p1\""
+					},
+					{
+						"id": "title",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "text",
+						"type": "string",
+						"initialValue": "\"\""
+					}
+				]
+			},
+			{
+				"id": "show-choices",
+				"scriptName": "ShowChoices",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"p1\""
+					},
+					{
+						"id": "title",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "text",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "choices",
+						"type": "string",
+						"initialValue": "\"Yes|No\""
+					}
+				]
+			},
+			{
+				"id": "play-cue",
+				"scriptName": "PlayCue",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "cue",
+						"type": "string",
+						"initialValue": "\"game.hit\""
+					},
+					{
+						"id": "volume",
+						"type": "number",
+						"initialValue": "1"
+					}
+				]
+			},
+			{
+				"id": "rumble",
+				"scriptName": "Rumble",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					},
+					{
+						"id": "low",
+						"type": "number",
+						"initialValue": "0.6"
+					},
+					{
+						"id": "high",
+						"type": "number",
+						"initialValue": "0.3"
+					},
+					{
+						"id": "ms",
+						"type": "number",
+						"initialValue": "150"
+					}
+				]
+			},
+			{
+				"id": "stop-feedback",
+				"scriptName": "StopFeedback",
+				"params": [
+					{
+						"id": "player",
+						"type": "string",
+						"initialValue": "\"\""
+					}
+				]
+			}
+		],
+		"expressions": []
+	}
+}

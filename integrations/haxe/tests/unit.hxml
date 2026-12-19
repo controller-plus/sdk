@@ -1,0 +1,5 @@
+# Synthetic rule tests for Room and Seat. From this folder:  haxe unit.hxml -js build/unit.js
+-cp ../src
+-cp .
+-main Unit
+-D js-es=6

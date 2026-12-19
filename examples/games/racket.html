@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Racket Demo · Controller+</title>
+<style>
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#183c36;font-family:system-ui,sans-serif}
+  canvas{display:block;width:100vw;height:100vh;object-fit:contain}
+  aside{position:absolute;right:2.5vw;top:18vh;width:230px;padding:16px;background:#fffdf2;color:#173c36;border-radius:16px;box-shadow:0 8px 25px #1235;text-align:center}
+  aside img{width:190px;display:block;margin:auto}aside p{margin:10px 0 0;font-size:15px;line-height:1.4}
+</style>
+<canvas width="1280" height="720" aria-label="Racket Demo practice court"></canvas>
+<aside hidden><img src="/invite.svg" alt="Scan to join this local practice"><p>Scan to use a browser phone on this computer.</p><p>Or use the arrow keys and Space.</p></aside>
+<script type="module">
+  import {render} from './racket.mjs';
+  const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),held=new Set();
+  let state=null, fetching=false, frameKey='', painted=null, changedAt=0;
+  async function poll(){if(fetching)return;fetching=true;try{const next=await fetch('/frame').then(r=>r.json()),key=JSON.stringify(next);if(key!==frameKey){state=next;frameKey=key;}window.racketFrame=state;document.querySelector('aside').hidden=state.players[0].id!=='keyboard';}finally{fetching=false;}}
+  function paint(time){const w=innerWidth,h=innerHeight;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;painted=null;}if(state!==painted)changedAt=time;if(state&&(state!==painted||time-changedAt<160)){render(ctx,state,{time:time/1000});painted=state;}requestAnimationFrame(paint);}
+  function send(){fetch('/keyboard',{method:'POST',body:JSON.stringify({keys:[...held]})});}
+  for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Shift','x','X','Enter'].includes(e.key)){e.preventDefault();if(type==='keydown')held.add(e.key);else held.delete(e.key);send();}});
+  addEventListener('blur',()=>{held.clear();send();});
+  await poll();setInterval(poll,1000/60);requestAnimationFrame(paint);
+</script>
+</html>

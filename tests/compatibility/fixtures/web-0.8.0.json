@@ -1,0 +1,270 @@
+{
+  "schema": 1,
+  "kind": "web",
+  "version": "0.8.0",
+  "frames": [
+    {
+      "direction": "client",
+      "json": {
+        "v": 1,
+        "type": "hello",
+        "role": "player",
+        "room": "MATURE",
+        "token": "compatibility-placeholder",
+        "name": "Compatibility",
+        "capabilities": [
+          "input.touch"
+        ],
+        "app": {
+          "platform": "web",
+          "version": "0.8.0"
+        },
+        "wire": 1,
+        "features": [
+          "input-time",
+          "surface-patch",
+          "motion-state",
+          "view-result",
+          "connection-info",
+          "seat-lifecycle",
+          "surface-quick",
+          "surface-keyboard-live"
+        ]
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "welcome",
+        "role": "player",
+        "room": "MATURE",
+        "playerId": "p1",
+        "resume": "compatibility-placeholder",
+        "wire": 1,
+        "features": [
+          "input-time",
+          "surface-patch",
+          "motion-state",
+          "view-result",
+          "connection-info",
+          "seat-lifecycle",
+          "surface-quick",
+          "surface-keyboard-live"
+        ],
+        "manifest": {
+          "v": 1,
+          "session": "0B10F1",
+          "game": {
+            "id": "compatibility",
+            "name": "Compatibility fixture"
+          },
+          "routes": [
+            {
+              "id": "developer-or-local",
+              "transport": "websocket",
+              "scope": "developer",
+              "priority": 0,
+              "endpoint": "ws://127.0.0.1:49581/ws",
+              "codec": "json-v1"
+            }
+          ],
+          "policy": {
+            "allowOurRelay": false,
+            "desktopControl": false
+          },
+          "requiredCapabilities": [
+            "input.touch"
+          ],
+          "optionalCapabilities": [
+            "input.gamepad",
+            "sensor.gyroscope",
+            "sensor.accelerometer"
+          ],
+          "controls": {},
+          "privateView": "none"
+        },
+        "tier": "developer",
+        "connection": {
+          "route": "developer"
+        },
+        "status": 1
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "view",
+        "view": {
+          "kind": "gamepad",
+          "title": "Compatibility fixture",
+          "completeControls": true,
+          "labels": "standard",
+          "hint": "Connected to Compatibility fixture"
+        }
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "state",
+        "room": {
+          "id": "0B10F1",
+          "name": "Compatibility fixture",
+          "players": [
+            {
+              "id": "p1",
+              "name": "Compatibility",
+              "motionRevision": 1,
+              "connected": true,
+              "connection": {
+                "state": "connected",
+                "route": "developer",
+                "network": "unknown",
+                "pingMs": null
+              },
+              "reservedUntil": null
+            }
+          ]
+        },
+        "game": null,
+        "tier": "developer"
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "view",
+        "view": {
+          "kind": "surface",
+          "surface": {
+            "v": 1,
+            "id": "compatibility",
+            "root": {
+              "type": "lcd",
+              "title": "Compatibility fixture",
+              "text": "Ready"
+            }
+          },
+          "legacy": {
+            "kind": "waiting",
+            "text": "Ready"
+          }
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "json": {
+        "v": 1,
+        "type": "status",
+        "connection": {
+          "route": "developer",
+          "network": "unknown",
+          "pingMs": null
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "json": {
+        "v": 1,
+        "type": "ping",
+        "at": 1
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "pong",
+        "at": 1
+      }
+    },
+    {
+      "direction": "client",
+      "hex": "0101003c010047018e02d503000000004701000000000000ff7f66010000"
+    },
+    {
+      "direction": "client",
+      "hex": "0102003c010047018e02d503000000004701000000000000ff7f66010000"
+    },
+    {
+      "direction": "client",
+      "json": {
+        "v": 1,
+        "type": "event",
+        "event": "controller-mode",
+        "payload": {
+          "mode": "remote",
+          "hand": "right"
+        }
+      }
+    },
+    {
+      "direction": "client",
+      "json": {
+        "v": 1,
+        "type": "ping",
+        "at": 123
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "pong",
+        "at": 123
+      }
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "future-extension",
+        "value": true
+      },
+      "injected": true
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "update-required",
+        "minimum": "99.0.0",
+        "game": "Compatibility fixture"
+      },
+      "injected": true
+    },
+    {
+      "direction": "host",
+      "json": {
+        "v": 1,
+        "type": "error",
+        "code": "app_update_required",
+        "message": "Update Controller+ to play this game."
+      },
+      "injected": true
+    },
+    {
+      "direction": "host",
+      "close": {
+        "code": 4003,
+        "reason": "app_update_required"
+      }
+    }
+  ],
+  "observations": {
+    "inputAccepted": true,
+    "readyAfterRefusal": false,
+    "updateReceived": true
+  },
+  "source": {
+    "commit": "a94b8db163b54f74434ff314854c0bc353e45bd7",
+    "component": "src/client.mjs (browser transport)"
+  },
+  "recordedAt": "2026-11-10T14:39:59.932Z"
+}

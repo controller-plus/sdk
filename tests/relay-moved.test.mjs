@@ -1,0 +1,281 @@
+// A relay can send a joiner to another relay (contract rule 4), and game hosts open their rooms
+// on the nearest listed relay (rule 3). Sockets are in-memory stand-ins keyed by host name; the
+// list and health checks answer through a fetch stand-in with set delays.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Session } from "../src/client.mjs";
+import { createRoom } from "../src/relay-host.mjs";
+import { RELAY_DIRECTORY_URL, RelayDirectory, RelayChooser, memoryRelayStorage } from "../src/relays.mjs";
+
+const EU = { id: "eu-fsn", region: "eu", name: "Europe", origin: "https://controller.plus" };
+const NA = { id: "na-bhs", region: "na", name: "North America", origin: "https://na1.controller.plus" };
+const AS = { id: "ap-sg", region: "asia", name: "Asia", origin: "https://sg1.controller.plus" };
+const listing = (relays = [EU, NA]) => ({ v: 1, relays, default: "eu-fsn", maxAgeSeconds: 21600 });
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const TOKEN = "t".repeat(32);
+
+/** Relays by host name: each answers a hello with a function of (socket, hello, visit). */
+function network(relays) {
+  const opened = [], visits = new Map();
+  class RelaySocket {
+    readyState = 0;
+    listeners = new Map();
+    constructor(url) {
+      this.url = url;
+      this.host = new URL(url).host;
+      opened.push(url);
+      queueMicrotask(() => {
+        if (!relays[this.host]) { this.readyState = 3; this.emit("error", {}); this.emit("close", { code: 1006, reason: "" }); return; }
+        this.readyState = 1;
+        this.emit("open", {});
+      });
+    }
+    addEventListener(type, fn) { this.listeners.set(type, [...(this.listeners.get(type) || []), fn]); }
+    emit(type, value) { for (const fn of this.listeners.get(type) || []) fn(value); }
+    send(raw) {
+      if (typeof raw !== "string") return;
+      const f = JSON.parse(raw);
+      if (f.type !== "hello") return;
+      const visit = (visits.get(this.host) || 0) + 1;
+      visits.set(this.host, visit);
+      queueMicrotask(() => relays[this.host](this, f, visit));
+    }
+    frame(f) { if (this.readyState === 1) this.emit("message", { data: JSON.stringify(f) }); }
+    // The relay ends the socket.
+    drop(code = 1006, reason = "") { if (this.readyState === 3) return; this.readyState = 3; this.emit("close", { code, reason }); }
+    close(code = 1000, reason = "") { if (this.readyState >= 2) return; this.readyState = 2; queueMicrotask(() => { this.readyState = 3; this.emit("close", { code, reason }); }); }
+  }
+  return { RelaySocket, opened };
+}
+const welcome = (ws, hello) => ws.frame({ v: 1, type: "welcome", role: hello.role, room: hello.room, playerId: "p1", resume: "r".repeat(32), connection: { route: "relay" } });
+// The room lives elsewhere: say so, then end the socket as a relay that does not hold it does.
+const movedTo = origin => ws => { ws.frame({ v: 1, type: "relay-moved", origin }); setTimeout(() => ws.drop(4003, "Unknown session"), 30); };
+
+function listed(relays = [EU, NA]) {
+  const calls = [];
+  const fetchImpl = async url => {
+    calls.push(String(url));
+    if (String(url) !== RELAY_DIRECTORY_URL) throw new TypeError("fetch failed");
+    return new Response(JSON.stringify(listing(relays)), { status: 200 });
+  };
+  return { directory: new RelayDirectory({ fetchImpl, storage: memoryRelayStorage() }), calls };
+}
+function phone(net, directory, endpoint = "wss://controller.plus/relay/ws", options = {}) {
+  const session = new Session({ endpoint, room: "ABCD", token: TOKEN, WebSocketImpl: net.RelaySocket, peer: false,
+    relayMove: origin => directory.trust(origin), ...options });
+  const events = [];
+  for (const type of ["relay-moved", "disconnected", "welcome"]) session.on(type, value => events.push({ type, ...value }));
+  return { session, events };
+}
+
+test("a phone follows a move once to a relay controller.plus lists", async t => {
+  const net = network({ "controller.plus": movedTo(NA.origin), "na1.controller.plus": welcome });
+  const { directory, calls } = listed();
+  const { session, events } = phone(net, directory);
+  t.after(() => session.close());
+  const frame = await session.connect();
+  assert.equal(frame.type, "welcome");
+  assert.equal(session.endpoint, "wss://na1.controller.plus/relay/ws");
+  assert.deepEqual(net.opened, ["wss://controller.plus/relay/ws", "wss://na1.controller.plus/relay/ws"]);
+  assert.deepEqual(events.find(e => e.type === "relay-moved"), { type: "relay-moved", origin: NA.origin, endpoint: "wss://na1.controller.plus/relay/ws", previous: "wss://controller.plus/relay/ws" });
+  assert.equal(calls.length, 1, "the list was fetched at once for the unknown relay");
+  assert.equal(session.metrics.peer, "na1.controller.plus");
+  assert.ok(!events.some(e => e.type === "disconnected"), "a followed move is not a disconnection");
+});
+
+test("a move to a relay controller.plus does not list fails as a relay without the room does", async t => {
+  const net = network({ "controller.plus": movedTo("https://evil.example"), "evil.example": welcome });
+  const { directory, calls } = listed();
+  const { session, events } = phone(net, directory);
+  t.after(() => session.close());
+  await assert.rejects(session.connect(), /Connection closed before joining/);
+  assert.deepEqual(net.opened, ["wss://controller.plus/relay/ws"], "never connected to it");
+  assert.equal(calls.length, 1, "checked against a fresh list first");
+  assert.deepEqual(events.filter(e => e.type === "disconnected").map(e => [e.code, e.reason]), [[4003, "Unknown session"]]);
+  assert.equal(session.endpoint, "wss://controller.plus/relay/ws");
+  assert.equal(session.reconnect, false);
+  // An http relay, or one with a path, is refused without a fetch.
+  for (const origin of ["http://na1.controller.plus", "https://na1.controller.plus/relay"]) {
+    const other = network({ "controller.plus": movedTo(origin), "na1.controller.plus": welcome });
+    const list = listed();
+    const p = phone(other, list.directory);
+    await assert.rejects(p.session.connect());
+    p.session.close();
+    assert.deepEqual(other.opened, ["wss://controller.plus/relay/ws"], origin);
+    assert.equal(list.calls.length, 0, origin);
+  }
+});
+
+test("at most one move per connection attempt: no loops", async t => {
+  const net = network({ "controller.plus": movedTo(NA.origin), "na1.controller.plus": movedTo(AS.origin), "sg1.controller.plus": welcome });
+  const { directory } = listed([EU, NA, AS]);
+  const { session, events } = phone(net, directory);
+  t.after(() => session.close());
+  await assert.rejects(session.connect(), /Connection closed before joining/);
+  assert.deepEqual(net.opened, ["wss://controller.plus/relay/ws", "wss://na1.controller.plus/relay/ws"]);
+  assert.equal(events.filter(e => e.type === "relay-moved").length, 1);
+  assert.deepEqual(events.filter(e => e.type === "disconnected").map(e => e.code), [4003]);
+});
+
+test("an established phone that reconnects follows a move and keeps the new relay", async t => {
+  let first;
+  const net = network({
+    "controller.plus": (ws, hello, visit) => { if (visit === 1) { first = ws; welcome(ws, hello); } else movedTo(NA.origin)(ws); },
+    "na1.controller.plus": welcome,
+  });
+  const { directory } = listed();
+  const { session, events } = phone(net, directory);
+  t.after(() => session.close());
+  await session.connect();
+  first.drop(1006);
+  const deadline = Date.now() + 5000;
+  while (!events.some(e => e.type === "welcome" && session.endpoint.includes("na1")) && Date.now() < deadline) await pause(20);
+  assert.equal(session.endpoint, "wss://na1.controller.plus/relay/ws");
+  assert.equal(session.ready, true);
+  // The next drop goes straight back to the relay that holds the room.
+  const opened = net.opened.length;
+  session.socket.drop(1006);
+  while (net.opened.length === opened && Date.now() < deadline + 5000) await pause(20);
+  assert.equal(net.opened.at(-1), "wss://na1.controller.plus/relay/ws");
+});
+
+test("what is not a move stays as before", async t => {
+  const { directory, calls } = listed();
+  // Without relayMove the frame is not followed: the relay's own close decides.
+  const off = network({ "controller.plus": movedTo(NA.origin), "na1.controller.plus": welcome });
+  const a = phone(off, directory, undefined, { relayMove: false });
+  t.after(() => a.session.close());
+  await assert.rejects(a.session.connect(), /Connection closed before joining/);
+  assert.deepEqual(off.opened, ["wss://controller.plus/relay/ws"]);
+  // A move after the welcome is ignored.
+  let socket;
+  const late = network({ "controller.plus": (ws, hello) => { socket = ws; welcome(ws, hello); ws.frame({ v: 1, type: "relay-moved", origin: NA.origin }); }, "na1.controller.plus": welcome });
+  const b = phone(late, directory);
+  t.after(() => b.session.close());
+  await b.session.connect();
+  await pause(50);
+  assert.deepEqual(late.opened, ["wss://controller.plus/relay/ws"]);
+  assert.equal(b.session.ready, true);
+  assert.equal(socket.readyState, 1);
+  // A game's own server (not a relay socket) and a game host never move.
+  const own = network({ "game.example": ws => { ws.frame({ v: 1, type: "relay-moved", origin: NA.origin }); setTimeout(() => ws.drop(4003, "Unknown session"), 30); } });
+  const c = phone(own, directory, "wss://game.example/ws");
+  t.after(() => c.session.close());
+  await assert.rejects(c.session.connect());
+  assert.deepEqual(own.opened, ["wss://game.example/ws"]);
+  const hostNet = network({ "controller.plus": movedTo(NA.origin), "na1.controller.plus": welcome });
+  const host = new Session({ endpoint: "wss://controller.plus/relay/ws", room: "ABCD", token: TOKEN, role: "host", WebSocketImpl: hostNet.RelaySocket, peer: false, relayMove: () => true });
+  t.after(() => host.close());
+  await assert.rejects(host.connect());
+  assert.deepEqual(hostNet.opened, ["wss://controller.plus/relay/ws"]);
+  assert.equal(calls.length, 0, "none of these needed the list");
+});
+
+test("a phone closed while a move is checked goes nowhere and ends as any closed phone", async t => {
+  const net = network({ "controller.plus": movedTo(NA.origin), "na1.controller.plus": welcome });
+  let answer;
+  const checking = new Promise(resolve => { answer = resolve; });
+  const { session, events } = phone(net, null, undefined, { relayMove: () => checking });
+  const connecting = session.connect();
+  await pause(60); // the relay has also ended its socket meanwhile
+  session.close();
+  answer(true);
+  await assert.rejects(connecting, /Connection closed before joining/);
+  assert.deepEqual(net.opened, ["wss://controller.plus/relay/ws"]);
+  assert.deepEqual(events.filter(e => e.type === "disconnected").map(e => e.code), [4003], "the relay's own close is reported");
+  assert.ok(!events.some(e => e.type === "relay-moved"));
+  t.after(() => session.close());
+});
+
+test("by default a phone checks a move against the shared list from controller.plus", async t => {
+  const original = globalThis.fetch, calls = [];
+  globalThis.fetch = async url => {
+    calls.push(String(url));
+    if (String(url) === RELAY_DIRECTORY_URL) return new Response(JSON.stringify(listing([EU, AS])), { status: 200 });
+    throw new TypeError("fetch failed");
+  };
+  t.after(() => { globalThis.fetch = original; });
+  const net = network({ "controller.plus": movedTo(AS.origin), "sg1.controller.plus": welcome });
+  const session = new Session({ endpoint: "wss://controller.plus/relay/ws", room: "ABCD", token: TOKEN, WebSocketImpl: net.RelaySocket, peer: false });
+  t.after(() => session.close());
+  await session.connect();
+  assert.equal(session.endpoint, "wss://sg1.controller.plus/relay/ws");
+  assert.deepEqual(calls, [RELAY_DIRECTORY_URL]);
+});
+
+// Game hosts: createRoom without a relay opens the room on the nearest listed relay.
+function relayService({ health, refuse = {} }) {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(url);
+    calls.push(init.method === "POST" ? "POST " + u.origin : String(url) === RELAY_DIRECTORY_URL ? "LIST" : "HEALTH " + u.origin);
+    if (String(url) === RELAY_DIRECTORY_URL) return new Response(JSON.stringify(listing([EU, NA, AS])), { status: 200 });
+    if (u.pathname === "/relay/health") {
+      const delay = health[u.origin];
+      if (delay == null) throw new TypeError("fetch failed");
+      await pause(delay);
+      return new Response('{"ok":true}', { status: 200 });
+    }
+    if (u.pathname === "/relay/api/rooms" && init.method === "POST") {
+      const refusal = refuse[u.origin];
+      if (refusal === "down") throw new TypeError("fetch failed");
+      if (refusal) return new Response(JSON.stringify({ error: "invalid_game", message: "No." }), { status: refusal });
+      return new Response(JSON.stringify({ room: "ROOM1", hostToken: TOKEN, endpoint: "wss://" + u.host + "/relay/ws",
+        joinURL: u.origin + "/join#v=1&room=ROOM1&token=" + TOKEN + "&path=%2Frelay%2Fws", qrSVG: "<svg/>", expires: new Date(Date.now() + 3600000).toISOString() }), { status: 200 });
+    }
+    throw new TypeError("fetch failed");
+  };
+  const net = network({ "controller.plus": welcome, "na1.controller.plus": welcome, "sg1.controller.plus": welcome, "custom.example": welcome });
+  return { fetchImpl, calls, net };
+}
+const game = { id: "relay-test", name: "Relay test" };
+const posts = calls => calls.filter(c => c.startsWith("POST"));
+
+test("createRoom opens on the nearest listed relay and the next room stays there", async t => {
+  const service = relayService({ health: { [EU.origin]: 90, [NA.origin]: 10, [AS.origin]: 50 } });
+  const room = await createRoom({ game, fetchImpl: service.fetchImpl, WebSocketImpl: service.net.RelaySocket, peer: false, localControllers: false });
+  t.after(() => room.close());
+  assert.equal(room.relay, NA.origin);
+  assert.deepEqual(posts(service.calls), ["POST " + NA.origin]);
+  for (const origin of [EU.origin, NA.origin, AS.origin]) assert.equal(service.calls.filter(c => c === "HEALTH " + origin).length, 3, origin);
+  const before = service.calls.length;
+  const next = await createRoom({ game, fetchImpl: service.fetchImpl, WebSocketImpl: service.net.RelaySocket, peer: false, localControllers: false });
+  t.after(() => next.close());
+  assert.equal(next.relay, NA.origin);
+  assert.deepEqual(service.calls.slice(before), ["POST " + NA.origin], "sticky: no list fetch, no health checks");
+});
+
+test("a relay that does not answer gives the room to the best of the others; a refusal is final", async t => {
+  const service = relayService({ health: { [EU.origin]: 60, [NA.origin]: 5, [AS.origin]: 30 }, refuse: { [NA.origin]: "down" } });
+  const room = await createRoom({ game, fetchImpl: service.fetchImpl, WebSocketImpl: service.net.RelaySocket, peer: false, localControllers: false });
+  t.after(() => room.close());
+  assert.deepEqual(posts(service.calls), ["POST " + NA.origin, "POST " + AS.origin]);
+  assert.equal(room.relay, AS.origin);
+  // The next room stays on the relay that took this one.
+  const next = await createRoom({ game, fetchImpl: service.fetchImpl, WebSocketImpl: service.net.RelaySocket, peer: false, localControllers: false });
+  t.after(() => next.close());
+  assert.equal(next.relay, AS.origin);
+  // A relay that refuses the room (a 4xx answer) is not a failure of the relay.
+  const strict = relayService({ health: { [EU.origin]: 60, [NA.origin]: 5, [AS.origin]: 30 }, refuse: { [NA.origin]: 400 } });
+  await assert.rejects(createRoom({ game, fetchImpl: strict.fetchImpl, WebSocketImpl: strict.net.RelaySocket, peer: false, localControllers: false }), e => e.code === "invalid_game");
+  assert.deepEqual(posts(strict.calls), ["POST " + NA.origin]);
+  // With every relay failing its health check, the default takes the room.
+  const dark = relayService({ health: {} });
+  const fallback = await createRoom({ game, fetchImpl: dark.fetchImpl, WebSocketImpl: dark.net.RelaySocket, peer: false, localControllers: false });
+  t.after(() => fallback.close());
+  assert.equal(fallback.relay, EU.origin);
+});
+
+test("a named relay is used as it is: no list, no health checks", async t => {
+  const service = relayService({ health: { [EU.origin]: 5, [NA.origin]: 5, [AS.origin]: 5 } });
+  const room = await createRoom({ game, relay: "https://custom.example/anything", fetchImpl: service.fetchImpl, WebSocketImpl: service.net.RelaySocket, peer: false, localControllers: false });
+  t.after(() => room.close());
+  assert.deepEqual(service.calls, ["POST https://custom.example"]);
+  assert.equal(room.relay, "https://custom.example");
+  // A chooser can be shared between hosts.
+  const chooser = new RelayChooser({ directory: new RelayDirectory({ fetchImpl: service.fetchImpl }), fetchImpl: service.fetchImpl });
+  const shared = await createRoom({ game, relays: chooser, fetchImpl: service.fetchImpl, WebSocketImpl: service.net.RelaySocket, peer: false, localControllers: false });
+  t.after(() => shared.close());
+  assert.equal(chooser.current, shared.relay);
+  assert.equal(shared.relay, EU.origin, "equal times: the default");
+});

@@ -1,0 +1,11 @@
+{
+  "name": "controllerplus",
+  "url": "https://controller.plus",
+  "license": "Proprietary",
+  "tags": ["controller", "gamepad", "phone", "javascript", "multiplayer"],
+  "description": "Haxe (JavaScript target) externs and a game-facing room API for the Controller+ SDK: phone seats, actions, private views, feedback.",
+  "version": "0.23.0",
+  "classPath": "src",
+  "releasenote": "Local source only. Not published.",
+  "contributors": ["controllerplus"]
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shooter Demo · Controller+</title>
+<style>
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#2b1a12;font-family:system-ui,sans-serif}
+  canvas{display:block;width:100vw;height:100vh}
+  aside{position:absolute;right:2.5vw;top:18vh;width:230px;padding:16px;background:#fff8ea;color:#3a2418;border-radius:16px;box-shadow:0 8px 25px #0005;text-align:center}
+  aside img{width:190px;display:block;margin:auto}aside p{margin:10px 0 0;font-size:15px;line-height:1.4}
+</style>
+<canvas width="1280" height="720" aria-label="The range"></canvas>
+<aside hidden><img src="/invite.svg" alt="Scan to join this local range"><p>Scan to use a browser phone as the gun.</p><p id="keys">Or use the arrow keys and Space. Click once for sound.</p></aside>
+<script type="module">
+  import {createSound} from './scene.mjs';
+  const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),held=new Set(),sound=createSound();
+  let state=null, fetching=false, scene=null;
+  async function poll(){if(fetching)return;fetching=true;try{state=await fetch('/frame').then(r=>r.json());window.shooterFrame=state;
+    // This page shows Shooter Demo or, from run-and-gun-host.mjs, Run and Gun Demo: the range, or the town.
+    const run=state.variant==='run';
+    if(!scene){const {createRenderer}=await import(run?'./town-scene.mjs':'./shooter-scene.mjs');scene=createRenderer({sound});}
+    window.shooterStats=scene.stats();document.querySelector('aside').hidden=state.players[0].id!=='keyboard';
+    document.title=(run?'Run and Gun Demo':'Shooter Demo')+' · Controller+';document.getElementById('keys').textContent=run?'Or walk with the up and down keys, turn with left and right, and fire with Space. Click once for sound.':'Or use the arrow keys and Space. Click once for sound.';}finally{fetching=false;}}
+  function paint(time){const w=innerWidth,h=innerHeight;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}if(state&&scene)scene.draw(ctx,state,{time:time/1000});requestAnimationFrame(paint);}
+  function send(){fetch('/keyboard',{method:'POST',body:JSON.stringify({keys:[...held]})});}
+  for(const type of ['keydown','keyup'])addEventListener(type,e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Shift','x','X','Enter'].includes(e.key)){e.preventDefault();if(type==='keydown')held.add(e.key);else held.delete(e.key);send();}});
+  addEventListener('blur',()=>{held.clear();send();});
+  addEventListener('pointerdown',()=>sound.enable(),{once:true});addEventListener('keydown',()=>sound.enable(),{once:true});
+  await poll();setInterval(poll,1000/60);requestAnimationFrame(paint);
+</script>
+</html>

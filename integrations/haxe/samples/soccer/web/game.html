@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haxe Soccer (browser host)</title>
+<style>body{margin:0;background:#0b1f12;color:#e8f5e9;font:16px system-ui,sans-serif;display:flex;gap:24px;padding:16px;flex-wrap:wrap}
+canvas{border:2px solid #e8f5e9;max-width:100%}#qr{background:#fff;padding:8px;width:240px;height:240px}#qr svg{width:100%;height:100%}a{color:#a5d6a7}</style>
+<canvas id="field" width="800" height="480"></canvas>
+<div><div id="qr"></div><p><a id="join" target="_blank" rel="noopener">Join link</a></p><div id="score" style="font-size:32px">0 : 0</div><p id="status">Opening a room…</p></div>
+<script type="module">
+  // Makes the SDK reachable to the compiled Haxe (built with -D controllerplus_global), then loads it.
+  // Serve the SDK's src/ at /sdk/src/ (the SDK's own node host does this) or copy it beside this page.
+  import * as sdk from '/sdk/src/index.mjs';
+  import * as relay from '/sdk/src/relay-host.mjs';
+  globalThis.ControllerPlusSDK = { ...sdk, ...relay };
+  const script = document.createElement('script');
+  script.src = 'soccer-web.js';
+  document.head.append(script);
+</script>

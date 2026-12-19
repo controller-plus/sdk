@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ControllerPlus.Host/ControllerPlus.Host.csproj" />
+    <Compile Include="../../adapters/Xna/PhoneGamePads.cs" Link="PhoneGamePads.cs" />
+    <Reference Include="FNA">
+      <HintPath>$(FnaAssembly)</HintPath>
+    </Reference>
+  </ItemGroup>
+  <Target Name="CheckFnaPath" BeforeTargets="ResolveReferences" Condition="!Exists('$(FnaAssembly)')">
+    <Error Text="Pass -p:FnaAssembly=/path/to/FNA.dll to use the game framework's managed assembly." />
+  </Target>
+</Project>

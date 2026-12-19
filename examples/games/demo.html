@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controller+ free roam demos</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#283d3e;color:#fff9df;font-family:system-ui,sans-serif}
+#game{display:block;width:100%;height:100%;object-fit:contain}
+#join{position:fixed;top:155px;right:28px;width:142px;padding:14px;background:#fff9e8;color:#263c3d;border-radius:14px;text-align:center;font-size:12px}
+#join img{width:128px;height:128px}#join p{margin:5px 0}#join a{color:inherit;overflow-wrap:anywhere}#join[hidden]{display:none}
+</style>
+<canvas id="game" width="1280" height="720" aria-label="Demo game"></canvas>
+<aside id="join"><img alt="Scan to connect your phone" id="qr"><p>Scan to use your phone.</p><p id="keyboard-help"></p><a id="link">Open controller</a></aside>
+<script type="module" src="./demo-page.mjs"></script></html>

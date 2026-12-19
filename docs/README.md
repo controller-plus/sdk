@@ -1,0 +1,10 @@
+# SDK guides
+
+Start with [the guide for your engine or host](index.md). Use [search](search.md) to find an API or topic.
+
+- [Node host](quickstart.md) and [hosted browser rooms](web-games.md).
+- [Input](input-api.md), [private views](private-views.md), [custom controllers](custom-controllers.md) and [feedback](feedback.md).
+- [Demo games](games.md), including [Rally Court](rally-court.md) and [Remote motion](remote.md).
+- [Connection quality and reconnects](connection-quality.md), [route setup](connections.md) and [status codes](status-codes.md).
+- [Simulated-phone tests](testing.md), [shipping](shipping.md), [engine readiness](integrations.md#engine-readiness) and [troubleshooting](troubleshooting.md#troubleshooting-for-developers).
+- [API reference](sdk-reference.md) and [wire protocol](protocol.md).

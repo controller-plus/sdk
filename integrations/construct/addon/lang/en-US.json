@@ -1,0 +1,656 @@
+{
+	"languageTag": "en-US",
+	"fileDescription": "Strings for the Controller+ phones plugin.",
+	"text": {
+		"plugins": {
+			"controllerplus_phones": {
+				"name": "Controller+ phones",
+				"description": "Use phones as game controllers. Join by QR code, read each player's buttons and sticks, and send private screens, sound and vibration.",
+				"help-url": "https://controller.plus/docs/construct",
+				"properties": {
+					"game-id": {
+						"name": "Game ID",
+						"desc": "1 to 48 lowercase letters, digits or dashes. Names the game to the relay."
+					},
+					"game-name": {
+						"name": "Game name",
+						"desc": "Shown to players."
+					},
+					"max-players": {
+						"name": "Max players",
+						"desc": "Seats, 1 to 16."
+					},
+					"relay": {
+						"name": "Relay address",
+						"desc": "Leave empty for the default hosted relay. Set an https:// address to use another."
+					}
+				},
+				"aceCategories": {
+					"room": "Controller+ room",
+					"players": "Controller+ players",
+					"input": "Controller+ input",
+					"output": "Controller+ phone screens and feedback"
+				},
+				"conditions": {
+					"on-room-ready": {
+						"list-name": "On room ready",
+						"display-text": "On room ready",
+						"description": "Triggers when a room is open and phones can join."
+					},
+					"on-error": {
+						"list-name": "On error",
+						"display-text": "On error",
+						"description": "Triggers when opening the room or sending to a phone fails. Read LastError."
+					},
+					"on-connection-lost": {
+						"list-name": "On connection lost",
+						"display-text": "On connection lost",
+						"description": "Triggers when the game loses its host connection. Every player is released and neutral until it returns."
+					},
+					"on-connection-restored": {
+						"list-name": "On connection restored",
+						"display-text": "On connection restored",
+						"description": "Triggers when the host connection comes back. Phones that return trigger On player resumed."
+					},
+					"on-invitation-changed": {
+						"list-name": "On invitation changed",
+						"display-text": "On invitation changed",
+						"description": "Triggers when the join link changes. Show the new QR code."
+					},
+					"on-room-closed": {
+						"list-name": "On room closed",
+						"display-text": "On room closed",
+						"description": "Triggers after Close room."
+					},
+					"is-room-open": {
+						"list-name": "Room is open",
+						"display-text": "Room is open",
+						"description": "True while the room is open and connected."
+					},
+					"on-player-joined": {
+						"list-name": "On player joined",
+						"display-text": "On player joined",
+						"description": "Triggers when a phone takes a new seat. Read CurrentPlayer and CurrentPlayerName."
+					},
+					"on-player-resumed": {
+						"list-name": "On player resumed",
+						"display-text": "On player resumed",
+						"description": "Triggers when a phone returns to its kept seat. Keep the player's score and objects."
+					},
+					"on-player-left": {
+						"list-name": "On player left",
+						"display-text": "On player left",
+						"description": "Triggers when a phone drops out. Its seat is kept for a few minutes and its controls are released. Pause that player."
+					},
+					"on-player-removed": {
+						"list-name": "On player removed",
+						"display-text": "On player removed",
+						"description": "Triggers when a seat is removed or has expired. Delete that player's objects."
+					},
+					"is-player-connected": {
+						"list-name": "Player is connected",
+						"display-text": "Player {0} is connected",
+						"description": "True if this player's phone is connected now.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1."
+							}
+						}
+					},
+					"on-button-pressed": {
+						"list-name": "On button pressed",
+						"display-text": "On {1} pressed by player {0}",
+						"description": "Triggers once when a phone presses a button. Holding a button while the phone reconnects does not trigger it again.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1. Leave empty to match any player."
+							},
+							"button": {
+								"name": "Button",
+								"desc": "Which button.",
+								"items": {
+									"face-south": "Face button, bottom (A on standard)",
+									"face-east": "Face button, right",
+									"face-west": "Face button, left",
+									"face-north": "Face button, top",
+									"shoulder-left": "Left shoulder",
+									"shoulder-right": "Right shoulder",
+									"trigger-left": "Left trigger",
+									"trigger-right": "Right trigger",
+									"menu-select": "Select / Back",
+									"menu-start": "Start / Pause",
+									"stick-left-press": "Left stick press",
+									"stick-right-press": "Right stick press",
+									"dpad-up": "D-pad up",
+									"dpad-down": "D-pad down",
+									"dpad-left": "D-pad left",
+									"dpad-right": "D-pad right"
+								}
+							}
+						}
+					},
+					"on-button-released": {
+						"list-name": "On button released",
+						"display-text": "On {1} released by player {0}",
+						"description": "Triggers when a button is released, including when the player's phone drops out.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1. Leave empty to match any player."
+							},
+							"button": {
+								"name": "Button",
+								"desc": "Which button.",
+								"items": {
+									"face-south": "Face button, bottom (A on standard)",
+									"face-east": "Face button, right",
+									"face-west": "Face button, left",
+									"face-north": "Face button, top",
+									"shoulder-left": "Left shoulder",
+									"shoulder-right": "Right shoulder",
+									"trigger-left": "Left trigger",
+									"trigger-right": "Right trigger",
+									"menu-select": "Select / Back",
+									"menu-start": "Start / Pause",
+									"stick-left-press": "Left stick press",
+									"stick-right-press": "Right stick press",
+									"dpad-up": "D-pad up",
+									"dpad-down": "D-pad down",
+									"dpad-left": "D-pad left",
+									"dpad-right": "D-pad right"
+								}
+							}
+						}
+					},
+					"on-action-pressed": {
+						"list-name": "On action pressed",
+						"display-text": "On action {1} pressed by player {0}",
+						"description": "Triggers once when a game action (primary, secondary, pause and so on) is pressed.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1. Leave empty to match any player."
+							},
+							"action": {
+								"name": "Action",
+								"desc": "Which game action.",
+								"items": {
+									"primary": "Primary (bottom face button)",
+									"secondary": "Secondary (right face button)",
+									"extra": "Extra (left face button)",
+									"special": "Special (top face button)",
+									"pause": "Pause (Start)",
+									"back": "Back (Select)",
+									"leftTrigger": "Left trigger",
+									"rightTrigger": "Right trigger"
+								}
+							}
+						}
+					},
+					"on-action-released": {
+						"list-name": "On action released",
+						"display-text": "On action {1} released by player {0}",
+						"description": "Triggers when a game action is released, including when the player's phone drops out.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1. Leave empty to match any player."
+							},
+							"action": {
+								"name": "Action",
+								"desc": "Which game action.",
+								"items": {
+									"primary": "Primary (bottom face button)",
+									"secondary": "Secondary (right face button)",
+									"extra": "Extra (left face button)",
+									"special": "Special (top face button)",
+									"pause": "Pause (Start)",
+									"back": "Back (Select)",
+									"leftTrigger": "Left trigger",
+									"rightTrigger": "Right trigger"
+								}
+							}
+						}
+					},
+					"is-button-held": {
+						"list-name": "Button is held",
+						"display-text": "Player {0} is holding {1}",
+						"description": "True while the player holds this button. A phone that is away holds nothing.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1."
+							},
+							"button": {
+								"name": "Button",
+								"desc": "Which button.",
+								"items": {
+									"face-south": "Face button, bottom (A on standard)",
+									"face-east": "Face button, right",
+									"face-west": "Face button, left",
+									"face-north": "Face button, top",
+									"shoulder-left": "Left shoulder",
+									"shoulder-right": "Right shoulder",
+									"trigger-left": "Left trigger",
+									"trigger-right": "Right trigger",
+									"menu-select": "Select / Back",
+									"menu-start": "Start / Pause",
+									"stick-left-press": "Left stick press",
+									"stick-right-press": "Right stick press",
+									"dpad-up": "D-pad up",
+									"dpad-down": "D-pad down",
+									"dpad-left": "D-pad left",
+									"dpad-right": "D-pad right"
+								}
+							}
+						}
+					},
+					"on-player-event": {
+						"list-name": "On player event",
+						"display-text": "On event {1} from player {0}",
+						"description": "Triggers for a custom phone event, such as a choice (event name choice). Read CurrentTarget.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1. Leave empty to match any player."
+							},
+							"event": {
+								"name": "Event",
+								"desc": "Event name."
+							}
+						}
+					}
+				},
+				"actions": {
+					"open-hosted-room": {
+						"list-name": "Open hosted room",
+						"display-text": "Open hosted room (game [i]{0}[/i], up to {1} players)",
+						"description": "Creates a room on the hosted Controller+ relay and shows its join link. Needs internet access. The host token stays inside the game.",
+						"params": {
+							"name": {
+								"name": "Game name",
+								"desc": "Shown to players."
+							},
+							"max-players": {
+								"name": "Max players",
+								"desc": "1 to 16."
+							}
+						}
+					},
+					"open-local-room": {
+						"list-name": "Open local room",
+						"display-text": "Open local room at {0}, room {1}, token {2}, join link {3}",
+						"description": "Connects to your own Controller+ Node host with the credentials your server gave this game. Keep the host token out of the project; read it at run time.",
+						"params": {
+							"endpoint": {
+								"name": "Endpoint",
+								"desc": "ws://127.0.0.1:PORT/ws or a wss:// address."
+							},
+							"room": {
+								"name": "Room",
+								"desc": "Room code from the host."
+							},
+							"token": {
+								"name": "Host token",
+								"desc": "Private token from the host. Never show it to players."
+							},
+							"join-url": {
+								"name": "Join link",
+								"desc": "The invitation link phones open."
+							}
+						}
+					},
+					"open-local-room-from-url": {
+						"list-name": "Open local room from credentials address",
+						"display-text": "Open local room from {0}",
+						"description": "Fetches the host credentials from your own server on this computer (for example http://127.0.0.1:49070/host-credentials), then connects.",
+						"params": {
+							"url": {
+								"name": "Credentials address",
+								"desc": "http://127.0.0.1 address or an https:// address of your host."
+							}
+						}
+					},
+					"close-room": {
+						"list-name": "Close room",
+						"display-text": "Close room",
+						"description": "Ends the room, frees its seats and releases every control."
+					},
+					"show-qr-overlay": {
+						"list-name": "Show QR overlay",
+						"display-text": "Show QR overlay ({0} pixels)",
+						"description": "Shows the join QR code and link over the game, using the page itself. Works in worker mode.",
+						"params": {
+							"size": {
+								"name": "Size",
+								"desc": "Width in pixels."
+							}
+						}
+					},
+					"hide-qr-overlay": {
+						"list-name": "Hide QR overlay",
+						"display-text": "Hide QR overlay",
+						"description": "Removes the QR overlay."
+					},
+					"remove-player": {
+						"list-name": "Remove player",
+						"display-text": "Remove player {0}",
+						"description": "Frees this player's seat. Show the new invitation if it changes.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1."
+							}
+						}
+					},
+					"set-gamepad": {
+						"list-name": "Show gamepad",
+						"display-text": "Show gamepad to {0} (title {1}, hint {2})",
+						"description": "Shows the full gamepad. Leave the player empty for everyone. Joining and returning phones get the last gamepad set for everyone.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID, or empty for every player."
+							},
+							"title": {
+								"name": "Title",
+								"desc": "Controller title."
+							},
+							"hint": {
+								"name": "Hint",
+								"desc": "Short instruction on the controller screen."
+							}
+						}
+					},
+					"show-message": {
+						"list-name": "Show private message",
+						"display-text": "Show message to {0}: {1} / {2}",
+						"description": "Shows a private message on one phone, such as a role or a clue.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1."
+							},
+							"title": {
+								"name": "Title",
+								"desc": "Heading."
+							},
+							"text": {
+								"name": "Text",
+								"desc": "Message, up to 200 characters."
+							}
+						}
+					},
+					"show-choices": {
+						"list-name": "Show private choices",
+						"display-text": "Show choices to {0}: {1}, {2} ({3})",
+						"description": "Shows buttons only this phone sees. Each tap triggers On player event (event name choice), and CurrentTarget is c1, c2 and so on in order.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID such as p1."
+							},
+							"title": {
+								"name": "Title",
+								"desc": "Heading."
+							},
+							"text": {
+								"name": "Text",
+								"desc": "Question, up to 200 characters."
+							},
+							"choices": {
+								"name": "Choices",
+								"desc": "Labels separated by |, at most 12."
+							}
+						}
+					},
+					"play-cue": {
+						"list-name": "Play sound cue",
+						"display-text": "Play cue {1} on {0} at volume {2}",
+						"description": "Plays a built-in cue such as game.hit or game.win on a phone. Leave the player empty for everyone.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID, or empty for every player."
+							},
+							"cue": {
+								"name": "Cue",
+								"desc": "Cue ID, for example game.hit."
+							},
+							"volume": {
+								"name": "Volume",
+								"desc": "0 to 1."
+							}
+						}
+					},
+					"rumble": {
+						"list-name": "Rumble",
+						"display-text": "Rumble {0} ({1} low, {2} high, {3} ms)",
+						"description": "Vibrates a phone. Hardware without a motor ignores it.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID, or empty for every player."
+							},
+							"low": {
+								"name": "Low",
+								"desc": "0 to 1."
+							},
+							"high": {
+								"name": "High",
+								"desc": "0 to 1."
+							},
+							"ms": {
+								"name": "Duration",
+								"desc": "Milliseconds, up to 5000."
+							}
+						}
+					},
+					"stop-feedback": {
+						"list-name": "Stop sound and rumble",
+						"display-text": "Stop feedback on {0}",
+						"description": "Stops sound and vibration on a phone.",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID, or empty for every player."
+							}
+						}
+					}
+				},
+				"expressions": {
+					"status": {
+						"description": "idle, opening, open, closed or error.",
+						"translated-name": "Status"
+					},
+					"last-error": {
+						"description": "The last error message. It never contains the host token.",
+						"translated-name": "LastError"
+					},
+					"room-code": {
+						"description": "The room code.",
+						"translated-name": "RoomCode"
+					},
+					"join-url": {
+						"description": "The link a phone opens to join.",
+						"translated-name": "JoinURL"
+					},
+					"join-code": {
+						"description": "Six characters a player can type instead of scanning (hosted rooms only).",
+						"translated-name": "JoinCode"
+					},
+					"qr-data-url": {
+						"description": "The join QR code as a PNG data URL. Use it with the Sprite action Load image from URL.",
+						"translated-name": "QRDataURL",
+						"params": {
+							"scale": {
+								"name": "Scale",
+								"desc": "Pixels per module, 1 to 32."
+							}
+						}
+					},
+					"qr-svg": {
+						"description": "The join QR code as SVG text.",
+						"translated-name": "QRSVG"
+					},
+					"qr-size": {
+						"description": "Modules per side of the QR code (0 before a room is open).",
+						"translated-name": "QRSize"
+					},
+					"qr-module": {
+						"description": "1 if this QR module is dark, else 0. Draw it yourself.",
+						"translated-name": "QRModule",
+						"params": {
+							"x": {
+								"name": "X",
+								"desc": "Column."
+							},
+							"y": {
+								"name": "Y",
+								"desc": "Row."
+							}
+						}
+					},
+					"player-count": {
+						"description": "Number of seats, including phones that are away.",
+						"translated-name": "PlayerCount"
+					},
+					"player-id-at": {
+						"description": "Player ID of the seat at this index, starting at 0.",
+						"translated-name": "PlayerIDAt",
+						"params": {
+							"index": {
+								"name": "Index",
+								"desc": "Seat index."
+							}
+						}
+					},
+					"player-name": {
+						"description": "A player's display name.",
+						"translated-name": "PlayerName",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							}
+						}
+					},
+					"player-connected": {
+						"description": "1 if this player's phone is connected, else 0.",
+						"translated-name": "PlayerConnected",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							}
+						}
+					},
+					"current-player": {
+						"description": "The player ID that caused the current trigger.",
+						"translated-name": "CurrentPlayer"
+					},
+					"current-player-name": {
+						"description": "The display name of the player that caused the current trigger.",
+						"translated-name": "CurrentPlayerName"
+					},
+					"button": {
+						"description": "A button's pressure, 0 to 1.",
+						"translated-name": "Button",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							},
+							"index": {
+								"name": "Button",
+								"desc": "0 to 15. Use ButtonIndex(\"face.south\")."
+							}
+						}
+					},
+					"axis": {
+						"description": "An axis, -1 to 1.",
+						"translated-name": "Axis",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							},
+							"index": {
+								"name": "Axis",
+								"desc": "0 left X, 1 left Y, 2 right X, 3 right Y."
+							}
+						}
+					},
+					"move-x": {
+						"description": "Movement from the left stick and D-pad, -1 to 1.",
+						"translated-name": "MoveX",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							}
+						}
+					},
+					"move-y": {
+						"description": "Movement from the left stick and D-pad, -1 (up) to 1 (down).",
+						"translated-name": "MoveY",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							}
+						}
+					},
+					"aim-x": {
+						"description": "Aim from the right stick, -1 to 1.",
+						"translated-name": "AimX",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							}
+						}
+					},
+					"aim-y": {
+						"description": "Aim from the right stick, -1 to 1.",
+						"translated-name": "AimY",
+						"params": {
+							"player": {
+								"name": "Player",
+								"desc": "Player ID."
+							}
+						}
+					},
+					"button-index": {
+						"description": "The index of a button name such as face.south, or -1.",
+						"translated-name": "ButtonIndex",
+						"params": {
+							"name": {
+								"name": "Name",
+								"desc": "Button name."
+							}
+						}
+					},
+					"current-button": {
+						"description": "The button name of the current button trigger, such as face.south.",
+						"translated-name": "CurrentButton"
+					},
+					"current-action": {
+						"description": "The action name of the current action trigger, such as primary.",
+						"translated-name": "CurrentAction"
+					},
+					"current-event": {
+						"description": "The event name of the current player event.",
+						"translated-name": "CurrentEvent"
+					},
+					"current-target": {
+						"description": "The target of the current player event: the choice ID such as c1.",
+						"translated-name": "CurrentTarget"
+					}
+				}
+			}
+		}
+	}
+}

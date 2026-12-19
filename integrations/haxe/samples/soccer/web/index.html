@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haxe Soccer</title>
+<style>
+  body { margin: 0; background: #0b1f12; color: #e8f5e9; font: 16px system-ui, sans-serif; display: flex; gap: 24px; padding: 16px; flex-wrap: wrap; }
+  canvas { background: #1b5e20; border: 2px solid #e8f5e9; max-width: 100%; }
+  #side { width: 260px; }
+  #qr { background: #fff; padding: 8px; width: 240px; height: 240px; }
+  #qr svg, #qr img { width: 100%; height: 100%; }
+  #score { font-size: 32px; margin: 8px 0; }
+  li { margin: 4px 0; }
+</style>
+<canvas id="field" width="800" height="480"></canvas>
+<div id="side">
+  <div id="qr"></div>
+  <p id="code">Scan with your phone to join.</p>
+  <div id="score">0 : 0</div>
+  <ul id="who"></ul>
+</div>
+<script>
+  // Plain display: reads the game's public state, draws it, shows the invitation.
+  const field = document.getElementById('field'), g = field.getContext('2d');
+  const W = 100, H = 60, sx = field.width / W, sy = field.height / H;
+  fetch('qr.svg').then(r => r.text()).then(svg => { document.getElementById('qr').innerHTML = svg; });
+  async function frame() {
+    try {
+      const s = await (await fetch('state', { cache: 'no-store' })).json();
+      if (!s.players) return;
+      g.clearRect(0, 0, field.width, field.height);
+      g.fillStyle = '#fff'; g.fillRect(0, 24 * sy, 6, 12 * sy); g.fillRect(field.width - 6, 24 * sy, 6, 12 * sy);
+      for (const p of s.players) {
+        g.globalAlpha = p.present ? 1 : 0.35;
+        g.fillStyle = p.team === 0 ? '#ef5350' : '#42a5f5';
+        g.beginPath(); g.arc(p.x * sx, p.y * sy, 12, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.fillText(p.name, p.x * sx - 14, p.y * sy - 16);
+      }
+      g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(s.ball.x * sx, s.ball.y * sy, 7, 0, 7); g.fill();
+      document.getElementById('score').textContent = s.score[0] + ' : ' + s.score[1];
+      document.getElementById('who').innerHTML = s.players.map(p => '<li>' + (p.team ? 'Blue' : 'Red') + ' ' + p.name.replace(/[<&]/g, '') + (p.present ? '' : ' (away)') + '</li>').join('');
+    } catch (e) { /* the game is not running */ }
+  }
+  setInterval(frame, 100);
+</script>

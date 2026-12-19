@@ -1,0 +1,8 @@
+# Soccer in a browser page. From this folder:  haxe web.hxml -js build/soccer-web.js
+# then serve build/soccer-web.js and web/game.html next to the SDK's src/ at /sdk/src/.
+-cp ../../src
+-cp .
+-main WebMain
+-D controllerplus_global
+-D js-es=6
+-dce full

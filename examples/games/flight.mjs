@@ -1,0 +1,288 @@
+// SKY SLALOM: a race through 24 rings above a city at dusk, for 1 to 4 pilots (CPU pilots fill
+// the sky when you race alone). Made for the flight mode of the Controller+ apps (tilt to fly,
+// lever for speed, FIRE) and fully playable on a gamepad or keyboard.
+//
+// Assisted, so a first race is a good one: a ring you are heading for draws your plane in, the
+// plane pulls up over rooftops on its own, and whoever is behind flies a little faster. Missing
+// a ring costs 3 seconds; popping a drone gives one back.
+//
+// World: x east, y altitude, z north. A pilot's yaw 0 faces +z; yaw grows toward +x. All state
+// is plain JSON; the city is derived from the course (slalom-city.mjs), never stored.
+import {base,countdown,end,inputFor,movement,press,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
+import {courseOf,roofAt,block,BLOCK} from './slalom-city.mjs';
+import {renderSlalom} from './slalom-scene.mjs';
+export const definition={
+ bots:true,id:'sky-slalom',name:'Sky Slalom',genre:'Flying race',
+ description:'Race through 24 glowing rings above a city at dusk. Tilt to fly, slide the lever for speed and shoot drones to win back a second.',
+ players:'1–4',minPlayers:1,maxPlayers:4,privateView:'gamepad',duration:150,renderer:'slalom-3d',
+ modes:['flight','gamepad'],features:['tilt','rumble','lcd','sound','attitude'],
+ controls:{roll:'stick.left.x',pitch:'stick.left.y',throttle:['stick.right.y','trigger.right'],fire:'face.south',brake:['face.east','trigger.left'],
+  level:'face.west',boost:'face.north',recover:'menu.select',pause:'menu.start'},
+ instructions:{
+  flight:'Tilt to fly through the rings: tilt sideways to turn, pull the top of the phone toward you to climb, push it away to dive. The lever sets your speed. FIRE shoots drones; each one popped takes a second off. BOOST gives full speed, BRAKE slows, STEADY levels the wings. Tap the small LEVEL key to centre tilt. SELECT puts you before the next ring for 3 seconds. START pauses.',
+  gamepad:'Left stick flies through the rings: up dives, down climbs. Right stick up or R2 sets your speed. FIRE shoots drones; each one popped takes a second off. BOOST or R gives full speed, BRAKE, L or L2 slows, STEADY levels the wings. SELECT puts you before the next ring for 3 seconds. START pauses.',
+  keyboard:'Arrow keys fly through the rings: up dives, down climbs. Hold E to speed up and Y to boost. Space shoots drones; each one popped takes a second off. Shift slows, X levels the wings. R puts you before the next ring for 3 seconds. Enter pauses.'
+ }
+};
+
+export const GATES=24;
+const SPACING=176,FIRST=280,MIN_SPEED=80,MAX_SPEED=190,BOOST=1.12,MAX_ROLL=1.05,MAX_PITCH=.74,CEILING=240,MISS_PENALTY=3,SCRAPE_PENALTY=1.5,POP_BONUS=1;
+// A ring you are heading for draws you in from this far, within this angle either side.
+const MAGNET=260,CONE=.62,FUNNEL=45,PASS_EXTRA=4;
+const r1=(v)=>Math.round(v*10)/10,r3=(v)=>Math.round(v*1000)/1000;
+
+/** The course: a smooth, gently winding centre line with gates on it and drones beside it. */
+function course(rng){
+ const a=rng()*6.283,b=rng()*6.283,c=rng()*6.283;
+ const heading=(u)=>.62*Math.sin(u/540+a)+.34*Math.sin(u/236+b);
+ const gates=[],drones=[];let x=0,z=0,i=0;
+ for(let u=0;i<GATES&&u<20000;u+=8){const h=heading(u);x+=Math.sin(h)*8;z+=Math.cos(h)*8;
+  if(u>=FIRST+i*SPACING){const dip=i%6===5?-26:0;gates.push({i,x:r1(x),y:r1(clamp(60+30*Math.sin(i*.82+c)+dip,24,118)),z:r1(z),h:r3(h),r:i<6?27:i<12?24:21});i++;}}
+ for(let k=1;k<gates.length-1;k++){if(k%2===0&&rng()<.25)continue;const g0=gates[k],g1=gates[k+1],side=rng()<.5?-1:1,off=18+rng()*22,lift=(rng()-.5)*30,mx=(g0.x+g1.x)/2,mz=(g0.z+g1.z)/2,h=(g0.h+g1.h)/2;
+  drones.push({id:'d'+k,x:r1(mx+Math.cos(h)*off*side),y:r1(clamp((g0.y+g1.y)/2+lift,22,130)),z:r1(mz-Math.sin(h)*off*side),base:0,phase:r3(rng()*6.283),alive:true});}
+ for(const d of drones)d.base=d.y;
+ let length=FIRST;for(let k=1;k<gates.length;k++)length+=Math.hypot(gates[k].x-gates[k-1].x,gates[k].z-gates[k-1].z);
+ return {gates,drones,length:Math.round(length)};
+}
+
+export function create(players,seed,options={}){
+ const g=base(definition.id,players,seed),s=g.public,n=players.length;
+ const {gates,drones,length}=course(g.rng);
+ s.gates=gates;s.drones=drones;s.length=length;s.limit=options.limit||150;s.shots=[];s.effects=[];
+ s.support={modes:definition.modes,features:definition.features,instructions:definition.instructions};s.paused=false;
+ // Par is a clean run at about 85% of top speed; medals are a little slower than that.
+ const par=Math.round(length/(MAX_SPEED*.85));s.medals={gold:par+4,silver:par+10,bronze:par+18};
+ s.pilots=s.players.map((p,i)=>({...p,x:r1((i-(n-1)/2)*26),y:48+(i%2)*10,z:-60-Math.floor(i/2)*34,yaw:0,pitch:0,roll:0,speed:110,throttle:0,touched:false,next:0,passed:0,missed:0,popped:0,penalty:0,finished:null,total:null,cooldown:0,scrape:0,prevD:null,lastGate:null,connected:true,paused:false,retired:false,recovery:0,notice:null,assist:0,catchUp:0,input:{x:0,y:0,throttle:0,keys:[]},skill:p.bot?r3(.8+g.rng()*.1):1}));
+ g.nextShot=1;return g;
+}
+
+// CPU pilots aim a little past the next gate's centre so they fly through it, and fire at a
+// drone that drifts into their sights.
+function botInput(p,s){
+ // Weaker pilots wander off the racing line now and then, so they can clip a gate.
+ const gate=s.gates[Math.min(p.next,s.gates.length-1)],wob=Math.sin(s.time*.9+p.skill*40)*(1-p.skill)*170;
+ const tx=gate.x+Math.sin(gate.h)*24+Math.cos(gate.h)*wob,tz=gate.z+Math.cos(gate.h)*24-Math.sin(gate.h)*wob;
+ const err=angleDiff(Math.atan2(tx-p.x,tz-p.z),p.yaw),flat=Math.hypot(tx-p.x,tz-p.z),wantPitch=Math.atan2(gate.y-p.y,Math.max(30,flat));
+ let fire=0;for(const d of s.drones){if(!d.alive)continue;const dx=d.x-p.x,dz=d.z-p.z,dist=Math.hypot(dx,dz);if(dist<240&&dist>20&&Math.abs(angleDiff(Math.atan2(dx,dz),p.yaw))<.1&&Math.abs(d.y-p.y)<18){fire=1;break;}}
+ const buttons=Array(16).fill(0);buttons[0]=fire;buttons[7]=.8;
+ return {axes:[clamp(err*2.6,-1,1),clamp(wantPitch/MAX_PITCH*1.4,-1,1),0,0],buttons};
+}
+
+function controls(p,input){
+ const [mx,my]=movement(input),rightY=input.axes?.[3]||0,rt=clamp(input.buttons?.[7]||0,0,1);
+ if(rightY!==0||rt!==0)p.touched=true;
+ // Browser flight sends only -rightY; the apps send -rightY AND RT. Do not add them.
+ // Zero really is idle, even before the first lever movement. There is no hidden cruise latch.
+ // On a gamepad the shoulders reach the same: L slows, R boosts.
+ const boost=press(input,3)||press(input,5);
+ return {roll:mx,pitch:my,throttle:boost?1:clamp(Math.max(-rightY,rt),0,1),boost,fire:press(input,0),brake:press(input,1)||press(input,6)||press(input,4),level:press(input,2)};
+}
+
+// The ring assist and the rooftop pull-up. They only add to what the pilot does: a pilot who
+// turns away from a ring is never pulled back to it.
+function assists(p,c,s,course){
+ const gate=s.gates[p.next];let turn=0,climb=null;
+ if(gate&&!p.bot){
+  const dx=gate.x-p.x,dz=gate.z-p.z,flat=Math.hypot(dx,dz),side=angleDiff(Math.atan2(dx,dz),p.yaw);
+  const ahead=dx*Math.sin(gate.h)+dz*Math.cos(gate.h);
+  if(ahead>0&&flat<MAGNET&&Math.abs(side)<CONE){
+   const w=clamp((MAGNET-flat)/(MAGNET-70),0,1)*Math.sqrt(1-Math.abs(side)/CONE);
+   turn=clamp(side*1.6,-.6,.6)*w;
+   if(Math.abs(c.pitch)<.5)climb={angle:Math.atan2(gate.y-p.y,Math.max(25,flat)),weight:.8*w};
+   p.assist=w;
+  }else p.assist=0;
+ }
+ // Look ahead along the flight path, bent by the current turn, and climb before any roof that
+ // would be in the way. Samples sit close together near the nose, so no building's footprint
+ // can hide between two of them.
+ let need=-1;
+ const turning=Math.sin(p.roll)*1.3*(.55+.45*p.speed/MAX_SPEED)+turn;
+ for(const t of [.08,.16,.25,.35,.46,.58,.72,.88,1.05,1.25,1.5,1.8]){
+  // Nine units of air over every roof: enough to clear it, and the lowest rings (24 up, over
+  // roofs of 12 at most near the course) stay within reach.
+  const d=p.speed*t,h=p.yaw+turning*t*.5,x=p.x+Math.sin(h)*d,z=p.z+Math.cos(h)*d,top=roofAt(course,x,z)+9;
+  need=Math.max(need,Math.atan2(top-p.y,d));
+ }
+ return {turn,climb,need};
+}
+
+function fly(p,c,dt,s,course,catchUp=1){
+ // Flight-stick Y is positive when pulled back in all three controller implementations.
+ // A quick response matters when the next gate drops below the horizon.
+ const a=s?assists(p,c,s,course):{turn:0,climb:null,need:-1};
+ let pitchTarget=(c.level?0:c.pitch)*MAX_PITCH;
+ if(a.climb)pitchTarget+=(clamp(a.climb.angle,-MAX_PITCH,MAX_PITCH)-pitchTarget)*a.climb.weight;
+ // The rooftop pull-up climbs a little steeper and quicker than the stick can. p.lift keeps how
+ // far it overrides the pilot (radians), so the HUD only mentions it when it is a real pull.
+ if(a.need>pitchTarget){p.lift=r3(Math.min(.86,a.need+.08)-pitchTarget);pitchTarget=Math.min(.86,a.need+.08);}else p.lift=0;
+ // A long, strong pull (over a tower, not a dip toward a low ring) is worth a word on screen.
+ p.lifting=p.lift>.25?r3((p.lifting||0)+dt):0;
+ p.roll+=((c.level?0:c.roll)*MAX_ROLL-p.roll)*(1-Math.exp(-dt*7));
+ p.pitch+=(pitchTarget-p.pitch)*(1-Math.exp(-dt*(p.lift>.05?12:8)));
+ p.throttle=c.throttle;
+ const target=(MIN_SPEED+(MAX_SPEED-MIN_SPEED)*p.throttle)*(c.boost?BOOST:1)*(c.brake?.58:1)*p.skill*catchUp;
+ p.speed+=(target-p.speed)*Math.min(1,dt*1.3)-Math.sin(p.pitch)*36*dt;p.speed=clamp(p.speed,50,240);
+ p.yaw+=(Math.sin(p.roll)*1.3*(.55+.45*p.speed/MAX_SPEED)+a.turn)*dt;p.yaw=Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw));
+ const cp=Math.cos(p.pitch),from={x:p.x,y:p.y,z:p.z};p.x+=Math.sin(p.yaw)*cp*p.speed*dt;p.z+=Math.cos(p.yaw)*cp*p.speed*dt;p.y+=Math.sin(p.pitch)*p.speed*dt;
+ // The last stretch before a ring funnels the plane onto it.
+ const gate=s?.gates[p.next];
+ if(gate&&!p.bot){
+  const nx=Math.sin(gate.h),nz=Math.cos(gate.h),ox=p.x-gate.x,oy=p.y-gate.y,oz=p.z-gate.z,along=ox*nx+oz*nz;
+  if(along<0&&along>-FUNNEL){
+   const sx=ox-nx*along,sz=oz-nz*along,off=Math.hypot(sx,oy,sz);
+   if(off>.01&&off<gate.r+PASS_EXTRA+14){const pull=Math.min(off,10*dt)/off;p.x-=sx*pull;p.y-=oy*pull;p.z-=sz*pull;}
+  }
+ }
+ p.scrape=Math.max(0,p.scrape-dt);
+ if(p.y>CEILING){p.y=CEILING;p.pitch=Math.min(p.pitch,-.06);}
+ let hit=null;
+ const b=course?block(course,Math.floor(p.x/BLOCK),Math.floor(p.z/BLOCK)):null;
+ if(b&&Math.abs(p.x-b.x)<=b.w/2&&Math.abs(p.z-b.z)<=b.d/2&&p.y<b.h+1){
+  if(p.y>b.h-3){p.y=b.h+1;p.pitch=Math.max(p.pitch,.2);if(from.y>b.h+1.5)hit='roof';}
+  else{
+   // Out through the nearest wall. Grazing a wall slides along it at no cost; flying into it
+   // is a bump: the plane turns along the wall and pulls up.
+   const ox=b.w/2-Math.abs(p.x-b.x),oz=b.d/2-Math.abs(p.z-b.z),hx=Math.sin(p.yaw),hz=Math.cos(p.yaw);
+   let into;
+   if(ox<oz){const side=Math.sign(p.x-b.x)||1;p.x=b.x+side*(b.w/2+.6);into=-hx*side;if(into>.45)p.yaw=hz>=0?0:Math.PI;}
+   else{const side=Math.sign(p.z-b.z)||1;p.z=b.z+side*(b.d/2+.6);into=-hz*side;if(into>.45)p.yaw=hx>=0?Math.PI/2:-Math.PI/2;}
+   if(into>.45){p.speed*=.7;p.pitch=Math.max(p.pitch,.5);hit='roof';}else p.speed*=.995;
+  }
+ }else if(p.y<3){p.y=3;p.pitch=Math.max(p.pitch,.3);p.speed*=.85;hit='scrape';}
+ if(hit&&!p.scrape){p.scrape=1;return hit;}
+ return null;
+}
+
+function gateCheck(p,s,from){
+ const gate=s.gates[p.next];if(!gate)return null;
+ const nx=Math.sin(gate.h),nz=Math.cos(gate.h),dx=p.x-gate.x,dz=p.z-gate.z,d=dx*nx+dz*nz;
+ let result=null;
+ const before=(from.x-gate.x)*nx+(from.z-gate.z)*nz;
+ // Test the crossing point, not the end of the frame (which can already be outside the ring).
+ if(before<0&&d>=0){const t=before/(before-d),x=from.x+(p.x-from.x)*t-gate.x,y=from.y+(p.y-from.y)*t-gate.y,z=from.z+(p.z-from.z)*t-gate.z;result=Math.hypot(x,y,z)<=gate.r+PASS_EXTRA?'pass':'miss';}
+ else if(d>150)result='miss';
+ if(!result){p.prevD=d;return null;}
+ p.prevD=null;p.lastGate={i:gate.i,result,t:s.time};
+ if(result==='pass'){p.passed++;p.score+=40;}else{p.missed++;p.penalty+=MISS_PENALTY;}
+ p.next++;
+ if(p.next>=s.gates.length){p.finished=r3(s.time);p.total=r3(Math.max(0,s.time+p.penalty-p.popped*POP_BONUS));p.score+=Math.max(100,Math.round(1500-p.total*9));}
+ return result;
+}
+
+function notice(p,s,text){p.notice={text,until:s.time+1.6};}
+function feedback(g,p,cue,low=.25,high=.15,durationMs=100){if(!p.bot)phoneCue(g,p.id,cue,{low,high,durationMs});}
+function recover(g,p){
+ const s=g.public,gate=s.gates[p.next];if(!gate||p.recovery>0||p.finished!==null)return;
+ p.x=gate.x-Math.sin(gate.h)*100;p.z=gate.z-Math.cos(gate.h)*100;p.y=gate.y;
+ p.yaw=gate.h;p.roll=p.pitch=0;p.speed=MIN_SPEED;p.prevD=null;p.penalty+=MISS_PENALTY;p.recovery=3;
+ notice(p,s,'BACK ON COURSE +3S');feedback(g,p,'game.warning',.35,.15,140);
+}
+function finish(g,reason){
+ const s=g.public,ranked=[...s.pilots].sort((a,b)=>(a.total??Infinity)-(b.total??Infinity)||b.passed-a.passed||b.popped-a.popped);
+ const winner=ranked[0]?.total!=null?ranked[0]:null;
+ const winners=winner?ranked.filter(p=>p.total===winner.total&&p.passed===winner.passed&&p.popped===winner.popped).map(p=>p.id):[];
+ end(g,{reason:reason|| (winner?'finish':'time'),winner:winner?.id||null,winners,medals:s.medals,scores:ranked.map((p)=>({id:p.id,name:p.name,score:p.score,time:p.total,passed:p.passed,missed:p.missed,popped:p.popped,medal:medalFor(s,p.total),retired:!!p.retired}))});
+ for(const p of s.pilots)if(!p.bot&&p.connected!==false&&!p.retired)feedback(g,p,p.finished!==null?'game.win':'game.lose',.5,.25,240);
+}
+
+// How far along the course a pilot is, in rings (fractions count the way to the next one).
+function progress(p,s){
+ const gate=s.gates[Math.min(p.next,s.gates.length-1)],prev=p.next>0?s.gates[p.next-1]:{x:0,z:0};
+ const span=Math.hypot(gate.x-prev.x,gate.z-prev.z)||1,left=Math.hypot(gate.x-p.x,gate.z-p.z);
+ return p.next+clamp(1-left/span,0,1);
+}
+
+export function step(g,inputs,dt){
+ const s=g.public;if(s.phase==='end')return;
+ const course=courseOf(s);
+ for(const p of s.pilots){
+  if(p.bot||p.connected===false||p.retired||p.finished!==null)continue;
+  const input=inputFor(inputs,p.id),edge=buttonEdges(g,p.id,input),[x,y]=movement(input);
+  p.input={x:r3(x),y:r3(y),throttle:r3(clamp(Math.max(-(input.axes?.[3]||0),input.buttons?.[7]||0),0,1)),keys:(input.buttons||[]).map((v,i)=>v>.5?i:-1).filter(i=>i>=0&&i<4)};
+  if(edge(9)){p.paused=!p.paused;g.revision++;notice(p,s,p.paused?'FLIGHT PAUSED':'FLIGHT RESUMED');feedback(g,p,'ui.confirm',.15,.1,60);}
+  if(edge(8)&&!p.paused&&s.phase==='play')recover(g,p);
+ }
+ const humans=s.pilots.filter(p=>!p.bot),active=humans.filter(p=>!p.retired);
+ if(humans.length&&!active.length){finish(g,'left');return;}
+ const flying=active.filter(p=>p.finished===null);
+ s.paused=!!flying.length&&flying.every(p=>p.connected===false||p.paused);
+ if(s.paused)return;
+ if(s.phase==='countdown'){
+  const before=Math.ceil(s.countdown);countdown(g,dt);
+  if(Math.ceil(s.countdown)!==before)for(const p of s.pilots)if(p.connected!==false&&!p.retired)feedback(g,p,s.phase==='play'?'game.ready':'game.countdown',.15,.1,65);
+  return;
+ }
+ s.time+=dt;
+ s.effects=s.effects.filter((e)=>(e.life-=dt)>0);
+ for(const d of s.drones)if(d.alive)d.y=r1(d.base+Math.sin(s.time*1.4+d.phase)*5);
+ // Catch-up: whoever is behind the leader flies a little faster (up to 15%); a CPU far ahead of
+ // every person eases off. Races stay close without anyone being held back.
+ const racing=s.pilots.filter(p=>!p.retired&&p.finished===null),lead=Math.max(0,...racing.map(p=>progress(p,s)));
+ const leadPerson=Math.max(-1,...racing.filter(p=>!p.bot).map(p=>progress(p,s)));
+ for(const p of s.pilots){
+  if(p.connected===false||p.paused||p.retired)continue;
+  if(p.finished!==null){fly(p,{roll:0,pitch:.22,throttle:.35,fire:false,brake:false},dt,s,course);continue;}
+  p.recovery=Math.max(0,(p.recovery||0)-dt);
+  const ahead=progress(p,s),catchUp=p.bot?(leadPerson>=0&&ahead-leadPerson>.6?.88:1):1+clamp((lead-ahead)*.07,0,.15);
+  p.catchUp=r3(catchUp-1);
+  const c=controls(p,p.bot?botInput(p,s):inputFor(inputs,p.id));
+  const from={x:p.x,y:p.y,z:p.z},hit=fly(p,c,dt,s,course,catchUp);
+  if(hit){p.penalty+=SCRAPE_PENALTY;s.effects.push({kind:'scrape',id:p.id,x:r1(p.x),y:r1(p.y),z:r1(p.z),life:.6});notice(p,s,hit==='roof'?'HIT A BUILDING +1.5S':'GROUND HIT +1.5S');feedback(g,p,'game.hit',.7,.4,180);}
+  const r=gateCheck(p,s,from);if(r){const gate=s.gates[p.lastGate.i];s.effects.push({kind:r,id:p.id,gate:gate.i,x:gate.x,y:gate.y,z:gate.z,life:.8});notice(p,s,r==='pass'?'THROUGH!':'MISSED +3S');feedback(g,p,r==='pass'?'game.pickup':'game.warning',r==='pass'?.24:.45,.16,r==='pass'?85:150);}
+  p.cooldown=Math.max(0,p.cooldown-dt);
+  if(c.fire&&!p.cooldown&&s.shots.length<64){p.cooldown=.2;const cp=Math.cos(p.pitch),v=p.speed+430;s.shots.push({id:g.nextShot++,owner:p.id,color:p.color,x:r1(p.x),y:r1(p.y-1.5),z:r1(p.z),vx:r1(Math.sin(p.yaw)*cp*v),vy:r1(Math.sin(p.pitch)*v),vz:r1(Math.cos(p.yaw)*cp*v),life:1.1});if((p.fireCue??-1)<=s.time){feedback(g,p,'game.charge',.08,.15,35);p.fireCue=s.time+.45;}}
+  // Flying straight through a drone pops it too.
+  for(const d of s.drones)if(d.alive&&Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z)<8){d.alive=false;p.popped++;p.score+=25;s.effects.push({kind:'pop',id:p.id,x:d.x,y:d.y,z:d.z,life:.7});notice(p,s,'DRONE POPPED -1S');feedback(g,p,'game.explosion',.4,.25,120);}
+ }
+ for(const b of s.shots){const from={x:b.x,y:b.y,z:b.z};b.life-=dt;b.x=r1(b.x+b.vx*dt);b.y=r1(b.y+b.vy*dt);b.z=r1(b.z+b.vz*dt);
+  for(const d of s.drones)if(d.alive&&segmentDistance(from,b,d)<9){d.alive=false;b.life=0;const owner=s.pilots.find((p)=>p.id===b.owner);if(owner){owner.popped++;owner.score+=25;notice(owner,s,'DRONE POPPED -1S');feedback(g,owner,'game.explosion',.4,.25,120);}s.effects.push({kind:'pop',id:b.owner,x:d.x,y:d.y,z:d.z,life:.7});break;}}
+ s.shots=s.shots.filter((b)=>b.life>0);
+ // The race ends when everyone has landed. CPU pilots still on the course get up to 8 seconds
+ // after the last person lands; any still flying then are ranked after the finishers.
+ const people=s.pilots.filter((p)=>!p.bot&&!p.retired),still=people.length?people:s.pilots.filter(p=>!p.retired);
+ const landed=still.every((p)=>p.finished!==null),last=landed?Math.max(...still.map(p=>p.finished)):null;
+ if(landed&&(s.pilots.every(p=>p.retired||p.finished!==null)||s.time-last>=8)||s.time>=s.limit){
+  finish(g);return;
+ }
+ g.revision++;
+}
+export function medalFor(s,total){if(total==null)return null;return total<=s.medals.gold?'gold':total<=s.medals.silver?'silver':total<=s.medals.bronze?'bronze':null;}
+function segmentDistance(a,b,p){const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=dx*dx+dy*dy+dz*dz,t=length?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy+(p.z-a.z)*dz)/length,0,1):0;return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t,p.z-a.z-dz*t);}
+export function event(g,id,event,payload={}){
+ const p=g.public.pilots.find(p=>p.id===id);if(!p||p.bot)return false;
+ if(event==='connection'&&typeof payload.connected==='boolean'&&!p.retired){p.connected=payload.connected;g.revision++;return true;}
+ if(event==='retire'&&!p.retired){p.retired=true;p.connected=false;g.revision++;return true;}
+ if(event==='motion-state'&&payload&&typeof payload.tilt==='string'){p.motion={tilt:payload.tilt,receiving:!!payload.receiving};return true;}
+ return false;
+}
+const clock=(t)=>{const m=Math.floor(t/60),s=t-m*60;return `${m}:${s<10?'0':''}${s.toFixed(1)}`;};
+export function view(g,id,options={}){
+ const s=g.public,p=s.pilots.find(p=>p.id===id),alt=Math.round(p?.y||0),speed=Math.round((p?.speed||0)*1.8);
+ const mode=options.mode||p?.controllerMode||'flight';
+ const tilt=mode==='flight'&&p?.motion&&!(p.motion.tilt==='on'&&p.motion.receiving)?(p.motion.tilt==='denied'?'ALLOW MOTION':p.motion.tilt==='on'?'MOVE YOUR PHONE':p.motion.tilt==='unavailable'?'DRAG TO FLY':'TAP FOR TILT'):null;
+ let message=p?.notice?.until>s.time?p.notice.text:tilt||(p?.lifting>.6?'PULLING UP':'FLY THROUGH THE RINGS');
+ if(p?.connected===false)message='RECONNECT TO FLY';
+ else if(p?.paused)message='START TO RESUME';
+ else if(p?.finished!==null&&p?.finished!==undefined)message=`FINISH ${p.total.toFixed(1)}S`;
+ else if(s.phase==='countdown')message=`READY ${Math.max(1,Math.ceil(s.countdown))}`;
+ else if(s.phase==='end')message='OUT OF TIME';
+ const time=p?Math.max(0,(s.time||0)+(p.penalty||0)-(p.popped||0)):0;
+ const lcd=[`RING ${Math.min((p?.next||0)+1,s.gates.length)}/${s.gates.length}  ${clock(p?.total??time)}`,`${speed} KM/H  ${alt} M`,message].map(line=>line.slice(0,20));
+ return {...gamepadView(g,id,definition.instructions[mode]||definition.instructions.flight),title:definition.name,completeControls:true,motion:'flight',modes:definition.modes,
+  faceLabels:{'face.south':'FIRE','face.east':'BRAKE','face.west':'STEADY','face.north':'BOOST'},
+  captions:{'stick.left':'Fly','stick.right':'Speed','trigger.right':'Speed','trigger.left':'Brake','shoulder.left':'Brake','shoulder.right':'Boost','face.south':'Fire','face.east':'Brake','face.west':'Steady','face.north':'Boost','menu.select':'Back +3s','menu.start':'Pause'},
+  instruments:{lcd,attitude:{roll:r1((p?.roll||0)*180/Math.PI),pitch:r1((p?.pitch||0)*180/Math.PI)},stall:false}};
+}
+// Hosts report a phone's tilt as a status event or on the seat itself; read both, as the
+// vehicle demos do, so the TV knows when tilt is off even if it was reported before the race.
+export function connect(host,game,options){
+ const refresh=()=>{for(const p of game.public.pilots){if(p.bot)continue;const seat=host.players?.get?.(p.id);if(seat?.motion)p.motion={tilt:seat.motion.tilt,receiving:!!seat.motion.receiving};}};
+ refresh();
+ return connectGame(host,game,{definition,step(g,inputs,dt){refresh();step(g,inputs,dt);},event,view},options);
+}
+// A host that composes the scene's own frame (it passes fx.draw, as controller.plus/play does)
+// gets that frame drawn, not a second WebGL render of the same moment, as in Rally Court.
+export function render(ctx,state,options={}){
+ if(options.fx?.draw){options.fx.draw('top',ctx);return;}
+ renderSlalom(ctx,state,options);
+}

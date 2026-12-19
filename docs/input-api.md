@@ -1,0 +1,174 @@
+# Read and map input
+
+Use [Connection quality and reconnects](connection-quality.md) for per-player ping, mobile-data warnings that clear on Wi-Fi, and pausing reserved seats without losing scores or roles.
+
+Keep one full input state per player and sample it from the game loop. Phone and physical-controller input use four axes and sixteen buttons. Button identity is positional, so a player's letter-label preference does not change what your game reads.
+
+## Contents
+
+- [Positions and values](#positions-and-values)
+- [Held input and press edges](#held-input-and-press-edges)
+- [Named actions and physical controllers](#named-actions-and-physical-controllers)
+- [Gamepad, wheel, flight and Remote](#gamepad-wheel-flight-and-remote)
+- [Motion and custom events](#motion-and-custom-events)
+- [Errors and reconnects](#errors-and-reconnects)
+
+## Positions and values
+
+Axes are `[leftX, leftY, rightX, rightY]`, −1…1, right/down positive. Buttons are 0…1 in [the complete controls table](sdk-controls.md#input-and-constants). In particular, 0 is the bottom face button, 1 right face, 6 left trigger/brake, 7 right trigger/gas, 8 Select, 9 Start and 12–15 D-pad up/down/left/right.
+
+`movement(input)` combines the left stick and D-pad, clamping each component. Normalize the vector if diagonal speed must equal straight speed. `evaluateActions` does that for vector2 actions. `NEUTRAL()` returns fresh zero-filled arrays. Default physical deadzone is 0.12; phone input is already shaped by its controls, so do not apply an extra deadzone without a game-specific reason.
+
+## Held input and press edges
+
+This complete relay module records movement and counts a jump once per press. Repeated held frames do not produce extra jumps. The game may read `players` in its own animation/physics loop.
+
+<!-- example: input-edges -->
+```js
+import { createRoom, movement, NEUTRAL } from '@controller-plus/sdk/relay-host';
+export const room = await createRoom({ game: { id: 'input-example', name: 'Input example' } });
+export const players = new Map();
+function remember(remote) {
+  const p = players.get(remote.id) || { jumps: 0, connected: false };
+  const returning = remote.connected && !p.connected;
+  if (!remote.connected || returning) { p.input = NEUTRAL(); p.move = [0, 0]; }
+  Object.assign(p, { name: remote.name, connected: remote.connected }); players.set(remote.id, p);
+  if (returning && remote.source === 'phone')
+    room.view(remote.id, { kind: 'gamepad', title: 'Input example', completeControls: true });
+}
+function reconcile() {
+  for (const id of players.keys()) if (!room.players.has(id)) players.delete(id);
+  for (const remote of room.players.values()) remember(remote);
+}
+room.on('join', ({ playerId }) => {
+  const remote = room.players.get(playerId); if (remote) remember(remote);
+});
+room.on('input', ({ playerId, input, recovered }) => {
+  const p = players.get(playerId); if (!p) return;
+  if (!recovered && input.buttons[0] >= 0.5 && p.input.buttons[0] < 0.5) p.jumps++;
+  p.input = input; const [x, y] = movement(input), length = Math.max(1, Math.hypot(x, y));
+  p.move = [x / length, y / length];
+});
+function release(p) { p.input = NEUTRAL(); p.move = [0, 0]; p.connected = false; }
+room.on('leave', ({ playerId }) => { const p = players.get(playerId); if (p) release(p); });
+room.on('removed', ({ playerId }) => players.delete(playerId));
+room.on('player-connection', ({ playerId }) => {
+  const remote = room.players.get(playerId); if (remote) remember(remote);
+});
+room.session.on('state', reconcile);
+room.session.on('disconnected', () => { for (const p of players.values()) release(p); });
+reconcile(); // the first roster may arrive before these listeners are attached
+```
+
+A stale-input release means delivery stopped, not that the player let go. A `recovered: true` sample restores held state without counting another jump; a new press requires a real release first.
+
+After the game reconnects, reconcile from `room.players`: a phone that stayed connected may not emit another `join`. Update connection flags while keeping jump counts, and delete records only when their seats are gone.
+
+Do not multiply movement by the number of input events. Analog traffic is coalesced; quiet neutral controllers send no continuous input. Choose behavior for disconnects: freeze the player, pause a turn, or hand control to a bot. Keep score/name/seat by player ID for a valid resume.
+
+## Named actions and physical controllers
+
+`ControllerManager` combines devices, remaps buttons/axes and evaluates named actions. Use `assign(deviceId, playerKey)` when several inputs belong to one game player. Default actions include move, aim, primary, secondary, pause and triggers. [Actions reference](sdk-actions.md) has all methods, validation and a complete example.
+
+For a direct engine connection, `manager.bindSession(hostSession)` consumes the host's refresh stream and clears disconnected devices. Poll browser physical pads every game frame with `manager.pollGamepads()`. If you already use RelayRoom's built-in physical-pad watcher, do not also add the same pads through a second path.
+
+RelayRoom emits physical input when it changes, not periodic refreshes. Passing those events alone into a manager with its default one-second timeout can falsely release a held button. Use your room input Map as above, or explicitly manage freshness. Do not turn a stale-data check into a timer that fabricates new network input.
+
+## Gamepad, wheel, flight and Remote
+
+Send `kind: 'gamepad'` to allow the player's built-in controls. `completeControls: true` requests all controls including both sticks. `labels: 'classic'`, `'standard'` or `'playstation'` suggests lettering (PlayStation shapes are drawn by controllers that can; older ones show classic letters); `faceLabels` can provide all four positional keys with 1–2 uppercase ASCII letters/digits each. The bundled browser controller also accepts action names up to eight characters, such as `BRAKE` or `CRUISE`, using uppercase ASCII letters, digits, spaces and hyphens, starting with a letter or digit. These names fit the Gamepad, Wheel and Flight keys. The player's own lettering can override `labels`, but not `faceLabels`: they say what each button sends (a desktop app that swaps A and B, for example).
+
+`modes: ['wheel', 'gamepad']` or `['flight', 'gamepad']` lists supported modes in preference order. The browser switches to the first mode when the title or mode list changes. During that game, a player's MENU choice stays selected while it remains in the list. Resending the same title/list preserves it. An omitted list leaves the current mode alone. `motion: 'steering'`, `'flight'` or `'remote'` describes motion use; keep touch/gamepad alternatives usable without sensor permission. See [the demo games](games.md) for examples.
+
+When the player picks another listed mode in **MENU → Mode**, supporting controllers send `controller-mode` with `{ mode }`, and send it again after joining or rejoining. In Remote mode the payload may also include `hand: 'left' | 'right'`; the browser controller reports the saved Hand choice and sends the event again when it changes. Other modes omit `hand`. An older controller that omits it means Right.
+
+The standard demo binding forwards this event to `binding.setMode(playerId, mode, {hand})` for Remote, supplying `'right'` when absent. Other modes receive an empty options object. Racket Demo updates both its arm model and private view from this hand. A custom host can use the same call. Older phone apps (1.7.0 and earlier) do not send `controller-mode`, so keep each listed mode's controls usable.
+
+For a smaller controller, request `layout: 'compact'`. Supply one to four positional face buttons, each with a name of up to 12 characters. `move` is `'stick'` (the default) or `'dpad'`; `start: true` adds START. The compact pad otherwise shows only movement, the named buttons and MENU for settings.
+
+```js
+host.setView(playerId, {
+  kind: 'gamepad', layout: 'compact', move: 'stick', start: true,
+  buttons: [
+    { id: 'face.south', label: 'Jump' },
+    { id: 'face.east', label: 'Dash' },
+  ],
+});
+```
+
+The names and colours follow button positions. Jump above is button 0; Dash is button 1. Movement still uses leftX/leftY; the D-pad uses buttons 12–15. Labels shrink before narrowing to fit, including wide 12-character names.
+
+Any gamepad view can add `captions`, for example `{ 'stick.left': 'Move', 'stick.right': 'Aim', 'face.south': 'Jump' }`. The full and classic pads print these names beside the controls. Caption keys include the face buttons, sticks, `dpad` (the whole cross), shoulders, triggers, Select and Start. Keep names short; the browser shrinks and narrows them to fit. Captions do not change input or the player's button lettering preference.
+
+In MENU, Layout **Auto** follows the game, including compact requests. Full, Classic, Stick and 2 buttons keep the player's chosen layout. Mode remains the player's choice too; a compact request does not switch a wheel or flight controller into gamepad mode.
+
+On the first QR/link join, the browser asks for a name before connecting. Play remembers it; Skip remembers “Player”. Players can change it under **Change your name** in MENU. A returning seat briefly shows “Welcome back, NAME” on the controller's status LCD after reload or a same-page reconnect.
+
+
+| Mode | Normal input mapping |
+| --- | --- |
+| Wheel | Steering leftX; gas button 7; brake button 6; paddle/face actions retain positional button IDs. |
+| Flight | Roll leftX, pitch leftY (positive pushes down), throttle rightY (up is more throttle) and/or right trigger; south fire, east brake in the demo convention. |
+| Gamepad | Normal sticks, D-pad, triggers and buttons. |
+| Remote | A/B as buttons 0/1, optional stick as leftX/leftY, pointer as rightX/rightY; CENTER also sends `remote-center`. |
+
+
+Optional `instruments` on a gamepad view describes game telemetry. It does not change controller input.
+
+
+| Field | Value |
+| --- | --- |
+| `rpm` | A finite number from 0 to 1. Drives the wheel's RPM lights. |
+| `shift` | A boolean. Flashes the wheel's shift lights. |
+| `stall` | A boolean. Blinks the flight stall lamp. |
+| `lcd` | Up to three strings. Each allows at most 20 printable ASCII characters (space through `~`). Replaces the wheel/flight input bars or the gamepad status lines. |
+| `attitude` | `{ roll, pitch }` in degrees. Roll is −180 to 180; pitch is −90 to 90. Positive roll banks right; positive pitch raises the nose. Drives the flight horizon. Both numbers must be finite. |
+
+
+Use `room.instruments(playerId, patch)` or `host.instruments(playerId, patch)` to change only these fields. Other view settings and instrument fields stay as they are. Each supplied field replaces its previous value; `null` deletes that field. Supply both angles when replacing `attitude`.
+
+```js
+room.instruments(playerId, { rpm: 0.8, lcd: ['LAP 2/3', 'POS 1/8', 'TIME 01:23.45'] });
+room.instruments(playerId, { lcd: null, attitude: null });
+```
+
+Updates coalesce at most 20 times a second per player. The last value is sent even if updates stop. The saved view includes pending changes, so a reconnect gets the latest readout. These methods return `false` for unknown seats or a view other than gamepad; RelayRoom also returns `false` for a local physical gamepad. Invalid patches throw before changing the saved view.
+
+An absent or null `lcd` restores the normal display. An absent or null `attitude` restores the phone's tilt. A full `view` replaces the previous view, including its instruments. Local menus and temporary device messages still take priority on native screens. Text uses the existing pixel font and truncates to fit the glass. Older clients ignore the new fields. Keep warnings visible on the game screen too. See the [racing and flight recipes](recipes.md#racing-with-the-wheel).
+
+## Remote
+
+Use `kind: 'remote'` with one or two named positional buttons and `stick: true|false`. The portrait controller mirrors for the player's hand. The game receives ordinary input plus validated `swing`, `flick` and `remote-center` events. `remotePointer`, `remoteSwing` and `createRemotePlayer` read these values and supply an A-press fallback without sensors. See [the Remote guide](remote.md) for the layout, shared algorithm and vectors, units, permission flow and a complete helper example. Any view can carry a [status notice](status-codes.md#notices-from-a-computer-or-game).
+
+## Motion and custom events
+
+Optional `motion` contains three-value gyro/accel arrays and/or a four-value orientation quaternion. JSON validation bounds gyro/accel to −100…100 and quaternion components to −1…1. Do not assume motion is present or gate base gameplay on permission. [Remote](remote.md) fixes its units: device-frame gyro in rad/s, gravity-free acceleration in g and a device-to-world Z-up xyzw quaternion with centered yaw. Older gamepad/wheel/flight adapters keep their existing conventions; agree on their units before reading their raw motion. The built-in wheel/flight already convert motion into ordinary axes.
+
+Surface keyboards, votes and drawing use `event` messages, not extra button indices. Validate event payloads against player and phase. See [surface event shapes](custom-controllers.md#events-and-payloads). Never infer success from a button disappearing locally; send a receipt after the game accepts an action.
+
+### Tilt readiness
+
+Listen for motion status rather than inferring readiness from steering axes:
+
+```js
+host.on('status', ({ playerId, motion }) => {
+  if (!motion) return; // another status kind
+  const next = motion.tilt === 'on'
+    ? (motion.receiving ? 'Tilt ready' : 'Move the phone, or drag to steer')
+    : ({ off: 'Drag to steer, or turn on tilt in MENU',
+        'needs-permission': 'Tap TAP FOR TILT and allow motion, or drag',
+        denied: 'Allow motion in browser settings, or drag',
+        unavailable: 'Drag to steer' })[motion.tilt];
+  showSteeringHint(playerId, next); // your per-player game UI
+});
+```
+
+`on` means enabled; `receiving` means samples are arriving now. They answer different questions. Before a report arrives, show an unknown state rather than assuming tilt is off. Clear cached guidance on leave/resume and keep touch steering available. The latest report is `host.players.get(id).motion`; RelayRoom emits the same motion fields. See [motion negotiation](protocol.md#motion-state-and-view-results).
+
+## Errors and reconnects
+
+Invalid arrays/ranges produce `invalid_axes` or `invalid_buttons`; motion errors produce `invalid_motion`. Fix serialization at the sender rather than clamping untrusted data after it has affected the simulation. Relay binary stale input releases after about 1.2 seconds plus its sweep interval; the direct host uses one second plus its sweep. Always clear on explicit leave/host loss too.
+
+Names and routes may update independently of input. Show reconnect status beside the existing player name; keep the seat while the ticket is valid. Read [connections](connections.md) for route metrics and [developer troubleshooting](troubleshooting.md#troubleshooting-for-developers) for stuck controls or missing actions.
+
+[All start pages](index.md) · [Search developer docs](search.md) · [Ship a game](shipping.md)

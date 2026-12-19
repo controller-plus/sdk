@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "controller-plus"
+version = "0.23.0"
+description = "Typed ctypes bindings and a WebSocket game host client for Controller+"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "LicenseRef-ControllerPlus-SDK-Integration-0.1"
+license-files = ["LICENSE.md"]
+dependencies = ["websocket-client>=1.8,<2"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["controller_plus"]
+
+[tool.hatch.build]
+exclude = ["**/*.dylib", "**/*.so", "**/*.dll"]

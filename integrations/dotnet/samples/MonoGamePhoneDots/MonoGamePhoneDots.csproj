@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compile with the MonoGame assembly you have verified, for example:
+      dotnet build samples/MonoGamePhoneDots -p:MonoGameAssembly=/path/to/MonoGame.Framework.dll
+    It is referenced in place; the build copies it only into the build output folder, never into this repository. Restoring the MonoGame.Framework.DesktopGL
+    package instead works when its dependencies (MonoGame.Library.SDL, MonoGame.Library.OpenAL, NVorbis)
+    are available to your NuGet sources.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>PhoneDots</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ControllerPlus.Host\ControllerPlus.Host.csproj" />
+    <Compile Include="..\..\adapters\Xna\PhoneGamePads.cs" Link="PhoneGamePads.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MonoGameAssembly)' != ''">
+    <Reference Include="MonoGame.Framework">
+      <HintPath>$(MonoGameAssembly)</HintPath>
+    </Reference>
+  </ItemGroup>
+  <Target Name="NeedMonoGame" BeforeTargets="CoreCompile" Condition="'$(MonoGameAssembly)' == ''">
+    <Error Text="Pass -p:MonoGameAssembly=/path/to/MonoGame.Framework.dll (the net8.0 DesktopGL build, version 3.8.x)." />
+  </Target>
+</Project>

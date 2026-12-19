@@ -1,0 +1,189 @@
+{
+  "name": "@controller-plus/sdk",
+  "version": "0.23.0",
+  "private": true,
+  "type": "module",
+  "description": "Controller+ SDK: phone and physical input, QR pairing, private views, sound and rumble.",
+  "exports": {
+    "./host-tools": {
+      "types": "./src/host-tools.d.ts",
+      "import": "./src/host-tools.mjs",
+      "default": "./src/host-tools.mjs"
+    },
+    "./remote": {
+      "types": "./src/remote.d.ts",
+      "import": "./src/remote.mjs",
+      "default": "./src/remote.mjs"
+    },
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs",
+      "default": "./src/index.mjs"
+    },
+    "./controls": {
+      "types": "./src/controls.d.ts",
+      "import": "./src/controls.mjs",
+      "default": "./src/controls.mjs"
+    },
+    "./protocol": {
+      "types": "./src/protocol.d.ts",
+      "import": "./src/protocol.mjs",
+      "default": "./src/protocol.mjs"
+    },
+    "./games": {
+      "types": "./examples/games/index.d.ts",
+      "import": "./examples/games/index.mjs",
+      "default": "./examples/games/index.mjs"
+    },
+    "./actions": {
+      "types": "./src/actions.d.ts",
+      "import": "./src/actions.mjs",
+      "default": "./src/actions.mjs"
+    },
+    "./connection": {
+      "types": "./src/connection.d.ts",
+      "import": "./src/connection.mjs",
+      "default": "./src/connection.mjs"
+    },
+    "./node-host": {
+      "types": "./adapters/node-host.d.ts",
+      "import": "./adapters/node-host.mjs",
+      "default": "./adapters/node-host.mjs"
+    },
+    "./relay-host": {
+      "types": "./src/relay-host.d.ts",
+      "import": "./src/relay-host.mjs",
+      "default": "./src/relay-host.mjs"
+    },
+    "./relays": {
+      "types": "./src/relays.d.ts",
+      "import": "./src/relays.mjs",
+      "default": "./src/relays.mjs"
+    },
+    "./surface": {
+      "types": "./src/surface.d.ts",
+      "import": "./src/surface.mjs",
+      "default": "./src/surface.mjs"
+    },
+    "./keyboards": {
+      "types": "./src/keyboards.d.ts",
+      "import": "./src/keyboards.mjs",
+      "default": "./src/keyboards.mjs"
+    },
+    "./node-peer": {
+      "types": "./adapters/node-peer.d.ts",
+      "import": "./adapters/node-peer.mjs",
+      "default": "./adapters/node-peer.mjs"
+    },
+    "./testing": {
+      "types": "./testing/index.d.ts",
+      "import": "./testing/index.mjs",
+      "default": "./testing/index.mjs"
+    }
+  },
+  "types": "./src/index.d.ts",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs && npm run typecheck",
+    "typecheck": "tsc -p tests/tsconfig.json",
+    "test:compatibility": "node --test --test-concurrency=1 tests/compatibility.test.mjs tests/motion-compatibility.test.mjs tests/compatibility-browser.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "js-sha256": "1.0.0",
+    "jsqr": "1.4.0",
+    "qrcode": "1.5.4",
+    "ws": "8.22.1"
+  },
+  "license": "SEE LICENSE IN LICENSE.md",
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/ws": "^8.18.2",
+    "typescript": "7.0.2"
+  },
+  "files": [
+    "src",
+    "adapters",
+    "testing",
+    "web",
+    "assets",
+    "vendor",
+    "examples",
+    "docs",
+    "scripts/build_feedback.py",
+    "scripts/build-preloads.mjs",
+    "scripts/unity-*.mjs",
+    "LICENSE.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "README.md",
+    "integrations/godot/addons",
+    "integrations/godot/README.md",
+    "integrations/unity/Runtime",
+    "integrations/unity/Plugins",
+    "integrations/unity/Samples~",
+    "integrations/unity/Tests~",
+    "integrations/unity/package.json",
+    "integrations/unity/README.md",
+    "integrations/unity/*.meta",
+    "integrations/unreal/ControllerPlus/Source",
+    "integrations/unreal/ControllerPlus/ControllerPlus.uplugin",
+    "integrations/unreal/README.md",
+    "integrations/native/src",
+    "integrations/native/include",
+    "integrations/native/CMakeLists.txt",
+    "integrations/native/README.md",
+    "integrations/python",
+    "integrations/lua",
+    "integrations/jvm",
+    "!integrations/jvm/build",
+    "integrations/haxe",
+    "!integrations/haxe/**/build",
+    "integrations/dotnet",
+    "!integrations/dotnet/**/bin",
+    "!integrations/dotnet/**/obj",
+    "integrations/construct",
+    "!integrations/construct/**/build",
+    "integrations/gamemaker",
+    "!integrations/gamemaker/**/build",
+    "tests",
+    "integrations/native/tests",
+    "integrations/native-session",
+    "integrations/godot/project.godot",
+    "integrations/godot/tests",
+    "integrations/*/LICENSE.md",
+    "schema",
+    "!assets/*.png",
+    "!examples/games/assets",
+    "scripts/record-compatibility.mjs",
+    "!**/*.dylib",
+    "!**/*.so",
+    "!**/*.dll",
+    "!**/*.jar",
+    "!**/*.nupkg",
+    "!**/*.c3addon",
+    "!**/*.yymps",
+    "!**/*.wasm",
+    "!**/*.class",
+    "!**/node_modules/**",
+    "!**/.env",
+    "!**/.env.*",
+    "!**/.git/**",
+    "!**/*.pem",
+    "!**/*.key",
+    "!**/*.p12",
+    "!**/*.jks",
+    "!**/*.keystore",
+    "!**/*.obj",
+    "!**/*.pdb",
+    "!**/__pycache__/**",
+    "!**/*.pyc"
+  ],
+  "bundleDependencies": [
+    "js-sha256",
+    "jsqr",
+    "qrcode",
+    "ws"
+  ]
+}

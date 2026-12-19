@@ -1,0 +1,7 @@
+# Soccer with its own Node host. From this folder:  haxe host.hxml -js build/soccer-host.cjs  then  node build/soccer-host.cjs
+-cp ../../src
+-cp .
+-main HostMain
+-resource web/index.html@index.html
+-D js-es=6
+-dce full

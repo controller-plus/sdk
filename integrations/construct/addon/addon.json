@@ -1,0 +1,38 @@
+{
+	"is-c3-addon": true,
+	"sdk-version": 2,
+	"min-construct-version": "r401",
+	"supports-worker-mode": true,
+	"type": "plugin",
+	"name": "Controller+ phones",
+	"id": "ControllerPlus_Phones",
+	"version": "0.23.0.0",
+	"author": "All Blue LLC",
+	"website": "https://controller.plus",
+	"documentation": "https://controller.plus/docs/construct",
+	"description": "Use phones as game controllers. Join by QR code, read each player's buttons and sticks, and send private screens, sound and vibration.",
+	"editor-scripts": [
+		"plugin.js",
+		"type.js",
+		"instance.js"
+	],
+	"file-list": [
+		"addon.json",
+		"aces.json",
+		"icon.svg",
+		"plugin.js",
+		"type.js",
+		"instance.js",
+		"lang/en-US.json",
+		"c3runtime/main.js",
+		"c3runtime/plugin.js",
+		"c3runtime/type.js",
+		"c3runtime/instance.js",
+		"c3runtime/conditions.js",
+		"c3runtime/actions.js",
+		"c3runtime/expressions.js",
+		"c3runtime/domSide.js",
+		"c3runtime/sdk/LICENSE.md",
+		"c3runtime/sdk/THIRD-PARTY.md"
+	]
+}

@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "frames": [
+    {
+      "json": {
+        "app": {
+          "version": "1.11.0",
+          "platform": "android"
+        },
+        "role": "player",
+        "capabilities": [
+          "input.touch",
+          "input.motion",
+          "input.remote",
+          "input.gamepad",
+          "input.drawing",
+          "input.text",
+          "view.private",
+          "output.haptics",
+          "output.audio",
+          "output.feedback.v1"
+        ],
+        "pairingUpdates": 1,
+        "motionRevision": 1,
+        "type": "hello",
+        "room": "MATURE",
+        "network": "wifi",
+        "token": "compatibility-placeholder",
+        "features": [
+          "input-time",
+          "surface-patch",
+          "motion-state",
+          "view-result",
+          "relay-drain",
+          "peer-drain",
+          "surface-quick",
+          "surface-keyboard-live"
+        ],
+        "wire": 1,
+        "v": 1,
+        "peer": [
+          "webrtc"
+        ],
+        "name": "Player"
+      },
+      "direction": "client"
+    },
+    {
+      "json": {
+        "resume": "compatibility-placeholder",
+        "features": [
+          "input-time",
+          "motion-state",
+          "future-extension"
+        ],
+        "wire": 1,
+        "role": "player",
+        "v": 1,
+        "type": "welcome",
+        "room": "MATURE",
+        "playerId": "p1"
+      },
+      "direction": "host"
+    },
+    {
+      "json": {
+        "view": {
+          "kind": "gamepad",
+          "title": "Compatibility fixture",
+          "completeControls": true
+        },
+        "v": 1,
+        "type": "view"
+      },
+      "direction": "host"
+    },
+    {
+      "hex": "0101003c010047018e02d503000000004701000000000000ff7f00000000",
+      "direction": "client"
+    },
+    {
+      "json": {
+        "payload": {
+          "mode": "remote",
+          "hand": "right"
+        },
+        "v": 1,
+        "type": "event",
+        "event": "controller-mode"
+      },
+      "direction": "client"
+    },
+    {
+      "json": {
+        "v": 1,
+        "type": "future-extension",
+        "value": true
+      },
+      "direction": "host"
+    },
+    {
+      "json": {
+        "game": "Compatibility fixture",
+        "v": 1,
+        "type": "update-required",
+        "minimum": "99.0.0"
+      },
+      "direction": "host"
+    },
+    {
+      "json": {
+        "code": "app_update_required",
+        "v": 1,
+        "type": "error",
+        "message": "Update Controller+ to play this game."
+      },
+      "direction": "host"
+    }
+  ],
+  "kind": "android",
+  "observations": {
+    "updateCode": "V1",
+    "readyAfterRefusal": false,
+    "received": [
+      "welcome",
+      "view",
+      "future-extension",
+      "update-required",
+      "error"
+    ]
+  },
+  "version": "1.11.0",
+  "source": {
+    "commit": "f96ec0cffe24344181364343f0248592e3d29ff3",
+    "component": "native ControllerSession; local test socket"
+  },
+  "recordedAt": "2026-11-10T15:09:56.707Z"
+}

@@ -1,0 +1,8 @@
+**/build/**
+**/dist/**
+**/.godot/**
+**/.git/**
+**/node_modules/**
+**/.local/**
+**/*.log
+**/*.tmp
