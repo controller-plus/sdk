@@ -239,7 +239,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
   function accessible(id, label, stick = false, press = stick && !compact ? id + ".press" : null) {
     const button = document.createElement("button"); button.type = "button";
     button.className = "pad-control"; button.dataset.control = id;
-    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? "Controller options" : "Hold to press. Release to let go.");
+    button.setAttribute("aria-label", label); button.setAttribute("aria-description", stick ? "Use arrow keys to move. Release to center." : id === "options" ? (consoleMode ? "Close the menu" : "Controller options") : "Hold to press. Release to let go.");
     access.push([button, id]); element.append(button);
     listen(button, "keydown", e => {
       if (paused) return;
@@ -318,7 +318,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
     setTurn(value){turn=value;sizeKey="";resize();},
     setStatus(value){
       value={...value};
-      for(const key of ["hint","name","route"])if(key in value)value[key]=String(value[key]??"");
+      for(const key of ["hint","label","name","route"])if(key in value)value[key]=String(value[key]??"");
       if (value.hint !== undefined && value.hint !== status.hint) {
         const keepPage = ["N3","N4","N6"].includes(value.code) && value.code === hintCode;
         hintCode = value.code || "";
@@ -334,7 +334,7 @@ export function createGamepad({ element, complete = false, twoButtons = false, a
         node.setAttribute("aria-label", status.hostMissing ? "Disconnect" : captions[id] || spokenLabel(labels()[id]) || "Select");
         node.setAttribute("aria-description", status.hostMissing ? "Leave this game and return to scanning." : "Hold to press. Release to let go.");
       }
-      const accessibleStatus=[status.name,status.route,status.hint,status.cellular?"Mobile data":""].filter(Boolean).join(" · ");
+      const accessibleStatus=[status.label,status.name,status.route,status.hint,status.cellular?"Mobile data":""].filter(Boolean).join(" · ");
       if (statusNode.textContent !== accessibleStatus) statusNode.textContent=accessibleStatus;
       // The game's readout, readable on demand (not announced at every update, as a lap timer would be).
       const readout=status.lcd?.length?"Game screen: "+status.lcd.join(" · "):"";

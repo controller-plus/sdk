@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three/three.module.min.js';
 import {GRIP_BASE, wristPosition, headPosition} from './racket-pose.mjs';
-import {COURT, GRAVITY} from './racket-assist.mjs';
+import {COURT, GRAVITY, LIT_POINTS, chainMultiplier} from './racket-assist.mjs';
 
 const FONT = '"Avenir Next", "Trebuchet MS", sans-serif';
 const INK = '#173c36', PAPER = '#fffdf2', MUTED = '#58736a';
@@ -20,6 +20,7 @@ function wrap(ctx, value, x, y, width, size = 17, color = INK) {
     else line += (line ? ' ' : '') + word;
   }
   if (line) text(ctx, line, x, y, size, 600, color);
+  return y + size * 1.45;
 }
 function drawGrip(ctx, x, y) {
   ctx.save(); ctx.translate(x, y); ctx.lineWidth = 3; ctx.strokeStyle = INK;
@@ -267,11 +268,17 @@ export function createRacketRenderer() {
     const compact=width/height<1.2;
     const status=s.paused?'PAUSED':!s.ready?'FIND CENTER':s.mode==='gamepad'?'GAMEPAD':s.mode==='keyboard'?'KEYBOARD':s.motion.receiving?'MOTION ON':'TOUCH';
     const shot=fault?{NET:'Into the net',WIDE:'Wide',LONG:'Over the wall',MISS:'Missed'}[fault]
-      :s.wallHit && wallAge<1.6 && s.wallHit.target>=0?`${s.wallHit.bull?'Bullseye':s.wallHit.lit?'Lit target':'Target'}  +${s.wallHit.points}`
-      :s.lastHit?`${s.lastHit.shot}  ·  power ${Math.round(s.lastHit.power*100)}%`:'Turn the racket to aim. Swing for power.';
+      :s.wallHit && wallAge<1.6 && s.wallHit.target>=0?`${s.wallHit.bull?'Bullseye':s.wallHit.lit?'Lit target':'Target'}${s.wallHit.chain>1?` · chain x${s.wallHit.chain}`:''}  +${s.wallHit.points}`
+      :s.lastHit?`${s.lastHit.shot}  ·  power ${Math.round(s.lastHit.power*100)}%`:s.mode==='keyboard'?'Arrow keys aim. Space swings.':s.mode==='gamepad'?'Stick aims. A swings.':'Turn the racket to aim. Swing for power.';
+    // The chain: lit targets in a row multiply; the help line names what the next one is worth.
+    const next=LIT_POINTS*chainMultiplier((s.streak||0)+1),lost=fault&&s.outcome?.chain>=2?` Chain x${chainMultiplier(s.outcome.chain)} ended.`:'';
+    const broke=!fault&&s.wallHit?.broken>=2&&wallAge<2.4;
     const help=s.paused?'Feed paused. Move the racket freely.':!s.ready?'Hold your phone upright, screen facing you. Face the TV.'
-      :fault==='NET'?'Keep the strings facing the wall.':fault==='WIDE'?'Turn the racket a little less.':fault==='LONG'?'Tip the racket forward a little.'
-      :'The dot on the wall is your aim. The lit target scores most.';
+      :fault==='NET'?'Keep the strings facing the wall.'+lost:fault==='WIDE'?'Turn the racket a little less.'+lost:fault==='LONG'?'Tip the racket forward a little.'+lost
+      :fault?`A new ball is coming.${lost}`
+      :broke?`Chain ended. Hit the lit target to start a new one.`
+      :s.streak>0?`Chain x${chainMultiplier(s.streak)}. The lit target is worth +${next} now.`
+      :'The dot on the wall is your aim. Lit targets in a row multiply.';
     const tally=(x,y,label,value,size)=>{text(ctx,label,x,y,10,800,'#b6cdb4');text(ctx,value,x,y+25,size,800,'#fffdf2');};
     if(compact){
       ctx.scale(width/390,height/844);
@@ -290,8 +297,8 @@ export function createRacketRenderer() {
       if(!s.ready){
         panel(ctx,28,112,302,370,'#fffdf2f2',18);text(ctx,'Find your ready pose',49,143,23,800);
         drawGrip(ctx,178,265);text(ctx,'TOP UP · SCREEN TO YOU',49,357,13,800,MUTED);
-        wrap(ctx,'Face the TV. Hold still until CENTERED shows on your phone.',49,391,258,18);
-        text(ctx,'Press CENTER to set forward.',49,456,15,700);
+        const below=wrap(ctx,'Face the TV. Hold still until CENTERED shows on your phone.',49,385,258,18);
+        text(ctx,'Press CENTER to set forward.',49,Math.max(below+6,450),15,700);
       }else if(s.offCentreSince!==null && s.time-s.offCentreSince>2.5){panel(ctx,400,105,480,42,'#173c36e8',12);text(ctx,'Face the TV, then press CENTER.',421,126,19,700,'#fff4bf');}
     }
     ctx.restore();
@@ -301,7 +308,13 @@ export function createRacketRenderer() {
     if(s.wallHit && wallAge<.9 && s.wallHit.target>=0){
       const p=project([s.wallHit.x,s.wallHit.y+.9+wallAge*.8,COURT.wall]);
       ctx.globalAlpha=clamp((.9-wallAge)/.3,0,1);ctx.font=`800 ${Math.max(20,width/44)}px ${FONT}`;
-      ctx.lineWidth=5;ctx.strokeStyle='#173c36';ctx.strokeText(`+${s.wallHit.points}`,p[0],p[1]);ctx.fillStyle=s.wallHit.lit?'#ffe98a':'#fffdf2';ctx.fillText(`+${s.wallHit.points}`,p[0],p[1]);
+      ctx.lineWidth=5;ctx.strokeStyle='#173c36';const word=`+${s.wallHit.points}`;ctx.strokeText(word,p[0],p[1]);ctx.fillStyle=s.wallHit.lit?'#ffe98a':'#fffdf2';ctx.fillText(word,p[0],p[1]);
+    }
+    // What the lit target is worth right now, over the target itself, once a chain is going.
+    if(s.ready && s.streak>0 && !(s.wallHit && wallAge<.9)){
+      const [tx,ty]=COURT.targets[s.lit],p=project([tx,ty+COURT.ring+.42,COURT.wall]);
+      ctx.globalAlpha=1;ctx.font=`800 ${Math.max(16,width/60)}px ${FONT}`;
+      ctx.lineWidth=5;ctx.strokeStyle='#173c36';ctx.strokeText(`+${next}`,p[0],p[1]);ctx.fillStyle='#ffe98a';ctx.fillText(`+${next}`,p[0],p[1]);
     }
     if(s.lastHit?.label && hitAge<.5 && !fault){
       const p=project([s.lastHit.x,s.lastHit.y,s.lastHit.z]);

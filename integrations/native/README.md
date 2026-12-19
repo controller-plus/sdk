@@ -79,15 +79,17 @@ Reading only `tr_hub_state` once per render frame can miss a complete press/rele
 ```c
 tr_button_edges edges = {0}; /* Keep this with the player's game state. */
 /* In the input handler, after checking the connected roster ID: */
-if (event.type == TR_HOST_DEVICE_INPUT || event.type == TR_HOST_DEVICE_LEFT) {
-    tr_button_edges_update(&edges, &event.data.device.state);
+int recovered;
+if (tr_decode_event_with_recovery(json, length, &event, &recovered) == 1 &&
+    (event.type == TR_HOST_DEVICE_INPUT || event.type == TR_HOST_DEVICE_LEFT)) {
+    tr_button_edges_apply(&edges, &event.data.device.state, recovered);
 }
 /* In the game loop: */
 uint32_t presses = tr_button_edges_take(&edges, TR_SOUTH);
 while (presses--) jump(); /* Your game's action. */
 ```
 
-The threshold is 0.5. Held refreshes add no press; multiple taps remain separate counts until taken. Counts saturate at `UINT32_MAX`. Feed a neutral sample on host loss, leave, timeout or focus loss to release the held mask. Clear the whole accumulator when releasing a game seat. `tr_button_edges_update` returns 0 on success or -1 for invalid input; `tr_button_edges_take` returns and clears the selected count (0 for invalid arguments).
+A recovered sample restores a held button after a delivery gap. It keeps the original press count, so one jump stays one jump. The threshold is 0.5. Held refreshes add no press; multiple taps remain separate counts until taken. Counts saturate at `UINT32_MAX`. Feed a neutral sample on host loss, leave, timeout or focus loss to release the held mask. Clear the whole accumulator when releasing a game seat. `tr_button_edges_update` returns 0 on success or -1 for invalid input; `tr_button_edges_take` returns and clears the selected count (0 for invalid arguments).
 
 ## Commands
 

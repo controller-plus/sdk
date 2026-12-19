@@ -41,13 +41,22 @@ const BASE_SPEED = 38, SPEED_RANGE = 34, BOOST_SPEED = 84, MIN_SPEED = 27, MAX_S
 // The ground assist keeps this much air under the plane, rocks included.
 const CLEAR = 26, LOOK_AHEAD = [.35, .7, 1.1, 1.6, 2.2, 2.9, 3.7], LOOP_FLOOR = 45;
 export const RING = Object.freeze({radius: 12, pass: 15, magnet: 230, cone: 32 * DEG, funnel: 42});
+// The clean line, an optional skill goal on top of the rings. The funnel pulls every pass to the
+// middle and the ring magnet turns the nose to the centre, so neither the pass nor the heading can
+// tell a good line from a lucky one. The plane's place can: each ring faces along the straight line
+// from the ring before it, and a pilot on that line as the plane enters the funnel (about a second
+// out) flew it, not the assist. Within the small inner circle's radius of the line is a clean pass;
+// clean passes in a row multiply (x1 to x5), and flying them fast (full throttle or BOOST) doubles
+// them. Any other pass still counts as a ring but ends the chain. Nothing about flying changes, and
+// ignoring it costs nothing.
+export const LINE = Object.freeze({clean: 5, chainMax: 5, points: 100, edge: 25, fast: 70});
 const START = (() => {
   const z = -60, x = riverX(z) + 30;
   const heading = Math.atan(150 / 740 * Math.cos(z / 740) + 45 / 310 * Math.cos(z / 310));
   return {x, y: 150, z, yaw: heading};
 })();
 // Hints teach one thing at a time, in this order, and each gives way after a while.
-const TIPS = ['ring', 'turn', 'loop', 'roll', 'boost', 'fire'];
+const TIPS = ['ring', 'turn', 'line', 'loop', 'roll', 'boost', 'fire'];
 const TIP_SECONDS = 8;
 
 export function create(players, seed = 1) {
@@ -72,6 +81,7 @@ function migrate(g, p) {
   p.assist ??= {ground: 0, ring: 0};
   p.ringBoost ??= 0; p.rescue ??= 0; p.event ??= null; p.eventId ??= 0;
   p.tip ??= {index: 0, since: g.public.time || 0, done: {}};
+  p.line ??= initialLine();
   if (!p.rings) {
     p.rings = {list: [], passed: 0, streak: 0, best: 0, missed: 0, id: 0, since: g.public.time || 0};
     reroute(g, p, true);
@@ -178,9 +188,26 @@ function reroute(g, p, first = false) {
   extendCourse(g, p);
 }
 
-function announce(g, p, kind, n = 0) {
+function announce(g, p, kind, n = 0, extra = {}) {
   p.eventId++;
-  p.event = {id: p.eventId, kind, at: round(g.public.time, 3), n};
+  p.event = {id: p.eventId, kind, at: round(g.public.time, 3), n, ...extra};
+}
+export const initialLine = () => ({chain: 0, score: 0, bestChain: 0, clean: 0, edge: 0, aim: null, entry: null, ringId: null});
+export const linePoints = (chain, fast) => LINE.points * Math.min(LINE.chainMax, Math.max(1, chain)) * (fast ? 2 : 1);
+// How far the plane is from the ring's line (the straight line through its centre, along which it
+// faces). Read after each move and before the funnel's pull, so it is the pilot's place, never the
+// assist's. `aim` is live while the ring is near; `entry` is the reading as the funnel begins.
+function trackLine(p, ring) {
+  const line = p.line;
+  if (line.ringId !== ring.id) {line.ringId = ring.id; line.entry = null; line.aim = null;}
+  const ox = p.x - ring.x, oy = p.y - ring.y, oz = p.z - ring.z, along = ox * ring.dx + oy * ring.dy + oz * ring.dz;
+  const closing = p.velocity[0] * ring.dx + p.velocity[1] * ring.dy + p.velocity[2] * ring.dz;
+  if (along >= 0) return;
+  if (along >= -RING.funnel) {line.aim = line.entry; return;}
+  if (closing < 1 || -along > RING.magnet) {line.aim = null; return;}
+  line.aim = round(Math.hypot(ox - ring.dx * along, oy - ring.dy * along, oz - ring.dz * along), 2);
+  // The last reading before the funnel is the one that counts.
+  line.entry = line.aim;
 }
 
 // Ring 0 crossing within a substep: pass, miss, or still on the way.
@@ -189,11 +216,12 @@ function ringCheck(g, p, from) {
   if (!ring) return;
   const before = (from[0] - ring.x) * ring.dx + (from[1] - ring.y) * ring.dy + (from[2] - ring.z) * ring.dz;
   const after = (p.x - ring.x) * ring.dx + (p.y - ring.y) * ring.dy + (p.z - ring.z) * ring.dz;
-  let result = null;
+  let result = null, crossed = null;
   if (before < 0 && after >= 0) {
     const t = before / (before - after);
     const off = Math.hypot(from[0] + (p.x - from[0]) * t - ring.x, from[1] + (p.y - from[1]) * t - ring.y, from[2] + (p.z - from[2]) * t - ring.z);
     result = off <= RING.pass ? 'pass' : 'miss';
+    crossed = off;
   } else {
     // Flying off elsewhere: a ring left far behind gives way to new ones ahead. A fresh ring gets
     // a few seconds first, so a loop or a climb never throws it away at once.
@@ -202,14 +230,22 @@ function ringCheck(g, p, from) {
   }
   if (!result) return;
   if (result === 'pass') {
+    const line = p.line, entry = line.ringId === ring.id ? line.entry : null, clean = entry !== null && entry <= LINE.clean, fast = clean && p.speed >= LINE.fast;
+    const lost = clean ? 0 : line.chain;
+    if (clean) {line.chain++; line.clean++;} else {line.chain = 0; line.edge++;}
+    const points = clean ? linePoints(line.chain, fast) : LINE.edge;
+    line.score += points; line.bestChain = Math.max(line.bestChain, line.chain);
+    if (clean) p.tip.done.line = true;
     p.rings.passed++; p.rings.streak++; p.rings.best = Math.max(p.rings.best, p.rings.streak);
     p.ringBoost = 1.6; p.speed = Math.min(MAX_SPEED, p.speed + 10);
-    announce(g, p, 'ring', p.rings.passed);
-    phoneCue(g, p.id, 'game.pickup', {low: .25, high: .55 + Math.min(.3, p.rings.streak * .03), durationMs: 90});
+    announce(g, p, 'ring', p.rings.passed, {clean, fast, points, chain: Math.min(LINE.chainMax, line.chain), lost, line: entry === null ? null : round(entry, 1), off: round(crossed, 1)});
+    // Every ring sounds the same pickup; a clean one rumbles harder and longer, rising with the chain.
+    phoneCue(g, p.id, 'game.pickup', {low: clean ? .4 : .25, high: .55 + Math.min(.3, (clean ? line.chain * 2 : p.rings.streak) * .03), durationMs: clean ? 130 : 90});
     p.rings.list.shift(); p.rings.since = s.time; extendCourse(g, p);
   } else {
     p.rings.missed++; p.rings.streak = 0;
-    announce(g, p, 'miss');
+    const lost = p.line.chain; p.line.chain = 0;
+    announce(g, p, 'miss', 0, {lost});
     reroute(g, p);
   }
 }
@@ -381,6 +417,7 @@ export function step(g, inputs, dt) {
     p.bounce = p.bounce.map(v => v * Math.exp(-4 * h)); p.velocity = nose.map((v, i) => v * p.speed + p.bounce[i]);
     const from = [p.x, p.y, p.z];
     p.x += p.velocity[0] * h; p.y += p.velocity[1] * h; p.z += p.velocity[2] * h;
+    if (ring) trackLine(p, ring);
     // The last stretch before a ring funnels the plane onto it.
     if (ring && !emergency) {
       const ox = p.x - ring.x, oy = p.y - ring.y, oz = p.z - ring.z, along = ox * ring.dx + oy * ring.dy + oz * ring.dz;
@@ -423,9 +460,10 @@ function direction(p) {
   if (side > .35) return 'RING LEFT';
   if (side < -.35) return 'RING RIGHT';
   const rise = Math.atan2(dy, Math.hypot(dx, dz)) - p.pitch;
+  if (p.line?.aim !== null && p.line?.aim !== undefined && p.line.aim <= LINE.clean) return 'LINED UP: CLEAN';
   return rise > .3 ? 'RING ABOVE' : rise < -.3 ? 'RING BELOW' : 'RING AHEAD';
 }
-const EVENT_LCD = {ring: e => `RING ${e.n}!`, miss: () => 'NEW RINGS AHEAD', loop: () => 'LOOP!', roll: () => 'ROLL!'};
+const EVENT_LCD = {ring: e => e.clean ? `CLEAN X${e.chain} +${e.points}` : e.points ? `RING ${e.n} +${e.points}` : `RING ${e.n}!`, miss: () => 'NEW RINGS AHEAD', loop: () => 'LOOP!', roll: () => 'ROLL!'};
 export function planeStatus(p) {
   const mode = demoMode(p, 'plane'), keyboard = mode === 'keyboard', pause = keyboard ? 'Enter' : 'START';
   if (!p.connected) return {state: 'disconnected', tv: `Reconnect your ${mode === 'flight' ? 'phone' : 'controller'} to keep flying.`, lcd: ['RECONNECT TO PLAY', '']};

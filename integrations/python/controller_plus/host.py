@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 import json
 import math
 import queue
 import threading
 import time
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict
+import urllib.error
+import urllib.request
 from urllib.parse import urlsplit
 
 try:
@@ -37,6 +40,61 @@ class Credentials:
     def from_dict(cls, value: dict[str, Any]) -> Credentials:
         """Accept ControllerHost.credentials(); never print or persist the full object."""
         return cls(value["endpoint"], value["room"], value["hostToken"], value.get("joinURL", ""))
+
+
+class RelayRoomError(RuntimeError):
+    """The relay could not open a room. code is its error code ("room_limit", "invalid_game",
+    "unreachable"); retry_after is how many seconds to wait, when the relay says."""
+
+    def __init__(self, code: str, message: str, retry_after: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.retry_after = retry_after
+
+
+@dataclass(frozen=True)
+class RelayRoom:
+    """A room on a Controller+ relay, so the game needs no server of its own. Connect with
+    HostConnection(room.credentials); show room.qr_svg or room.join_code to the players."""
+    credentials: Credentials
+    join_code: str | None  # six characters a phone types under ENTER CODE
+    qr_svg: str  # SVG of the join QR code
+    expires: float  # Unix time (seconds) when the relay ends the room at the latest
+
+
+class ControllerRequirements(TypedDict, total=False):
+    controller: str | dict[Literal["ios", "android"], str]
+
+
+def create_relay_room(game_id: str, game_name: str, *, max_players: int = 8, requires: ControllerRequirements | None = None,
+                      relay: str = "https://controller.plus", timeout: float = 10.0) -> RelayRoom:
+    """Open a room on the hosted relay (the Room API on controller.plus/docs/protocol.html). Standard
+    library only. game_id: lowercase letters, digits and dashes. Raises RelayRoomError."""
+    game: dict[str, Any] = {"id": game_id, "name": game_name}
+    if requires:
+        game["requires"] = requires
+    request = urllib.request.Request(relay.rstrip("/") + "/relay/api/rooms", method="POST",
+                                     data=json.dumps({"game": game, "maxPlayers": max_players}).encode(),
+                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            value = json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        try:
+            body = json.loads(error.read() or b"{}")
+        except ValueError:
+            body = {}
+        retry = error.headers.get("Retry-After", "")
+        raise RelayRoomError(str(body.get("error") or error.code), str(body.get("message") or f"The relay answered {error.code}."),
+                             int(retry) if retry.isdigit() else None) from None
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        raise RelayRoomError("unreachable", f"Could not reach the relay: {error}") from None
+    code, expires = value.get("joinCode"), value.get("expires")
+    try:  # an ISO time ("2026-11-16T21:43:19.332Z")
+        ends = datetime.fromisoformat(str(expires).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        ends = 0.0
+    return RelayRoom(Credentials.from_dict(value), code if isinstance(code, str) else None, str(value.get("qrSVG") or ""), ends)
 
 
 @dataclass(frozen=True)
@@ -364,8 +422,12 @@ class HostConnection:
                       request_id: str | None = None) -> bool:
         return self._send(self.commands.stop(player_id, channel=channel, request_id=request_id))
 
-    def close(self) -> None:
-        """Stop retries, interrupt recv, join the I/O thread and release all input."""
+    def close(self, *, keep: bool = False) -> None:
+        """Stop retries, interrupt recv, join the I/O thread and release all input. On a relay the room
+        ends too, so it stops counting against your network; keep=True leaves it open for the same
+        credentials to connect again (a game restarting)."""
+        if not keep:
+            self._send(_json({"v": 1, "type": "command", "command": "end", "payload": {}}).decode())
         self._stop.set()
         with self._lock:
             if self._socket is not None:

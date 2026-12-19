@@ -106,8 +106,8 @@ try {
   server = await listen();
   const port = server.address().port;
   host = new ControllerHost({ server, origin: "http://127.0.0.1:" + port });
-  const stages = new Set();
-  host.on("command", ({ command, payload }) => { if (command === "qa") stages.add(payload.phase); });
+  const stages = new Map();
+  host.on("command", ({ command, payload }) => { if (command === "qa") stages.set(payload.phase, payload); });
   const stage = name => waitFor(() => stages.has(name), name);
   const first = await phone("Ada");
   const views = [], feedback = [];
@@ -239,8 +239,11 @@ try {
   const initialDisplay = featureViews.find(view => view.id === "surface-1").surface.root.children[0];
   for (const [field, length] of [["title", 80], ["text", 512], ["sub", 256], ["cover", 80]]) assert.equal(initialDisplay[field].length, length);
   assert.equal(initialDisplay.tips[0].length, 256);
-  assert.equal(surfaceCommands.length, 2, "200 surface updates coalesce to immediate and trailing sends");
-  assert.ok(surfaceCommands[1].at - surfaceCommands[0].at >= 45);
+  const sent = stages.get("features-final").patchTimes;
+  assert.equal(surfaceCommands.length, sent.length, "each send observed by Godot reached the host");
+  assert.ok(sent.length >= 2 && sent.length <= 200);
+  for (let i = 1; i < sent.length; ++i)
+    assert.ok(sent[i] - sent[i - 1] >= 50, "at most one patch per 50 ms on the sending clock");
   assert.equal(host.players.get(featurePhone.playerId).input.buttons[0], 1);
   const nextFeature = () => host.hostFrame({ type: "player-event", playerId: featurePhone.playerId, event: "qa-next", payload: {} });
   nextFeature();
@@ -267,6 +270,28 @@ try {
   const legacyRun = godot("features", { ...featureEnv, CONTROLLER_PLUS_QA_LEGACY: "1" });
   await stage("features-legacy");
   await finished(legacyRun);
+  // open_relay_room: a stand-in for the relay's Room API answers with this host's credentials (the
+  // relay's answer has the same fields), so the hub's request, parsing, connection and end are real.
+  const relayCommands = [];
+  host.on("command", ({ command }) => relayCommands.push(command));
+  server.on("request", (req, res) => {
+    if (req.method !== "POST" || req.url !== "/relay/api/rooms") return;
+    let body = "";
+    req.on("data", chunk => { body += chunk; });
+    req.on("end", () => {
+      const { game, maxPlayers } = JSON.parse(body);
+      if (game.id === "busy-game") return res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "60" }).end(JSON.stringify({ error: "room_limit", message: "Your network has many relay rooms open already." }));
+      assert.deepEqual([game, maxPlayers], [{ id: "godot-relay", name: "Godot relay" }, 4]);
+      res.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ ...host.credentials(), joinCode: "ABC234", qrSVG: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\"/></svg>", tier: "standard", expires: new Date(Date.now() + 6 * 3600000).toISOString() }));
+    });
+  });
+  const relayRun = godot("relay", { CONTROLLER_PLUS_QA_RELAY: "http://127.0.0.1:" + port });
+  await stage("relay-connected");
+  const relayPhone = await phone("Cy");
+  relayPhone.input({ ...NEUTRAL(), buttons: [1, ...Array(15).fill(0)] }, true);
+  await stage("relay-input");
+  await finished(relayRun);
+  await waitFor(() => relayCommands.includes("end"), "close() ending the room");
   console.log("Godot and Session phone checks passed on port " + port + ". Logs: " + project);
   console.log("Godot writes restricted to scratch: " + project);
 } finally {

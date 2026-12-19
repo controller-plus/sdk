@@ -6,6 +6,7 @@ import * as T from '../../vendor/three/three.module.min.js';
 import {CHUNK, RADIUS, ROWS, ROW, ROAD, FEATURES, columns, groundAt, roadX, roadY, roadU, surfaceAt, feature, rampHeight,
   chunkObjects, rockShape, cactusShape, guide, moment, KEYS} from './car-drive.mjs';
 import {demoMode, usesMotion} from './demo-common.mjs';
+import {GATES, gatesNear, nextGate, gateWords, gateAhead} from './car-gates.mjs';
 import {hash} from './demo-world.mjs';
 import {createVehicleSound} from './demo-sound.mjs';
 import {renderGame} from './render.mjs';
@@ -117,6 +118,28 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
   }));
   const rampMat = mat('#ffffff', {map: stripes, roughness: .55});
   const rampSide = mat('#b5532f', {roughness: .7});
+  // Lane gates: a pair of cones per gate, and a gold arch over the next one to drive through.
+  const coneGeo = geo(new T.ConeGeometry(.5, 1.5, 14)), bandGeo = geo(new T.CylinderGeometry(.36, .43, .24, 14));
+  const poleGeo = geo(new T.CylinderGeometry(.16, .16, 4.6, 8)), barGeo = geo(new T.BoxGeometry(1, .9, .16)), stripeGeo = geo(new T.PlaneGeometry(1, 1));
+  const coneMat = mat('#ff6a1f', {roughness: .5}), bandMat = mat('#fff6e4', {roughness: .5});
+  const archMat = mat('#ffd04a', {emissive: '#ffb21a', emissiveIntensity: .7, roughness: .4});
+  const gateMeshes = Array.from({length: 6}, () => {
+    const group = new T.Group();
+    for (const side of [-1, 1]) {
+      const cone = new T.Mesh(coneGeo, coneMat), band = new T.Mesh(bandGeo, bandMat);
+      cone.position.set(side * GATES.posts, .62, 0); band.position.set(side * GATES.posts, .7, 0); cone.castShadow = true;
+      group.add(cone, band);
+    }
+    world.add(group); group.visible = false;
+    return group;
+  });
+  const arch = new T.Group();
+  for (const side of [-1, 1]) {const pole = new T.Mesh(poleGeo, archMat); pole.position.set(side * GATES.posts, 2.3, 0); arch.add(pole);}
+  const bar = new T.Mesh(barGeo, archMat); bar.scale.x = GATES.posts * 2 + .32; bar.position.y = 4.5; arch.add(bar);
+  // A gold line painted across the gate's lane, so the lane reads from far down the road.
+  const stripeMat = new T.MeshBasicMaterial({color: '#ffcf3a', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}); materials.add(stripeMat);
+  const stripe = new T.Mesh(stripeGeo, stripeMat); stripe.rotation.x = -Math.PI / 2; stripe.scale.set(GATES.posts * 2, 1.4, 1); stripe.position.y = .04; arch.add(stripe);
+  world.add(arch); arch.visible = false;
 
   // Desert objects share instanced meshes, repacked when chunks change.
   const green = mat('#5f8a5f'), tip = mat('#86a36b'), rockMat = mat('#b07a57'), post = mat('#f7f2e6', {roughness: .5});
@@ -433,6 +456,16 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
     audio.update(p.speed < 0 ? {...s, vehicle: {...p, speed: -p.speed}} : s);
     if (seed !== s.seed) reset(s.seed);
     stream(p);
+    // Gates near the car; the arch marks the next one ahead.
+    const near = gatesNear(p.z, 0, 2), ahead = nextGate(p);
+    gateMeshes.forEach((m, i) => {
+      const gt = near[i];
+      m.visible = !!gt;
+      if (!gt) return;
+      m.position.set(gt.x - originX, surfaceAt(gt.x, gt.z, seed), gt.z - originZ); m.rotation.set(0, gt.heading, 0);
+    });
+    arch.visible = !!ahead && ahead.distance < 320;
+    if (arch.visible) {const gt = ahead.gate; arch.position.set(gt.x - originX, surfaceAt(gt.x, gt.z, seed), gt.z - originZ); arch.rotation.set(0, gt.heading, 0);}
     const width = options.width ?? ctx.canvas.width, height = options.height ?? ctx.canvas.height;
     const factor = Math.min(1, Math.sqrt(maxPixels / (width * height))), w = Math.max(1, Math.round(width * factor)), h = Math.max(1, Math.round(height * factor));
     if (canvas.width !== w || canvas.height !== h) {renderer.setSize(w, h, false); camera.aspect = w / h;}
@@ -555,7 +588,23 @@ function text(ctx, value, x, y, size, weight, color, align = 'left', spacing = 0
 }
 const TONES = {warn: '#ffc35a', go: '#8fe3a0'};
 const CHIPS = [['BOOST', 0], ['DRIFT', 2], ['RESET', 3]];
-const MOMENT_COLORS = {air: '#8fd8ff', pad: '#ffb347', drift: '#ff8ad8', drifting: '#ff8ad8', smash: '#9be37f', reset: '#fff4d6', flying: '#8fd8ff'};
+const MOMENT_COLORS = {air: '#8fd8ff', pad: '#ffb347', drift: '#ff8ad8', drifting: '#ff8ad8', smash: '#9be37f', reset: '#fff4d6', flying: '#8fd8ff', gate: '#ffd04a', miss: '#fff4d6'};
+// The gates panel, top left: the chain and points, and the next gate's lane and distance.
+function gatesPanel(ctx, p, now) {
+  const state = p.gates, ahead = gateAhead(p);
+  if (!state || !ahead && !state.passed && !state.missed) return;
+  panel(ctx, 28, 72, 300, ahead ? 82 : 52, 14, 'rgba(28,32,30,.74)');
+  text(ctx, 'LANE GATES', 44, 90, 11, 800, '#ffd9a0', 'left', 1.6);
+  text(ctx, state.score, 44, 115, 24, 800, '#fffaf0');
+  ctx.font = `800 24px ${FONT}`; const scoreWidth = ctx.measureText(String(state.score)).width;
+  const chain = Math.min(GATES.chainMax, state.chain);
+  text(ctx, chain ? `CHAIN x${chain}` : 'NO CHAIN', 56 + scoreWidth, 116, 12, 800, chain ? '#ffd04a' : 'rgba(255,247,227,.6)', 'left', 1.2);
+  if (state.bestChain > 1) text(ctx, `BEST x${Math.min(GATES.chainMax, state.bestChain)}`, 314, 90, 10, 800, 'rgba(255,247,227,.7)', 'right', 1.2);
+  if (!ahead) return;
+  ctx.fillStyle = ahead.inLane ? '#7fe08f' : '#ffd04a'; ctx.beginPath(); ctx.arc(50, 140, 5, 0, TAU); ctx.fill();
+  const arrow = ahead.lane === 'LEFT' ? '◀' : '▶';
+  text(ctx, ahead.inLane ? `In lane · gate in ${ahead.metres} m · +${ahead.worth}` : `${arrow} ${ahead.lane === 'LEFT' ? 'Left' : 'Right'} lane · ${ahead.metres} m · +${ahead.worth}`, 62, 140, 14, 700, '#fff8e8');
+}
 function hud(ctx, s, w, h, now) {
   const scale = Math.min(w / 1280, h / 720);
   ctx.translate((w - 1280 * scale) / 2, (h - 720 * scale) / 2); ctx.scale(scale, scale);
@@ -611,12 +660,13 @@ function hud(ctx, s, w, h, now) {
     ctx.fillStyle = TONES[help.tone] || '#f4ead2'; ctx.beginPath(); ctx.arc(640 - width / 2 + 142, 668, 5, 0, TAU); ctx.fill();
     text(ctx, help.tv, 640 + 128 + 6, 668, 19, 600, '#fff8e8', 'center');
   }
-  // The moment: big, short and centred above the car.
-  const pop = moment(p, s.time);
+  gatesPanel(ctx, p, now);
+  // The moment: big, short and centred above the car. A gate just passed or missed comes first.
+  const pop = gateWords(p, s.time) || moment(p, s.time);
   if (pop && !p.paused) {
     const age = clamp(s.time - pop.at, 0, 9), grow = Math.min(1, age / .16), fade = pop.kind === 'drifting' || pop.kind === 'flying' ? 1 : clamp((1.6 - age) / .4, 0, 1);
     ctx.save(); ctx.globalAlpha = fade; ctx.translate(640, 176); ctx.scale(.7 + .3 * grow + .08 * Math.sin(Math.min(age, .3) * 10), .7 + .3 * grow);
-    ctx.lineJoin = 'round'; ctx.font = `900 ${pop.kind === 'drifting' || pop.kind === 'flying' ? 34 : 50}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.font = `900 ${['drifting', 'flying', 'miss'].includes(pop.kind) ? 34 : 50}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(30,22,14,.55)'; ctx.strokeText(pop.text, 0, 0);
     ctx.fillStyle = MOMENT_COLORS[pop.kind] || '#fff'; ctx.fillText(pop.text, 0, 0);
     ctx.restore();

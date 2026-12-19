@@ -12,7 +12,7 @@ import {flightAttitude, rotate} from './demo-flight.mjs';
 import {createKit, skyDome, puffMesh, puffTexture, glowTexture, buildPlane} from './flight-art.mjs';
 import {createPlaneSound} from './plane-sound.mjs';
 import {renderGame} from './render.mjs';
-import {planeStatus, currentTip} from './plane-demo.mjs';
+import {planeStatus, currentTip, LINE, linePoints} from './plane-demo.mjs';
 queueMicrotask(() => import('./scene.mjs').then(({registerSceneRenderer}) =>
   registerSceneRenderer('plane-3d', () => import('./plane-scene.mjs'))));
 
@@ -87,12 +87,16 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
 
   // ---------------------------------------------------------------- rings
   const ringGeo = kit.geo(new T.TorusGeometry(12, .9, 12, 56)), glowGeo = kit.geo(new T.TorusGeometry(12, 3.2, 8, 48));
+  const innerGeo = kit.geo(new T.TorusGeometry(LINE.clean, .32, 8, 40));
   const ringActors = Array.from({length: 3}, (_, i) => {
     const group = new T.Group();
     const body = new T.Mesh(ringGeo, kit.mat(new T.MeshStandardMaterial({color: i ? '#fff2cf' : '#ffcc4a', emissive: i ? '#c9b98f' : '#ffaa12', emissiveIntensity: i ? .45 : 1.15, roughness: .35, metalness: .25})));
     const halo = new T.Mesh(glowGeo, kit.mat(new T.MeshBasicMaterial({color: i ? '#fff4d8' : '#ffc23a', transparent: true, opacity: i ? .1 : .22, blending: T.AdditiveBlending, depthWrite: false})));
     group.add(body, halo); world.add(group); group.visible = false;
-    return {group, body, halo, id: null};
+    // The inner circle of the ring to fly through: the clean line. It lights up while the plane is lined up with it.
+    let inner = null;
+    if (!i) {inner = new T.Mesh(innerGeo, kit.mat(new T.MeshBasicMaterial({color: '#fff3c4', transparent: true, opacity: .3, blending: T.AdditiveBlending, depthWrite: false}))); group.add(inner);}
+    return {group, body, halo, inner, id: null};
   });
   const bursts = Array.from({length: 2}, () => {
     const mesh = new T.Mesh(ringGeo, kit.mat(new T.MeshBasicMaterial({color: '#ffd76a', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false})));
@@ -389,6 +393,10 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
       const pulse = i === 0 && !reduced ? 1 + Math.sin(now * 5) * .035 : 1;
       actor.group.scale.setScalar(pulse);
       actor.halo.material.opacity = i === 0 ? .2 + (reduced ? 0 : Math.sin(now * 5) * .06) : .08;
+      if (actor.inner) {
+        const aim = p.line?.ringId === r.id ? p.line.aim : null, on = aim !== null && aim <= LINE.clean;
+        actor.inner.material.opacity = on ? .95 : .3; actor.inner.material.color.set(on ? '#ffffff' : '#fff3c4');
+      }
     });
     // A passed ring flies apart in light.
     if (p.event && p.event.id !== lastEvent) {
@@ -539,13 +547,19 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
 
 const TIP_TEXT = {
   ring: () => 'Fly through the ring',
+  line: () => 'Fly straight from ring to ring: the inner circle lights up on a clean line',
   turn: m => m === 'keyboard' ? 'Left and right arrows turn' : m === 'gamepad' ? 'The left stick turns' : 'Tilt left or right to turn',
   loop: m => m === 'keyboard' ? 'Tap the down arrow twice to loop' : m === 'gamepad' ? 'Pull the left stick all the way back to loop' : 'Pull the phone all the way back to loop',
   roll: m => m === 'keyboard' ? 'Tap left or right twice to roll' : m === 'gamepad' ? 'L or R rolls' : 'Tilt all the way to one side to roll',
   boost: m => m === 'keyboard' ? 'Hold Y to boost' : 'Hold BOOST for full speed',
   fire: m => m === 'keyboard' ? 'Space launches fireworks' : 'FIRE launches fireworks',
 };
-const EVENT_TEXT = {ring: e => `RING ${e.n}`, loop: () => 'LOOP!', roll: () => 'ROLL!', miss: () => 'Missed. New rings ahead'};
+const EVENT_TEXT = {ring: e => e.clean ? `CLEAN x${e.chain}` : `RING ${e.n}`, loop: () => 'LOOP!', roll: () => 'ROLL!', miss: () => 'Missed. New rings ahead'};
+// The small line under a ring's word: what the pass earned, and a chain that just ended.
+const EVENT_NOTE = {
+  ring: e => e.points === undefined ? '' : e.clean ? `+${e.points}${e.fast ? '  ·  fast x2' : ''}` : `Lined up late +${e.points}${e.lost > 1 ? `  ·  chain x${Math.min(LINE.chainMax, e.lost)} over` : ''}`,
+  miss: e => e.lost > 1 ? `Chain x${Math.min(LINE.chainMax, e.lost)} over` : '',
+};
 function text(ctx, value, x, y, size, weight = 800, color = '#ffffff', align = 'left') {
   ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(String(value), x, y);
 }
@@ -567,6 +581,7 @@ function hud(ctx, s, w, h, now, {eventShown, camera, originX, originZ, reduced})
   shadowText(ctx, rings.passed, 88, 62, 44, 900, '#ffffff');
   text(ctx, 'RINGS', 40, 100, 12, 800, 'rgba(255,255,255,.9)');
   if (rings.streak > 1) text(ctx, `STREAK ${rings.streak}`, 92, 100, 12, 900, GOLD);
+  linePanel(ctx, p);
   // Speed and height, top right.
   shadowText(ctx, Math.round(p.speed * 3.6), 1240, 60, 40, 900, '#ffffff', 'right');
   text(ctx, 'KM/H', 1240, 92, 12, 800, 'rgba(255,255,255,.9)', 'right');
@@ -577,6 +592,8 @@ function hud(ctx, s, w, h, now, {eventShown, camera, originX, originZ, reduced})
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(640, 196); ctx.scale(pop, pop);
     const miss = eventShown.kind === 'miss';
     shadowText(ctx, EVENT_TEXT[eventShown.kind]?.(eventShown) ?? '', 0, 0, miss ? 26 : 50, 900, miss ? '#ffffff' : eventShown.kind === 'ring' ? GOLD : '#ffffff', 'center');
+    const note = EVENT_NOTE[eventShown.kind]?.(eventShown);
+    if (note) shadowText(ctx, note, 0, miss ? 30 : 44, 20, 800, eventShown.clean ? GOLD : '#ffffff', 'center');
     ctx.restore();
   }
   if ((p.assist?.ground ?? 0) > .6 || p.rescue > 0) {
@@ -598,6 +615,21 @@ function hud(ctx, s, w, h, now, {eventShown, camera, originX, originZ, reduced})
     text(ctx, p.connected ? 'Paused' : 'Controller disconnected', 640, 346, 26, 800, INK, 'center');
     text(ctx, status.tv, 640, 378, 15, 600, '#40626a', 'center');
   }
+}
+
+// The clean line, under the rings: points, the chain, and what the next clean ring is worth.
+// It appears once the first ring is behind the pilot, so the opening seconds stay uncluttered.
+function linePanel(ctx, p) {
+  const line = p.line, rings = p.rings;
+  if (!line || !rings || rings.passed < 1) return;
+  pill(ctx, 28, 118, 262, 66, 'rgba(10,32,42,.52)');
+  text(ctx, 'CLEAN LINE', 46, 136, 11, 900, 'rgba(255,255,255,.85)');
+  const chain = Math.min(LINE.chainMax, line.chain);
+  text(ctx, chain ? `x${chain}` : 'NO CHAIN', 272, 136, 11, 900, chain ? GOLD : 'rgba(255,255,255,.6)', 'right');
+  shadowText(ctx, line.score, 46, 161, 24, 900, '#ffffff');
+  ctx.font = `900 24px ${FONT}`; const w = ctx.measureText(String(line.score)).width;
+  const on = line.aim !== null && line.aim <= LINE.clean;
+  text(ctx, on ? 'Lined up' : `Next clean +${linePoints(line.chain + 1, false)}`, 58 + w, 162, 13, 800, on ? GOLD : 'rgba(255,255,255,.85)');
 }
 
 // The live controller, bottom left: what the phone sends right now. The phone turns as far as

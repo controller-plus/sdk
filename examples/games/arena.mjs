@@ -6,13 +6,13 @@ export function connections(g,room,inputs){return bindConnections(g,room,inputs,
 
 export const definition={
  bots:true,id:'orbit-crew',name:'Orbit Crew',genre:'Team space battle',
- description:'Guard the reactor through three waves, ending with the mothership. Your ship aims for you: hold FIRE, and hold SHIELD to knock enemy shots back.',
+ description:'Guard the reactor through three waves, ending with the mothership. Your ship aims for you: hold FIRE. Raise SHIELD just as a shot hits for a perfect parry, or hold it beside a crewmate until your linked shields blast the swarm.',
  players:'1–6',minPlayers:1,maxPlayers:6,duration:150,privateView:'gamepad',
  modes:['gamepad'],features:['rumble','lcd','sound'],controller:{kind:'gamepad',layout:'compact',move:'stick'},
  controls:{move:['stick.left','dpad'],aim:'stick.right (optional)',primary:'fire',secondary:'shield',west:'dash',fire:['face.south','trigger.right'],shield:['face.east','trigger.left'],dash:['face.west','stick.left.press']},
  instructions:{
-  gamepad:'Left stick flies. Hold FIRE to shoot: your ship aims at enemies in front of it. Hold SHIELD to knock enemy shots back. DASH is a quick dodge. Fly through a green cross to repair the reactor. With a right stick you can aim yourself.',
-  keyboard:'Arrows or WASD fly. Hold Space or E to shoot: your ship aims at enemies in front of it. Hold Shift or Q to knock enemy shots back. X dashes. Fly through a green cross to repair the reactor.',
+  gamepad:'Left stick flies. Hold FIRE to shoot: your ship aims at enemies in front of it. Hold SHIELD to knock enemy shots back; raise it just as a shot hits for a perfect parry, which sends back a gold shot for double damage. Hold SHIELD beside a crewmate who holds theirs and a link beam joins you; keep holding together and it blasts every small enemy around you. A CPU crewmate comes to link when you hold SHIELD. DASH is a quick dodge. Fly through a green cross to repair the reactor. With a right stick you can aim yourself.',
+  keyboard:'Arrows or WASD fly. Hold Space or E to shoot: your ship aims at enemies in front of it. Hold Shift or Q to knock enemy shots back; press it just as a shot hits for a perfect parry. Hold it beside a crewmate who holds theirs: the link charges, then blasts the enemies around you. X dashes. Fly through a green cross to repair the reactor.',
  },
 };
 
@@ -25,6 +25,13 @@ export const SHIELD={radius:42,drain:34,refill:28,raise:10};
 export const DASH={time:.2,speed:650,cooldown:1};
 export const BOLT={speed:165,reflect:440,radius:9,life:9,hurt:3};
 export const RESPAWN=3,SAFE=1.6,WARN=1.7,BREAK=3;
+// A perfect parry: a shield raised this soon before a shot reaches it sends back a gold shot.
+// Near the reactor it is also a save.
+export const PARRY={window:.35,hurt:6,speed:560,refund:15,save:150};
+// Two raised shields this close link. Held together for `charge` seconds the link blasts
+// everything small within `radius` of its middle; the pair then rests for `rest` seconds.
+// Holding SHIELD for `call` seconds calls a CPU crewmate to link. Linked shields drain at `share`.
+export const LINK={range:220,min:24,call:.4,charge:1.2,radius:210,rest:4,gunship:3,mother:5,share:.4};
 export const KINDS={
  drone:{hp:1,speed:64,radius:15,damage:1,score:10,hunt:150},
  charger:{hp:2,speed:76,radius:17,damage:2,score:20,range:255,windup:.85,rush:400,kit:.15},
@@ -55,6 +62,8 @@ function cue(g,id,name,low,high,durationMs,priority=1){
 }
 function crewCue(g,...args){for(const p of g.public.players)cue(g,p.id,...args);}
 function burst(s,x,y,color,kind='hit'){s.effects.push({x,y,color,kind,life:.35});if(s.effects.length>40)s.effects.shift();}
+// Words on the TV for a moment: a perfect parry, a reactor save, a link kill.
+function callout(s,kind,x,y,p,extra={}){s.calloutId=(s.calloutId||0)+1;(s.callouts||=[]).push({n:s.calloutId,kind,x:Math.round(x),y:Math.round(y),id:p?.id??null,color:p?.color||'#ffffff',life:1.1,...extra});if(s.callouts.length>12)s.callouts.shift();}
 // Waves grow with the crew. A CPU crewmate counts for three quarters of a player.
 const crewSize=s=>Math.max(1,s.ships.reduce((n,p)=>n+(p.bot?.75:1),0));
 const away=p=>p.connection?.state==='reconnecting';
@@ -63,19 +72,19 @@ const flying=p=>p.hp>0&&!(p.respawn>0)&&!away(p);
 function finish(g,won,reason){
  const s=g.public;
  s.bolts=[];s.warnings=[];
- end(g,{reason,won,wave:s.wave,scores:s.ships.map(p=>({id:p.id,name:p.name,score:p.score,kills:p.kills||0,blocks:p.blocks||0}))});
+ end(g,{reason,won,wave:s.wave,parries:s.ships.reduce((n,p)=>n+(p.parries||0),0),linkKills:s.linkKills||0,blasts:s.blasts||0,scores:s.ships.map(p=>({id:p.id,name:p.name,score:p.score,kills:p.kills||0,blocks:p.blocks||0,parries:p.parries||0,linkKills:p.linkKills||0}))});
  crewCue(g,won?'game.win':'game.lose',won?.55:.85,won?.8:.25,won?420:500,5);
 }
 
 export function create(players,seed,options={}){
  const g=base(definition.id,players,seed),s=g.public,n=players.length;
  Object.assign(s,{width:960,height:640,core:{x:CORE.x,y:CORE.y,hp:CORE.max,max:CORE.max},wave:1,maxWaves:clamp(Math.round(options.waves||WAVES.length),1,WAVES.length),
-  waveName:WAVES[0].name,waveAt:0,waveClock:0,between:0,limit:options.limit||null,enemies:[],bullets:[],bolts:[],kits:[],warnings:[],effects:[],seen:{},pausedFor:[],
+  waveName:WAVES[0].name,waveAt:0,waveClock:0,between:0,limit:options.limit||null,enemies:[],bullets:[],bolts:[],kits:[],warnings:[],effects:[],seen:{},pausedFor:[],links:[],callouts:[],linkKills:0,blasts:0,linkCharge:{},
   support:{modes:definition.modes,features:definition.features,instructions:definition.instructions}});
  s.ships=s.players.map((p,i)=>{
   const a=-Math.PI/2+i*TAU/n;
   return {...p,x:CORE.x+Math.cos(a)*120,y:CORE.y+Math.sin(a)*120,vx:0,vy:0,aim:a,heading:a,target:null,hp:HULL,respawn:0,invulnerable:0,shield:false,charge:100,
-   dash:0,dashCooldown:0,dashX:0,dashY:0,cooldown:0,kills:0,blocks:0,downs:0};
+   dash:0,dashCooldown:0,dashX:0,dashY:0,cooldown:0,kills:0,blocks:0,downs:0,shieldAt:null,parries:0,linkKills:0};
  });
  Object.assign(g,{nextId:1,feedbackId:0,feedbackAt:{},held:{},queue:[]});g.secret.feedback=[];
  startWave(g,1,false);
@@ -162,6 +171,17 @@ function leadAngle(p,e){
 // a moment to find a new target after its last one is gone. It helps without carrying the crew.
 export function botInput(g,p,index=0){
  const s=g.public,input={axes:[0,0,0,0],buttons:Array(16).fill(0)},mind=(g.minds||={})[p.id]||={until:0,threat:null};
+ // A person holding SHIELD calls the CPU crewmate: it flies to their side and links shields.
+ const caller=s.ships.filter(o=>!o.bot&&flying(o)&&o.shield&&o.shieldAt!=null&&s.time-o.shieldAt>=LINK.call&&distance(o,p)<420)
+  .sort((a,b)=>distance(a,p)-distance(b,p))[0];
+ if(caller&&p.charge>=20){
+  const d=distance(caller,p)||1,want=LINK.range*.7,tx=caller.x+(p.x-caller.x)/d*want,ty=caller.y+(p.y-caller.y)/d*want,dx=tx-p.x,dy=ty-p.y,gap=Math.hypot(dx,dy);
+  if(gap>6){input.axes[0]=dx/gap*Math.min(1,gap/50);input.axes[1]=dy/gap*Math.min(1,gap/50);}
+  const resting=(s.links||[]).some(l=>(l.a===p.id||l.b===p.id)&&l.resting);
+  if(d<LINK.range-10&&!resting)input.buttons[1]=1;
+  mind.link=caller.id;return input;
+ }
+ mind.link=null;
  if(mind.threat!=null&&!s.enemies.some(e=>e.id===mind.threat&&e.hp>0)){mind.threat=null;mind.until=Math.min(mind.until,s.time+.35);}
  if(s.time>=mind.until){
   mind.until=s.time+.6;
@@ -193,6 +213,7 @@ export function step(g,inputs,dt){
  if(counting&&s.phase==='play')crewCue(g,'game.ready',.45,.65,220,3);
  if(!counting)s.time+=dt;
  s.effects=s.effects.filter(e=>(e.life-=dt)>0);
+ s.callouts=(s.callouts||[]).filter(c=>(c.life-=dt)>0);
  const n=crewSize(s),calm=s.core.hp<=s.core.max*.3?.82:1;
  // Waves: a short break, then each group is announced at its edge before it arrives.
  if(!counting&&s.between>0){s.between=Math.max(0,s.between-dt);if(!s.between)startWave(g,s.wave+1);}
@@ -225,8 +246,12 @@ export function step(g,inputs,dt){
    const dl=Math.hypot(mx,my);p.dashX=dl>.2?mx/dl:Math.cos(p.aim);p.dashY=dl>.2?my/dl:Math.sin(p.aim);
    p.dash=DASH.time;p.dashCooldown=DASH.cooldown;p.shield=false;burst(s,p.x,p.y,p.color,'dash');cue(g,p.id,'game.boost',.25,.65,90,1);
   }
+  const raised=p.shield;
   p.shield=wantsShield&&p.dash<=0&&(p.shield?p.charge>0:p.charge>=SHIELD.raise);
-  p.charge=clamp(p.charge+(p.shield?-SHIELD.drain:SHIELD.refill)*dt,0,100);if(!p.charge)p.shield=false;
+  if(p.shield&&!raised)p.shieldAt=s.time;else if(!p.shield)p.shieldAt=null;
+  // Linked shields share their power: each drains at LINK.share of the usual rate.
+  const linked=p.shield&&(s.links||[]).some(l=>l.a===p.id||l.b===p.id);
+  p.charge=clamp(p.charge+(p.shield?-SHIELD.drain*(linked?LINK.share:1):SHIELD.refill)*dt,0,100);if(!p.charge)p.shield=false;
   const speed=p.shield?SHIP.shieldSpeed:SHIP.speed,grip=1-Math.exp(-dt*SHIP.grip);
   if(p.dash>0){p.vx=p.dashX*DASH.speed;p.vy=p.dashY*DASH.speed;p.dash=Math.max(0,p.dash-dt);}
   else{p.vx+=(mx*speed-p.vx)*grip;p.vy+=(my*speed-p.vy)*grip;}
@@ -253,6 +278,7 @@ export function step(g,inputs,dt){
   const nx=d>1e-6?dx/d:1,ny=d>1e-6?dy/d:0,push=(gap-d)/2;
   a.x=clamp(a.x-nx*push,22,938);a.y=clamp(a.y-ny*push,22,618);b.x=clamp(b.x+nx*push,22,938);b.y=clamp(b.y+ny*push,22,618);
  }
+ links(g,dt);
  // Enemies.
  for(const e of s.enemies){
   if(e.hp<=0)continue;
@@ -307,13 +333,13 @@ export function step(g,inputs,dt){
   if(b.life<=0)continue;
   b.life-=dt;
   if(b.reflected){
-   const owner=s.enemies.find(e=>e.id===b.owner&&e.hp>0);
-   if(owner){const a=turnToward(Math.atan2(b.vy,b.vx),angleTo(b,owner),5*dt);b.vx=Math.cos(a)*BOLT.reflect;b.vy=Math.sin(a)*BOLT.reflect;}
+   const owner=s.enemies.find(e=>e.id===b.owner&&e.hp>0),speed=b.power?PARRY.speed:BOLT.reflect;
+   if(owner){const a=turnToward(Math.atan2(b.vy,b.vx),angleTo(b,owner),5*dt);b.vx=Math.cos(a)*speed;b.vy=Math.sin(a)*speed;}
   }
   b.x+=b.vx*dt;b.y+=b.vy*dt;
   if(b.x<-60||b.x>1020||b.y<-60||b.y>700){b.life=0;continue;}
   if(b.reflected){
-   for(const e of s.enemies)if(e.hp>0&&distance(e,b)<KINDS[e.kind].radius+BOLT.radius){b.life=0;burst(s,b.x,b.y,'#9fe8ff','kill');const by=s.ships.find(p=>p.id===b.by);if(by&&e.hp<=BOLT.hurt)by.score+=10;damageEnemy(g,e,BOLT.hurt,b.by);break;}
+   for(const e of s.enemies)if(e.hp>0&&distance(e,b)<KINDS[e.kind].radius+BOLT.radius){const hurt=b.power?PARRY.hurt:BOLT.hurt;b.life=0;burst(s,b.x,b.y,b.power?'#ffd36b':'#9fe8ff','kill');const by=s.ships.find(p=>p.id===b.by);if(by&&e.hp<=hurt)by.score+=10;damageEnemy(g,e,hurt,b.by);break;}
    continue;
   }
   let stopped=false;
@@ -322,8 +348,14 @@ export function step(g,inputs,dt){
    const d=distance(p,b);
    if(p.shield&&d<SHIELD.radius+BOLT.radius){
     const owner=s.enemies.find(e=>e.id===b.owner&&e.hp>0),a=owner?angleTo(b,owner):Math.atan2(-b.vy,-b.vx);
-    Object.assign(b,{reflected:true,by:p.id,vx:Math.cos(a)*BOLT.reflect,vy:Math.sin(a)*BOLT.reflect,life:3});
-    p.blocks++;p.score+=5;p.charge=Math.max(0,p.charge-6);s.seen.block??=s.time;burst(s,b.x,b.y,'#bff4ff','block');cue(g,p.id,'ui.confirm',.25,.75,80,2);stopped=true;break;
+    // Raised just in time: a perfect parry. The shot goes back gold, faster and twice as hard,
+    // and the shield gets charge back instead of losing it.
+    const perfect=p.shieldAt!=null&&s.time-p.shieldAt<=PARRY.window+1e-9,save=perfect&&distance(b,s.core)<PARRY.save,speed=perfect?PARRY.speed:BOLT.reflect;
+    Object.assign(b,{reflected:true,by:p.id,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:3,...(perfect?{power:true}:{})});
+    p.blocks++;p.score+=5;s.seen.block??=s.time;
+    if(perfect){p.parries=(p.parries||0)+1;p.score+=save?25:15;p.charge=Math.min(100,p.charge+PARRY.refund);s.seen.parry??=s.time;burst(s,b.x,b.y,'#ffd36b','parry');callout(s,save?'save':'parry',b.x,b.y,p);cue(g,p.id,'game.unlock',.35,.85,110,3);}
+    else{p.charge=Math.max(0,p.charge-6);burst(s,b.x,b.y,'#bff4ff','block');cue(g,p.id,'ui.confirm',.25,.75,80,2);}
+    stopped=true;break;
    }
    if(d<SHIP.radius+BOLT.radius){b.life=0;hitShip(g,p,1,'bolt');stopped=true;break;}
   }
@@ -354,6 +386,51 @@ export function step(g,inputs,dt){
  }
  g.revision++;
 }
+// Shield link: two raised shields close together join in a beam that knocks back any enemy shot
+// crossing it. Held together for LINK.charge seconds the link blasts: drones and chargers within
+// LINK.radius of its middle break, gunships and the mothership take heavy damage, enemy shots in
+// range turn back. Letting go early loses the charge. Each kill counts for both ships.
+function links(g,dt){
+ const s=g.public,up=s.ships.filter(p=>flying(p)&&p.shield),charge=s.linkCharge||={},now=new Set();
+ s.links=[];s.linkKills??=0;
+ for(let i=0;i<up.length;i++)for(let j=i+1;j<up.length;j++){
+  const a=up[i],b=up[j],d=distance(a,b),key=[a.id,b.id].sort().join('+');
+  if(d>LINK.range||d<LINK.min)continue;
+  const c=charge[key]||={t:0,rest:0};
+  now.add(key);s.seen.link??=s.time;
+  if(c.rest<=0)c.t+=dt;
+  s.links.push({a:a.id,b:b.id,charge:Math.round(Math.min(1,c.t/LINK.charge)*100)/100,resting:c.rest>0});
+  for(const bolt of s.bolts){
+   if(bolt.reflected||bolt.life<=0||segmentDistance(bolt.x,bolt.y,a,b)>=BOLT.radius+4)continue;
+   const owner=s.enemies.find(e=>e.id===bolt.owner&&e.hp>0),angle=owner?angleTo(bolt,owner):Math.atan2(-bolt.vy,-bolt.vx);
+   Object.assign(bolt,{reflected:true,by:a.id,vx:Math.cos(angle)*BOLT.reflect,vy:Math.sin(angle)*BOLT.reflect,life:3});
+   a.blocks++;b.blocks++;burst(s,bolt.x,bolt.y,'#bff4ff','block');
+  }
+  if(c.t>=LINK.charge)blast(g,a,b,c);
+ }
+ for(const [key,c] of Object.entries(charge)){
+  c.rest=Math.max(0,c.rest-dt);
+  if(!now.has(key))c.t=Math.max(0,c.t-dt*3);
+  if(!c.t&&!c.rest)delete charge[key];
+ }
+}
+function blast(g,a,b,c){
+ const s=g.public,x=(a.x+b.x)/2,y=(a.y+b.y)/2;let kills=0;
+ c.t=0;c.rest=LINK.rest;
+ for(const e of s.enemies){
+  if(e.hp<=0||Math.hypot(e.x-x,e.y-y)>LINK.radius+KINDS[e.kind].radius)continue;
+  damageEnemy(g,e,e.kind==='mother'?LINK.mother:e.kind==='gunship'?LINK.gunship:e.hp,a.id);
+  if(e.hp<=0)kills++;
+ }
+ for(const bolt of s.bolts)if(!bolt.reflected&&Math.hypot(bolt.x-x,bolt.y-y)<LINK.radius){
+  const owner=s.enemies.find(e=>e.id===bolt.owner&&e.hp>0),angle=owner?angleTo(bolt,owner):Math.atan2(bolt.y-y,bolt.x-x);
+  Object.assign(bolt,{reflected:true,by:a.id,vx:Math.cos(angle)*BOLT.reflect,vy:Math.sin(angle)*BOLT.reflect,life:3});
+ }
+ for(const p of [a,b]){p.linkKills=(p.linkKills||0)+kills;p.score+=10+kills*5;p.blasts=(p.blasts||0)+1;}
+ s.linkKills=(s.linkKills||0)+kills;s.blasts=(s.blasts||0)+1;
+ burst(s,x,y,'#9fe8ff','blast');callout(s,'blast',x,y,a,{count:kills,partner:b.id,radius:LINK.radius});
+ for(const p of [a,b])cue(g,p.id,'game.explosion',.6,.8,260,4);
+}
 function hurtCore(g,damage,x,y){
  const s=g.public;s.core.hp=Math.max(0,s.core.hp-damage);burst(s,x,y,'#f18c5f','core');crewCue(g,'game.warning',.7,.25,200,3);
 }
@@ -372,7 +449,12 @@ export function connection(g,id,connected,{removed=false}={}){
 function tip(s,p){
  if(!p||s.phase!=='play')return s.phase==='countdown'?'HOLD FIRE TO SHOOT':'';
  if(p.respawn>0)return `BACK IN ${Math.ceil(p.respawn)}`;
- if(s.bolts.some(b=>!b.reflected&&distance(b,p)<200))return 'HOLD SHIELD NOW';
+ const said=(s.callouts||[]).filter(c=>(c.id===p.id||c.partner===p.id)&&c.life>.5).at(-1);
+ if(said)return said.kind==='save'?'REACTOR SAVE!':said.kind==='parry'?'PERFECT PARRY!':`LINK BLAST x${said.count}`;
+ const link=p.shield&&(s.links||[]).find(l=>l.a===p.id||l.b===p.id);
+ if(link)return link.resting?'LINK RECHARGING':`LINK ${Math.round(link.charge*100)}% HOLD ON`;
+ if(p.shield&&p.shieldAt!=null&&s.time-p.shieldAt>=LINK.call&&s.ships.some(o=>o!==p&&o.bot&&flying(o)))return 'WINGMAN COMING';
+ if(s.bolts.some(b=>!b.reflected&&distance(b,p)<200))return 'SHIELD AS IT HITS';
  if(s.kits.length)return 'GRAB THE GREEN CROSS';
  if(p.shield)return `SHIELD ${Math.round(p.charge)}%`;
  return s.between?'NEXT WAVE SOON':`SHIELD ${Math.round(p.charge)}%`;

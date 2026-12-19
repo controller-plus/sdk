@@ -189,6 +189,12 @@ namespace ControllerPlus
         {
             if (string.IsNullOrEmpty(playerId) || view == null || view.id != null && (view.id.Length == 0 || view.id.Length > 64)) return false;
             string json = JsonUtility.ToJson(view); var fields = new List<string>();
+            if (view.playerLabel != null)
+            {
+                if (view.playerLabel.Length < 1 || view.playerLabel.Length > 16) return false;
+                foreach (char c in view.playerLabel) if (c < 32 || c > 126) return false;
+                fields.Add("\"playerLabel\":" + Quote(view.playerLabel));
+            }
             if (view.id != null) fields.Add("\"id\":" + Quote(view.id));
             if (view.layout != null) { if (view.layout != "compact" && view.layout != "full" && view.layout != "classic") return false; fields.Add("\"layout\":" + Quote(view.layout)); }
             if (view.move != null) { if (view.move != "stick" && view.move != "dpad") return false; fields.Add("\"move\":" + Quote(view.move)); }

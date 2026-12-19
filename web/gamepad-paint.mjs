@@ -1,9 +1,9 @@
 import { paintLCDNotice } from "./lcd-text.mjs";
 // Modeled plastic, rubber and glass, painted in native-pad design units. All surfaces are drawn
 // here: the static shell is retained on its own canvas, never loaded from a skin image.
-import { FACE_IDS, PILL_ANGLE, flapDepth, shoulderLabelSize, labelCenter, shoulderBand, shoulderFlap, shoulderFlaps, shoulderPath, shoulderLabel, innerTrigger, bodyPath, bodyOutlinePath, bodyOutlineLength, padCaptionBoxes, padDisconnectLabelBox } from "./gamepad-layout.mjs";
+import { FACE_IDS, PILL_ANGLE, flapDepth, shoulderLabelSize, labelCenter, centreNameSize, keyNameGap, menuNameGap, shoulderBand, shoulderFlap, shoulderFlaps, shoulderPath, shoulderLabel, innerTrigger, bodyPath, bodyOutlinePath, bodyOutlineLength, padCaptionBoxes, padDisconnectLabelBox } from "./gamepad-layout.mjs";
 import { BUTTONS } from "../src/controls.mjs";
-import { isShape, paintFaceShape } from "./face-shapes.mjs";
+import { isShape, paintFaceShape, isMenuIcon, paintMenuIcon, MENU_ICONS, backArrow } from "./face-shapes.mjs";
 
 const TAU = Math.PI * 2, rad = n => n * Math.PI / 180;
 const outlineLengths = new WeakMap();
@@ -65,6 +65,26 @@ function text(ctx, word, x, y, size, color, { pixel = false, deboss = false, max
   if (maxWidth && m.width > maxWidth) ctx.scale(maxWidth / m.width, 1);
   if (deboss) { ctx.fillStyle = "#ffffff55"; ctx.fillText(word, dx, dy + 1.2); }
   ctx.fillStyle = color; ctx.fillText(word, dx, dy); ctx.restore(); ctx.restore();
+}
+/** A key's name pad-printed on the shell, as a controller's is: flat ink in bold rounded type with
+ *  a little tracking, no highlight and no shadow (Kaan, 18 Dec 2026: the embossed names had "a
+ *  weird effect"). `angle` turns it along a leaning key. */
+function printName(ctx, word, x, y, size, color, { angle = 0, maxWidth } = {}) {
+  ctx.save(); ctx.translate(x, y); if (angle) ctx.rotate(rad(angle));
+  text(ctx, word, 0, 0, size, color, { weight: 700, spacing: .5, maxWidth }); ctx.restore();
+}
+/** A small key's shallow well moulded into the shell (`y`, `h`: its top and height, for the
+ *  shading): the gamepad's SELECT, START and MENU, and the wheel's and flight's dash keys. */
+function keyWell(ctx, p, t, y, h) { recess(ctx, p, shade(t.recess, -.06), y, h, .6); }
+/** SELECT, START and MENU sit in shallow wells moulded into the shell, 3 units larger all round. */
+function paintKeyWells(ctx, l, t) {
+  const a = rad(Math.abs(PILL_ANGLE));
+  for (const c of [l.select, l.start].filter(Boolean)) {
+    const length = l.pillLength + 6, thickness = l.pillThickness + 6, half = (length - thickness) / 2 * Math.sin(a) + thickness / 2;
+    keyWell(ctx, pill(c, length, thickness, PILL_ANGLE), t, c[1] - half, half * 2);
+  }
+  const r = l.menuRadius + 3;
+  keyWell(ctx, circle(...l.menu, r), t, l.menu[1] - r, r * 2);
 }
 
 export { bodyPath } from "./gamepad-layout.mjs";
@@ -169,6 +189,7 @@ export function paintShellDetails(ctx, l, t) {
   for(const c of [l.leftStick,l.rightStick].filter(Boolean))recess(ctx,circle(...c,l.well),shade(t.recess,-.1),c[1]-l.well,l.well*2,1.2);
   }
   if (l.partOnly) return;
+  paintKeyWells(ctx, l, t);
   const [x,y,w,h]=l.lcd,bezel=roundRect(x,y,w,h,18),glass=roundRect(x+12,y+12,w-24,h-24,6);
   linear(ctx,bezel,[shade(t.bezel,.25),t.bezel,shade(t.bezel,-.25)],0,y,0,y+h);inner(ctx,bezel,4,0,3,"#0009");
   fill(ctx,glass,t.lcd);inner(ctx,glass,4,0,2,"#0009");
@@ -179,13 +200,8 @@ export function paintShellDetails(ctx, l, t) {
   text(ctx,"Controller",brandLeft + brandWidth / 2,l.brand[1],l.brandSize,t.print,{deboss:true});
   text(ctx,"+",brandLeft + brandWidth + gap + plusWidth / 2,l.brand[1]-l.brandSize*.05,l.brandSize*1.05,t.accent,{deboss:true});
   // SELECT is painted with the controls: it can become DISCONNECT without moving the key.
-  const complete = l.kind === "complete";
-  for(const [word,c] of [["START",l.start]]) {
-    if (!c) continue;
-    const at = labelCenter(l, c, complete ? 9 : 11);
-    ctx.save();ctx.translate(...at);ctx.rotate(rad(PILL_ANGLE));text(ctx,word,0,0,complete?10:13,t.print,{deboss:true});ctx.restore();
-  }
-  text(ctx,"MENU",l.menu[0],l.menu[1]+l.menuRadius+(complete?10:12),complete?10:12,t.print,{deboss:true});
+  if (l.start) printName(ctx,"START",...labelCenter(l,l.start,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
+  printName(ctx,l.kind==="console"?"BACK":"MENU",l.menu[0],l.menu[1]+l.menuRadius+menuNameGap(l),centreNameSize(l),t.print);
 }
 
 /** `backing` is the colour of the screen behind the pad when a glow lies under the flaps (the
@@ -219,8 +235,10 @@ export function paintShoulders(ctx,l,t,buttons,backing=null) {
     text(ctx,(left?"L":"R")+(trigger?"2":""),...shoulderLabel(l,left,trigger),shoulderLabelSize(l,left,trigger),shade(t.print,-.1),{deboss:true});ctx.restore();
   }
 }
-function rubber(ctx,p,t,y,h,down) {
-  const base=shade(t.rubber,down?-.2:0);drop(ctx,p,down?2:5,down?1:3.5);
+// `seated`: the key sits in a well, so it casts a short contact shadow inside it instead of floating.
+function rubber(ctx,p,t,y,h,down,seated=false) {
+  const base=shade(t.rubber,down?-.2:0);
+  if(seated)drop(ctx,p,down?1.5:2.5,down?.5:1.5,"#00000073");else drop(ctx,p,down?2:5,down?1:3.5);
   linear(ctx,p,[shade(base,.3),base,shade(base,-.2)],0,y,0,y+h);inner(ctx,p,2,0,2,down?"#ffffff1a":"#ffffff59");
   if(down)paintHeld(ctx,p,Math.max(2,h*.09));
 }
@@ -255,20 +273,24 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
     for(const angle of [-90,90,180,0]){const a0=rad(angle),tx=x+Math.cos(a0)*a*.8,ty=y+Math.sin(a0)*a*.8,s=a*.11,arrow=new Path2D();arrow.moveTo(tx,ty);arrow.lineTo(tx-Math.cos(a0)*s*1.6+Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6+Math.sin(a0+Math.PI/2)*s);arrow.lineTo(tx-Math.cos(a0)*s*1.6-Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6-Math.sin(a0+Math.PI/2)*s);arrow.closePath();fill(ctx,arrow,"#0009");}if(t.dpadRim){ctx.strokeStyle=t.dpadRim;ctx.lineWidth=2;ctx.stroke(p);}ctx.restore();
   }
   l.faces.forEach((c,i)=>{
-    if(!c)return;ctx.save();const pressed=down(BUTTONS.indexOf(FACE_IDS[i])),r=l.faceRadius,p=circle(...c,r),base=shade(t.buttons[i],pressed?-.24:0);
+    if(!c)return;ctx.save();
+    // A menu key (a check or a back arrow) is green or red with white ink in every finish; the
+    // finish keeps its own treatment of the cap.
+    const name=faceName(l,labels,i),icon=isMenuIcon(name)?MENU_ICONS[name]:null,cap=icon?icon.color:t.buttons[i],ink=icon?icon.ink:t.labels[i];
+    const pressed=down(BUTTONS.indexOf(FACE_IDS[i])),r=l.faceRadius,p=circle(...c,r),base=shade(cap,pressed?-.24:0);
     drop(ctx,p,pressed?2:8,pressed?1:6);ctx.translate(0,pressed?4:0);
     if(!t.mixed && (t.buttonFX ?? t.fx) === "neon") {
-      radial(ctx,p,[t.buttons[i]+(pressed?"a6":"38"),"#0b0b10"],...c,r);
-      ctx.save();ctx.strokeStyle=t.buttons[i];ctx.lineWidth=r*.09;shadow(ctx,9,0,0,t.buttons[i]);ctx.stroke(p);ctx.restore();
+      radial(ctx,p,[cap+(pressed?"a6":"38"),"#0b0b10"],...c,r);
+      ctx.save();ctx.strokeStyle=cap;ctx.lineWidth=r*.09;shadow(ctx,9,0,0,cap);ctx.stroke(p);ctx.restore();
       if(pressed)paintHeld(ctx,p,r*.12);
-      ctx.save();shadow(ctx,6,0,0,t.buttons[i]);paintFaceName(ctx,l,labels,i,c,r,"#fff");ctx.restore();
+      ctx.save();shadow(ctx,6,0,0,cap);paintFaceName(ctx,l,labels,i,c,r,"#fff");ctx.restore();
     } else {
     radial(ctx,p,[shade(base,pressed?.12:.35),base,shade(base,-.3)],c[0]-r*.3,c[1]-r*.35,r*1.45,[0,.45,1]);inner(ctx,p,5,0,-3,"#00000059");if(pressed)inner(ctx,p,7,0,5,"#0007");
     ctx.strokeStyle=shade(base,-.45);ctx.lineWidth=1.6;ctx.stroke(p);
     const gloss=new Path2D();gloss.ellipse(c[0],c[1]-r*.5,r*.62,r*.36,0,0,TAU);linear(ctx,gloss,[pressed?"#ffffff40":"#ffffff8c","#ffffff00"],0,c[1]-r*.86,0,c[1]-r*.14);
-    if(t.mixed)fill(ctx,circle(...c,r*.82),t.buttons[i]);
+    if(t.mixed)fill(ctx,circle(...c,r*.82),cap);
     if(pressed)paintHeld(ctx,p,r*.12);
-    paintFaceName(ctx,l,labels,i,c,r,t.labels[i]);    }
+    paintFaceName(ctx,l,labels,i,c,r,ink);    }
     if(t.buttonRims?.[i]){ctx.strokeStyle=t.buttonRims[i];ctx.lineWidth=2;ctx.stroke(p);}
     ctx.restore();
   });
@@ -284,15 +306,20 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
   }
   }
   if (l.partOnly) return;
-  for(const [i,c] of [[8,l.select],[9,l.start]]){if(!c)continue;ctx.save();ctx.translate(0,down(i)?2:0);rubber(ctx,pill(c,l.pillLength,l.pillThickness,PILL_ANGLE),i===8&&hostMissing?{...t,rubber:"#a6364c"}:t,c[1]-20,40,down(i));ctx.restore();}
+  for(const [i,c] of [[8,l.select],[9,l.start]]){if(!c)continue;ctx.save();ctx.translate(0,down(i)?2:0);rubber(ctx,pill(c,l.pillLength,l.pillThickness,PILL_ANGLE),i===8&&hostMissing?{...t,rubber:"#a6364c"}:t,c[1]-20,40,down(i),true);ctx.restore();}
   if (l.select) {
-    const complete = l.kind === "complete", at = labelCenter(l, l.select, complete ? 9 : 11);
-    ctx.save();ctx.translate(...at);ctx.rotate(rad(PILL_ANGLE));
-    if (!hostMissing) text(ctx,"SELECT",0,0,complete?10:13,t.print,{deboss:true});ctx.restore();
-    if (hostMissing) { const [x,y,w,h] = padDisconnectLabelBox(l); text(ctx,"DISCONNECT",x+w/2,y+h/2,complete?10:13,"#8f283e",{deboss:true,maxWidth:w}); }
+    if (hostMissing) { const [x,y,w,h] = padDisconnectLabelBox(l); printName(ctx,"DISCONNECT",x+w/2,y+h/2,centreNameSize(l),t.print,{maxWidth:w}); } // the key is red; the name in the finish's ink reads on every finish
+    else printName(ctx,"SELECT",...labelCenter(l,l.select,keyNameGap(l)),centreNameSize(l),t.print,{angle:PILL_ANGLE});
   }
-  const r=l.menuRadius,c=l.menu;ctx.save();ctx.translate(0,menuDown?2:0);rubber(ctx,circle(...c,r),t,c[1]-r,r*2,menuDown);
+  const r=l.menuRadius,c=l.menu;ctx.save();ctx.translate(0,menuDown?2:0);rubber(ctx,circle(...c,r),t,c[1]-r,r*2,menuDown,true);
+  if(l.kind==="console"){
+    // In the menu the key is BACK (Kaan, 18 Dec 2026): a hooked arrow, as on a TV remote and in the apps.
+    const arrow=backArrow(c,r*.5);
+    ctx.strokeStyle=ctx.fillStyle=shade(t.print,.25);ctx.lineWidth=r*.17;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke(arrow.shaft);ctx.fill(arrow.head);
+    ctx.restore();
+  } else {
   const gear=new Path2D();for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,rr=r*(i%2?.46:.62);for(const offset of [-.36,.36]){const x=c[0]+Math.cos(a+Math.PI/8*offset)*rr,y=c[1]+Math.sin(a+Math.PI/8*offset)*rr;if(!i&&offset<0)gear.moveTo(x,y);else gear.lineTo(x,y);}}gear.closePath();gear.addPath(circle(...c,r*.2));ctx.fillStyle=shade(t.print,.25);ctx.fill(gear,"evenodd");ctx.restore();
+  }
   if(l.kind==="complete" && l.triggerStyle === "inner")for(const [i,left] of [[6,true],[7,false]]){
     // L2 / R2 inside the shell: firm rubber pads in a shallow well beside the screen.
     const tr=innerTrigger(l,left),c=tr.center,p=pill(c,tr.length,tr.thickness,tr.angle),base=shade(t.trigger||t.bumper,down(i)?-.28:-.12);
@@ -301,10 +328,12 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
   }
 }
 
+const faceName = (l,labels,i) => l.kind === "compact" ? l.compactLabels[FACE_IDS[i]] || labels[FACE_IDS[i]] : labels[FACE_IDS[i]];
 function paintFaceName(ctx,l,labels,i,c,r,color) {
-  const name = l.kind === "compact" ? l.compactLabels[FACE_IDS[i]] || labels[FACE_IDS[i]] : labels[FACE_IDS[i]];
-  // PlayStation shapes are drawn, in the colour the letter would have had.
+  const name = faceName(l,labels,i);
+  // PlayStation shapes and the menu's check and back arrow are drawn, in the colour the letter would have had.
   if (isShape(name)) return paintFaceShape(ctx, name, c, r, color, l.faceLabelScale || 1);
+  if (isMenuIcon(name)) return paintMenuIcon(ctx, name, c, r, color, l.faceLabelScale || 1);
   let size = l.kind === "compact" ? Math.min(30, r * .5) : r * (name.length > 2 ? .5 : 1.02);
   size *= l.faceLabelScale || 1;
   const width = r * (l.faceLabelScale ? 1.95 : 1.65), min = size * .6;
@@ -364,7 +393,7 @@ export function paintSignalDots(ctx, x, y, { quality = 0, cellular = false } = {
     radial(ctx, dot, lit ? [shade(on, .5), on] : ["#3a3a40", "#1d1d22"], x - .8, y + 7 - i * 8, 5);
   }
 }
-export function paintLCD(ctx,l,t,{name="PLAYER",route="CONNECTING",hint="",hintPage=0,code="",cellular=false,connected=false,link=undefined,quality=0,lcd=null,notice=false,onNoticePage}={}) {
+export function paintLCD(ctx,l,t,{label="",name="PLAYER",route="CONNECTING",hint="",hintPage=0,code="",cellular=false,connected=false,link=undefined,quality=0,lcd=null,notice=false,onNoticePage}={}) {
   const [x,y,w,h]=l.lcd,glass=roundRect(x+12,y+12,w-24,h-24,6);
   ctx.save();ctx.beginPath();ctx.rect(x+12,y+12,w-24,h-24);ctx.clip();ctx.fillStyle=t.lcd;ctx.fillRect(x+12,y+12,w-24,h-24);
   ctx.fillStyle=t.ink+"0b";for(let sy=y+12;sy<y+h-12;sy+=2)ctx.fillRect(x+12,sy,w-24,.65);
@@ -377,7 +406,7 @@ export function paintLCD(ctx,l,t,{name="PLAYER",route="CONNECTING",hint="",hintP
   }
   else if(lcd!==null)paintReadout(ctx,{x:x+12,y:y+12,w:w-24,h:h-24},t.ink,lcd);
   else {
-  text(ctx,name.toUpperCase(),cx,y+h*.31,l.kind==="complete"?15:20,t.ink,{pixel:true,maxWidth:available});
+  text(ctx,(label||name).toUpperCase(),cx,y+h*.31,l.kind==="complete"?15:20,t.ink,{pixel:true,maxWidth:available});
   const routeY=y+h*(hint?.54:.54);
   text(ctx,route.toUpperCase(),cx,routeY,l.kind==="complete"?9:11,t.ink,{pixel:true,maxWidth:available});
   if(hint){
@@ -417,7 +446,7 @@ function paintSheen(ctx,l,t,skin,time,bursts = []) {
 }
 
 // The modelling kit, shared with drawn surfaces (surface-paint.mjs).
-export { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber };
+export { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName };
 
 export function paintFinish(ctx, l, theme, skin, time = null) {
   const p = l.outline || bodyPath(l), W = l.width, H = l.height;

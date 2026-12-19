@@ -1,5 +1,5 @@
 import {base,countdown,end,inputFor,movement,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
-import {renderGame,racerTrack,RACER_CIRCUIT} from './render.mjs';
+import {renderGame,racerTrack,racerApexes,APEX_INSIDE,RACER_CIRCUIT} from './render.mjs';
 import {bindConnections} from './connections.mjs';
 // The seamless-network recipe: an away car waits in place (see connections.mjs).
 export function connections(g,room,inputs){return bindConnections(g,room,inputs,'cars');}
@@ -7,15 +7,15 @@ const away=c=>c.connected===false||c.connection?.state==='reconnecting';
 
 export const definition={
  bots:true,id:'bumper-circuit',name:'Bumper Circuit',genre:'Arcade racing',
- description:'Three laps of a twisty kart track. Tilt to steer, drift through the bends for a boost and slipstream past the others.',
+ description:'Three laps of a twisty kart track. Clip the yellow apex of each bend at speed to build a streak that fills your boost; drift and slipstream past the others.',
  players:'1–8',minPlayers:1,maxPlayers:8,privateView:'gamepad',duration:120,
  modes:['wheel','gamepad'],features:['tilt','rumble','lcd','sound','rpm','shift lights'],
  controls:{move:['stick.left','dpad'],gas:['trigger.right','dpad.up'],brake:['trigger.left','face.east','dpad.down'],primary:'boost',boost:'face.south',
   drift:'face.west',reset:['face.north','menu.select'],gearDown:'shoulder.left',gearUp:'shoulder.right',pause:'menu.start'},
  instructions:{
-  wheel:'Tap “TAP FOR TILT”, then tilt the phone to steer, or drag the wheel. GAS drives; BRAKE slows down. Hold GAS as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. BOOST fires your stored boost; slipstreaming behind a kart fills it. RESET puts you back on the track and adds 2 seconds. Gears change by themselves; − and + shift by hand. Tap CENTER to straighten the wheel. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
-  gamepad:'Left stick steers. R2 drives; L2 or BRAKE slows down. Hold R2 as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. BOOST fires your stored boost; slipstreaming behind a kart fills it. RESET or SELECT puts you back on the track and adds 2 seconds. L and R shift gears by hand; START pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
-  keyboard:'Arrow keys: left and right steer, up drives, down slows down. Hold up as the lights turn green for a rocket start. Hold X through a bend, then let go for a boost. Space fires your stored boost; slipstreaming behind a kart fills it. Y or R puts you back on the track and adds 2 seconds. Enter pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).'
+  wheel:'Tap “TAP FOR TILT”, then tilt the phone to steer, or drag the wheel. GAS drives; BRAKE slows down. Hold GAS as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a kart fills it. RESET puts you back on the track and adds 2 seconds. Gears change by themselves; − and + shift by hand. Tap CENTER to straighten the wheel. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
+  gamepad:'Left stick steers. R2 drives; L2 or BRAKE slows down. Hold R2 as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a kart fills it. RESET or SELECT puts you back on the track and adds 2 seconds. L and R shift gears by hand; START pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
+  keyboard:'Arrow keys: left and right steer, up drives, down slows down. Hold up as the lights turn green for a rocket start. Hold X through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. Space fires your stored boost; slipstreaming behind a kart fills it. Y or R puts you back on the track and adds 2 seconds. Enter pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).'
  }
 };
 /** Key names as each player's own controller shows them. */
@@ -40,7 +40,7 @@ export function create(players,seed,options={}){
   const back=Math.round((34+Math.floor(i/2)*40)/T.step),k=T.n-back,side=i%2?-19:19;
   return {...p,x:round(T.x[k]+T.nx[k]*side),y:round(T.y[k]+T.ny[k]*side),angle:round(Math.atan2(T.ty[k],T.tx[k])),s:k,speed:0,lap:0,nextGate:1,
    boost:0,charge:.4,drift:false,driftTime:0,driftLevel:0,slip:0,steer:0,finished:null,offroad:false,pedals:true,gas:0,brake:0,lapStart:0,lastLap:null,bestLap:null,
-   gear:1,rpm:0,manual:0,firing:false,connected:true,paused:false,retired:false,penalty:0,recovery:0,bumpCooldown:0,notice:null,draft:0,place:i+1,startGas:null,
+   gear:1,rpm:0,manual:0,firing:false,connected:true,paused:false,retired:false,penalty:0,recovery:0,bumpCooldown:0,notice:null,draft:0,place:i+1,startGas:null,apex:0,apexBest:0,apexHits:0,apexMiss:null,
    mode:p.source==='keyboard'||p.id==='keyboard'?'keyboard':p.source==='gamepad'||p.controllerMode==='gamepad'?'gamepad':'wheel',motion:null,
    skill:p.bot?Math.round((.9+g.rng()*.08)*1000)/1000:1};
  });
@@ -79,6 +79,32 @@ function botInput(T,c,cars,index){
  return {axes:[clamp(err*2.4,-1,1),0,0,0],buttons};
 }
 function notice(car,s,text,seconds=1.6){car.notice={text,until:s.time+seconds};}
+// Apex streak: crossing a bend's apex on its inside, still carrying speed, adds to a streak. Each
+// apex in a row stores more boost and the third fires it; running wide or lifting breaks the
+// streak. The inside of each bend is also where the grass begins, so cutting it close is the risk.
+function apexCheck(g,c,T,prev,k){
+ const s=g.public,n=T.n,moved=((k-prev)%n+n)%n;
+ if(!moved||moved>n/4)return;
+ c.apex??=0;c.apexBest??=0;c.apexHits??=0;
+ for(const [index,a] of racerApexes(T).entries()){
+  const ahead=((a.k-prev)%n+n)%n;if(!ahead||ahead>moved)continue;
+  const inside=lateral(T,a.k,c.x,c.y)*a.side,wide=inside<T.half*APEX_INSIDE||c.offroad,slow=c.speed<a.speed;
+  const ax=round(T.x[a.k]+T.nx[a.k]*a.side*T.half*.72),ay=round(T.y[a.k]+T.ny[a.k]*a.side*T.half*.72);
+  if(!wide&&!slow){
+   c.apex++;c.apexHits++;c.apexBest=Math.max(c.apexBest,c.apex);c.apexMiss=null;
+   c.charge=Math.min(1,c.charge+(c.apex>=3?.2:c.apex===2?.15:.1));
+   if(c.apex>=3)c.boost=Math.max(c.boost,.55);
+   notice(c,s,c.apex>=3?`APEX x${c.apex} BOOST!`:c.apex===2?'APEX x2 +BOOST':'APEX! +BOOST',1.3);
+   feedback(g,c,c.apex>=3?'game.boost':'game.pickup',.22+Math.min(c.apex,5)*.05,.25,c.apex>=3?140:90);
+   s.effects.push({kind:'apex',id:c.id,apex:index,x:ax,y:ay,streak:c.apex,color:c.color,life:.9});
+  }else{
+   const lost=c.apex;c.apex=0;c.apexMiss={apex:index,why:wide?'wide':'slow',at:round(s.time),lost};
+   // Say why on the first lap, and whenever a streak breaks; later misses stay quiet.
+   if(lost>=1||c.lap===0)notice(c,s,lost>=2?`STREAK x${lost} LOST`:wide?'APEX: CUT CLOSER':'APEX: KEEP SPEED',1.3);
+   s.effects.push({kind:'apex-miss',id:c.id,apex:index,x:ax,y:ay,why:wide?'wide':'slow',life:.6});
+  }
+ }
+}
 function feedback(g,c,cue,low=.25,high=.15,durationMs=90){if(!c.bot)phoneCue(g,c.id,cue,{low,high,durationMs});}
 /** Race order: laps, then how far round, then finish times. */
 function progress(T,c){
@@ -97,7 +123,7 @@ function finish(g,reason){
  const s=g.public,finished=s.cars.filter(c=>c.finished!==null).sort((a,b)=>a.finished-b.finished||a.id.localeCompare(b.id));
  const winners=finished.filter(c=>c.finished===finished[0]?.finished).map(c=>c.id);
  end(g,{reason:reason||(finished.length?'finish':'time'),winner:finished[0]?.id||null,winners,bestLap:s.bestLap,
-  scores:s.cars.map(c=>({id:c.id,name:c.name,score:c.score,lap:c.lap,time:c.finished,bestLap:c.bestLap,penalty:c.penalty,retired:!!c.retired,dnf:c.finished===null}))
+  scores:s.cars.map(c=>({id:c.id,name:c.name,score:c.score,lap:c.lap,time:c.finished,bestLap:c.bestLap,penalty:c.penalty,retired:!!c.retired,dnf:c.finished===null,...(c.bot?{}:{apexHits:c.apexHits||0,apexBest:c.apexBest||0})}))
    .sort((a,b)=>b.lap-a.lap||(a.time??Infinity)-(b.time??Infinity)||a.id.localeCompare(b.id))});
  for(const c of s.cars)if(c.connected!==false&&!c.retired)feedback(g,c,winners.includes(c.id)?'game.win':'game.lose',.55,.25,240);
 }
@@ -213,6 +239,7 @@ export function step(g,inputs,dt){
   if(c.draft>.8){c.draft=0;c.charge=Math.min(1,c.charge+.35);notice(c,s,'SLIPSTREAM +BOOST',1.3);feedback(g,c,'game.pickup',.2,.25,90);}
   // Gates at each quarter; the last one is the finish line.
   const prev=c.s;c.s=k;
+  if(!c.bot&&s.phase==='play')apexCheck(g,c,T,prev,k);
   const crossed=(gate,a,b)=>gate===4?a>T.n*.75&&b<T.n*.25:a<gate*T.n/4&&b>=gate*T.n/4&&b-a<T.n/4;
   if(crossed(c.nextGate,prev,k)){
    c.nextGate++;
@@ -275,6 +302,7 @@ export function view(g,id,options={}){
  if(!message&&s.phase==='countdown')message=tiltOff?'TAP FOR TILT':`HOLD ${keys.gas==='↑'?'UP':keys.gas} AT GREEN`;
  else if(!message&&tiltOff)message='TAP FOR TILT';
  else if(!message&&c?.drift)message=c.driftLevel===2?'LET GO: BIG BOOST':c.driftLevel?'LET GO: BOOST':'DRIFTING';
+ else if(!message&&c?.apex)message=`APEX STREAK x${c.apex}`;
  else if(!message)message=c?.charge>=.3?(mode==='keyboard'?'BOOST READY: SPACE':'BOOST READY'):(mode==='keyboard'?'DRIFT (X) FOR BOOST':'DRIFT FOR BOOST');
  if(c?.connected===false)message='RECONNECT TO RACE';
  else if(c?.paused)message=`${keys.pause.toUpperCase()} TO RESUME`;

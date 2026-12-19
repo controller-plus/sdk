@@ -2,8 +2,15 @@ import {surface,row,column,lcd,keys} from '../../src/surface.mjs';
 import {base,end,shuffle,inputFor,movement,press,withGameFeedback} from './common.mjs';
 import {NEUTRAL} from '../../src/controls.mjs';
 import {renderGame} from './render.mjs';
-export const definition={bots:true,id:'midnight-table',name:'Midnight Table',genre:'Find the vampire',description:'One of you is secretly the vampire. Read your role on your phone, point at your suspect, and the most-pointed player is out. Computer guests fill empty seats.',players:'1–8',minPlayers:1,maxPlayers:8,controls:{choices:'By day, tap a name, then POINT. At night, tap a name, then CHOOSE.',gamepad:'D-pad selects a name. CONFIRM points by day and chooses at night. Hold ROLE to read your secret role.',keyboard:'Arrows select a name. Space confirms. Hold Shift to read your role.'},privateView:'secret-role',duration:180,modes:['surface','gamepad','keyboard'],features:['private screen','lcd','sound','haptics','rumble'],preferredController:'surface',instructions:{surface:'Hold the covered screen to read your secret role. By day, tap a name, then POINT. At night, tap a name, then CHOOSE.',gamepad:'D-pad selects a name. CONFIRM points by day and chooses at night. Hold ROLE to read your secret role on your phone.',keyboard:'For a host with a separate screen for each player: arrows select a name. Space confirms. Hold Shift to read your role. On /play, each player uses a phone.'}};
+export const definition={bots:true,id:'midnight-table',name:'Midnight Table',genre:'Find the vampire',description:'One of you is secretly the vampire. Read your role on your phone, question one guest a day, point at your suspect, and the most-pointed player is out. Computer guests fill empty seats.',players:'1–8',minPlayers:1,maxPlayers:8,controls:{choices:'By day, tap a name, then POINT, or ASK to question them (once a day). At night, tap a name, then CHOOSE.',gamepad:'D-pad selects a name. CONFIRM points by day and chooses at night. ASK questions the selected name, once a day. Hold ROLE to read your secret role and their answer.',keyboard:'Arrows select a name. Space confirms. X questions the selected name. Hold Shift to read your role.'},privateView:'secret-role',duration:180,modes:['surface','gamepad','keyboard'],features:['private screen','lcd','sound','haptics','rumble'],preferredController:'surface',instructions:{surface:'Hold the covered screen to read your secret role. By day, tap a name, then POINT. Once a day you may tap a name, then ASK: the table hears that you questioned them, and your covered screen says whether they would meet your eyes. The vampire rarely can. At night, tap a name, then CHOOSE.',gamepad:'D-pad selects a name. CONFIRM points by day and chooses at night. Once a day, ASK questions the selected name: hold ROLE to read whether they met your eyes. Hold ROLE to read your secret role on your phone.',keyboard:'For a host with a separate screen for each player: arrows select a name. Space confirms. X questions the selected name, once a day. Hold Shift to read your role and the answer. On /play, each player uses a phone.'}};
 const GUESTS=['Mara','Theo','Juniper','Silas','Rowan','Ivy','Felix'];
+// QUESTION: once a day, each living player may question one other. The table hears who was
+// questioned, never the answer. The asker's covered role screen says whether they would not
+// meet your eyes: the vampire shows it most of the time (TELL.vampire), anyone else sometimes
+// (TELL.other). Questioning someone makes the guests suspect them a little, and a vampire you
+// question remembers you at night.
+export const TELL={vampire:.8,other:.2};
+const ANSWERS=['Me? I was asleep all night.','Ask the candles. I never left my chair.','I heard footsteps, but I stayed put.','Why are you asking me?','I was watching the door the whole time.'];
 // A verdict or a dawn holds the table this long: the role card turns, everyone reacts.
 const BEAT=4.6;
 // Once every living person has pointed, this many seconds remain to change their mind.
@@ -34,13 +41,13 @@ export function create(players,seed,options={}){
  const roster=[...players,...Array.from({length:fill},(_,i)=>({id:'cpu-guest'+(i+1),name:GUESTS[i],bot:true}))];
  const g=base(definition.id,roster,seed),s=g.public,crowd=roster.filter(p=>!p.bot).length;
  Object.assign(s,{phase:'day',round:1,daySeconds:options.daySeconds||(crowd>=3?45:30),nightSeconds:options.nightSeconds||20,beatSeconds:options.beatSeconds||BEAT,alive:s.players.map(p=>p.id),
-  points:{},lastCall:false,chosen:0,known:{},watched:{},verdict:null,dawn:null,revealed:null,said:null,log:['Read your role. Then point at your suspect.'],guests:fill});
+  points:{},lastCall:false,chosen:0,known:{},watched:{},verdict:null,dawn:null,revealed:null,said:null,questions:[],log:['Read your role. Question one guest a day, then point at your suspect.'],guests:fill});
  s.timer=s.daySeconds;
  // A small seed starts xorshift with tiny numbers; let it run before dealing so the vampire is not
  // always the last seat.
  for(let i=0;i<8;i++)g.rng();
  const roles=shuffle(s.players.map(p=>p.id),g.rng);
- g.secret={roles:Object.fromEntries(roles.map((id,i)=>[id,i===0?'vampire':i===1?'seer':'villager'])),actions:{},clues:{},minds:{},talk:[],claims:[],seen:{},think:{},inspected:{},pad:{},effects:[],effectId:0};
+ g.secret={roles:Object.fromEntries(roles.map((id,i)=>[id,i===0?'vampire':i===1?'seer':'villager'])),actions:{},clues:{},minds:{},talk:[],claims:[],seen:{},think:{},inspected:{},pad:{},effects:[],effectId:0,asked:{},askedToday:{},hunted:{}};
  s.phaseId='1/day';openingTalk(g);effect(g,null,'game.ready',.25,110);return g;
 }
 function openingTalk(g){const s=g.public,bots=shuffle(s.players.filter((p)=>p.bot&&s.alive.includes(p.id)),g.rng).slice(0,2);
@@ -69,7 +76,7 @@ function beginPhase(g,phase) {
  const s=g.public,q=g.secret;s.phase=phase;s.phaseId=`${s.round}/${phase}`;
  s.timer=phase==='night'?s.nightSeconds:phase==='day'?s.daySeconds:s.beatSeconds;
  q.actions={};q.talk=[];q.think={};q.pointed={};s.chosen=0;s.lastCall=false;
- if(phase==='day'){s.points={};s.verdict=null;}
+ if(phase==='day'){s.points={};s.verdict=null;q.askedToday={};s.questions=[];}
  if(phase==='night'){s.points={};s.watched={};}
  for(const p of Object.values(q.pad||{})){p.target=null;p.scope=s.phaseId;}
  if(phase==='day'||phase==='night')effect(g,null,phase==='night'?'game.heartbeat':'game.ready',phase==='night'?.35:.2,phase==='night'?180:100);
@@ -141,6 +148,30 @@ function point(g,id,target){
  if(first)effect(g,null,'ui.confirm',.12,60);
  return true;
 }
+/** Why a player cannot question `target` now, or null. */
+export function askBlock(g,id,target){
+ const s=g.public,q=g.secret;
+ if(s.phase!=='day'||!s.alive.includes(id))return 'not now';
+ if((q.askedToday||{})[id])return 'asked';
+ if(target!==undefined&&(!s.alive.includes(target)||target===id))return 'target';
+ return null;
+}
+function ask(g,id,target){
+ const s=g.public,q=g.secret;
+ if(askBlock(g,id,target))return false;
+ const vampire=q.roles[target]==='vampire',tell=g.rng()<(vampire?TELL.vampire:TELL.other);
+ (q.askedToday||={})[id]=target;((q.asked||={})[id]||=[]).push({round:s.round,target,tell});
+ (s.questions||=[]).push({by:id,target,round:s.round,at:s.time});
+ s.log=[...s.log,`${nameOf(s,id)} questioned ${nameOf(s,target)}.`].slice(-6);
+ // A question casts a little suspicion; a vampire who is asked remembers who asked.
+ nudge(g,id,target,isBot(s,id)?.8:1.5);
+ if(vampire&&q.roles[id]!=='vampire'){const list=((q.hunted||={})[target]=[].concat(q.hunted[target]||[]));if(!list.includes(id))list.push(id);}
+ if(isBot(s,target))say(g,.9,target,ANSWERS[Math.floor(g.rng()*ANSWERS.length)]);
+ if(isBot(s,id))mind(q,id).suspicion[target]=(mind(q,id).suspicion[target]||0)+(tell?3:-1);
+ else effect(g,id,'ui.confirm',.18,80);
+ if(!isBot(s,target))effect(g,target,'game.warning',.2,90);
+ g.revision++;return true;
+}
 // Guests point a few seconds into the day and look again as people point and claim.
 function botDay(g){
  const s=g.public,q=g.secret;
@@ -149,6 +180,11 @@ function botDay(g){
   const at=q.think[p.id]??=s.time+2+g.rng()*7;if(s.time<at)continue;
   q.think[p.id]=s.time+5+g.rng()*7;
   const role=q.roles[p.id],others=s.alive.filter(id=>id!==p.id);
+  // Now and then a guest questions someone first: a villager its top suspect, the vampire a scapegoat.
+  if(!(q.askedToday||{})[p.id]&&others.length&&g.rng()<.3){
+   const pick=role==='vampire'?mostSuspected(g,p.id,others.filter(id=>q.roles[id]!=='vampire')):mostSuspected(g,p.id,others);
+   if(pick){say(g,0,p.id,`A question for ${nameOf(s,pick)}: where were you last night?`);ask(g,p.id,pick);}
+  }
   let target;
   if(role==='vampire'){
    // Join the loudest accusation that is not aimed at a vampire, or a claimer.
@@ -179,7 +215,9 @@ function botNight(g){
    let prey=others.filter(id=>q.roles[id]!=='vampire');
    // Alone with guests, a person is never taken on the first night: they came to play.
    const guests=prey.filter(id=>isBot(s,id));if(solo&&s.round===1&&guests.length)prey=guests;
-   target=(prey.includes(claimer)&&claimer)||(prey.includes(seerClaim)&&seerClaim)||mostSuspected(g,p.id,prey.length?prey:others);
+   // The first who questioned it and is still here (an old save may hold a single id).
+   const asker=[].concat((q.hunted||{})[p.id]||[]).find(id=>prey.includes(id));
+   target=(prey.includes(claimer)&&claimer)||(prey.includes(seerClaim)&&seerClaim)||asker||mostSuspected(g,p.id,prey.length?prey:others);
   }
   else if(role==='seer'){const unseen=others.filter((id)=>!(q.inspected[p.id]||[]).includes(id));target=mostSuspected(g,p.id,unseen.length?unseen:others);(q.inspected[p.id]||=[]).push(target);}
   else target=mostSuspected(g,p.id,others);
@@ -193,14 +231,15 @@ function padInput(g,inputs) {
  for(const player of s.players.filter(p=>!p.bot)){
   const input=inputFor(inputs,player.id),[x,y]=movement(input),dir=Math.abs(x)>.5?Math.sign(x):Math.abs(y)>.5?Math.sign(y):0;
   const p=q.pad[player.id]||={target:null,dir:0,next:0,confirm:false,role:false};
-  const confirm=press(input,0),role=press(input,1),action=phaseAction(g,player.id),others=s.alive.filter(id=>id!==player.id);
+  const confirm=press(input,0),role=press(input,1),west=press(input,2),action=phaseAction(g,player.id),others=s.alive.filter(id=>id!==player.id);
   if(p.scope!==s.phaseId){p.scope=s.phaseId;p.target=null;}
   if(!others.includes(p.target))p.target=action?.current&&others.includes(action.current)?action.current:others[0]||null;
   if(dir&&(dir!==p.dir||s.time>=p.next)&&action&&!action.done&&s.alive.includes(player.id)){
    p.target=others[(others.indexOf(p.target)+dir+others.length)%others.length];p.next=s.time+.25;
   }
   if(confirm&&!p.confirm&&action&&!action.done)event(g,player.id,action.event,{target:p.target,round:s.round,phase:s.phase});
-  p.confirm=confirm;p.dir=dir;p.role=role;
+  if(west&&!p.west&&s.phase==='day')event(g,player.id,'ask',{target:p.target,round:s.round,phase:s.phase});
+  p.confirm=confirm;p.dir=dir;p.role=role;p.west=west;
  }
 }
 export function step(g,inputs,dt){const s=g.public;if(s.phase==='end')return;s.time+=dt;s.timer-=dt;const q=g.secret;
@@ -211,6 +250,10 @@ export function step(g,inputs,dt){const s=g.public;if(s.phase==='end')return;s.t
  if(s.timer<=0)transition(g);g.revision++;}
 export function event(g,id,name,payload={}){
  const s=g.public,q=g.secret,action=phaseAction(g,id);
+ if(name==='ask'){
+  if(!payload||payload.round!==undefined&&payload.round!==s.round||payload.phase!==undefined&&payload.phase!==s.phase)return false;
+  return ask(g,id,payload.target);
+ }
  if(!payload||!s.alive.includes(id)||!action||action.event!==name||action.done)return false;
  if(payload.round!==undefined&&payload.round!==s.round||payload.phase!==undefined&&payload.phase!==s.phase)return false;
  if(!s.alive.includes(payload.target)||payload.target===id)return false;
@@ -225,7 +268,9 @@ export function event(g,id,name,payload={}){
 export function advance(g){if(g.public.phase!=='end')transition(g);}
 const ROLE_GOAL={vampire:'Stay hidden. Point at someone else.',seer:'Each night, learn if someone is the vampire.',villager:'Find the vampire and point at them.'};
 const NIGHT_DOES={vampire:'Tonight your choice is your victim.',seer:'Tonight you learn if your choice is the vampire.',villager:'Tonight you keep an eye on your choice.'};
-function roleSub(g,id){const s=g.public,q=g.secret,role=q.roles[id];if(s.phase==='night'&&s.alive.includes(id)&&!q.actions[id])return NIGHT_DOES[role];return q.clues[id]||ROLE_GOAL[role];}
+/** What this player learned by questioning, newest first: for the covered screen only. */
+function answers(g,id){const s=g.public;return ((g.secret.asked||{})[id]||[]).slice(-2).reverse().map(a=>`${nameOf(s,a.target)} ${a.tell?'would not meet your eyes':'answered calmly'} (day ${a.round}).`);}
+function roleSub(g,id){const s=g.public,q=g.secret,role=q.roles[id],heard=answers(g,id).join(' ');if(s.phase==='night'&&s.alive.includes(id)&&!q.actions[id])return NIGHT_DOES[role]+(heard?' '+heard:'');return [q.clues[id]||ROLE_GOAL[role],heard].filter(Boolean).join(' ');}
 function resultText(s){return s.result?.winner==='village'?'The village wins':'The vampire wins';}
 function endLine(s){const v=s.result?.vampire;return s.result?.winner==='village'?`${nameOf(s,v)} was the vampire.`:s.result?.reason==='survived'?`${nameOf(s,v)} survived five nights.`:`${nameOf(s,v)} was the vampire.`;}
 function beatText(s){
@@ -246,7 +291,8 @@ function padView(g,id,old) {
  const s=g.public,p=g.secret.pad?.[id],action=phaseAction(g,id),role=g.secret.roles[id];
  const others=s.alive.filter(x=>x!==id),target=p?.target&&others.includes(p.target)?p.target:action?.current||others[0];
  const seen=g.secret.seen[id],count=Object.values(s.points).filter(t=>t===target).length;
- const roleLines=seen?[role.toUpperCase(),nameOf(s,seen.target),seen.vampire?'IS THE VAMPIRE':'NOT THE VAMPIRE']:[role.toUpperCase(),...(roleSub(g,id).match(/.{1,20}(?:\s|$)|.{1,20}/g)||[]).map(x=>x.trim()).slice(0,2)];
+ const lastAsk=((g.secret.asked||{})[id]||[]).at(-1);
+ const roleLines=lastAsk&&lastAsk.round===s.round&&s.phase==='day'?[role.toUpperCase(),`ASKED ${nameOf(s,lastAsk.target).toUpperCase()}`,lastAsk.tell?'AVOIDED YOUR EYES':'ANSWERED CALMLY']:seen?[role.toUpperCase(),nameOf(s,seen.target),seen.vampire?'IS THE VAMPIRE':'NOT THE VAMPIRE']:[role.toUpperCase(),...(roleSub(g,id).match(/.{1,20}(?:\s|$)|.{1,20}/g)||[]).map(x=>x.trim()).slice(0,2)];
  const clock=`${Math.max(0,Math.ceil(s.timer))}s`,heading=`${s.phase==='night'?'NIGHT':'DAY'} ${s.round}`;
  let lines;
  if(s.phase==='end')lines=[resultText(s),endLine(s),'START: PLAY AGAIN'];
@@ -258,8 +304,9 @@ function padView(g,id,old) {
   lines=s.phase==='verdict'?(who?['SUNDOWN',`${name} IS OUT`,`WAS ${ROLE_NAME[s.known[who]].toUpperCase()}`]:['SUNDOWN',s.verdict?.reason==='tie'?'A TIE':s.verdict?.reason==='few'?'TOO FEW FINGERS':'NOBODY POINTED','NOBODY LEAVES']):(who?['DAWN',`${name} WAS TAKEN`,`WAS ${ROLE_NAME[s.known[who]].toUpperCase()}`]:['DAWN','EVERYONE','SURVIVED']);
  }
  else if(action.done)lines=[heading,'CHOICE SENT','WAIT FOR DAWN'];
- else lines=[`${heading}  ${clock}`,`> ${nameOf(s,target)}${s.phase==='day'&&count?` (${count})`:''}${action.current===target?' *':''}`,s.phase==='day'?'CONFIRM: POINT':'CONFIRM: CHOOSE'];
- return {kind:'gamepad',id:`midnight-pad-${s.round}-${s.phase}`,phase:s.phase,round:s.round,layout:'compact',move:'dpad',start:s.phase==='end',buttons:[{id:'face.south',label:'Confirm'},{id:'face.east',label:'Role'}],modes:['gamepad'],hint:s.phase==='end'?'Press START to play again.':definition.instructions.gamepad,instruments:{lcd:lines.map(lcdLine)},legacy:old};
+ else lines=[`${heading}  ${clock}`,`> ${nameOf(s,target)}${s.phase==='day'&&count?` (${count})`:''}${action.current===target?' *':''}`,s.phase==='day'?(askBlock(g,id)?'CONFIRM: POINT':'CONFIRM POINT/ASK'):'CONFIRM: CHOOSE'];
+ const canAsk=s.phase==='day'&&!askBlock(g,id);
+ return {kind:'gamepad',id:`midnight-pad-${s.round}-${s.phase}${canAsk?'-ask':''}`,phase:s.phase,round:s.round,layout:'compact',move:'dpad',start:s.phase==='end',buttons:[{id:'face.south',label:'Confirm'},{id:'face.east',label:'Role'},...(canAsk?[{id:'face.west',label:'Ask'}]:[])],modes:['gamepad'],hint:s.phase==='end'?'Press START to play again.':definition.instructions.gamepad,instruments:{lcd:lines.map(lcdLine)},legacy:old};
 }
 // The phase, round and receipt are explicit on both the view and its surface ID. The visible LCD
 // reads the same for every role, so a glance at a neighbour's phone gives nothing away; what a
@@ -271,7 +318,7 @@ export function view(g,id,{mode='surface'}={}){
  const timer=action?{left:Math.max(0,s.timer),total:phase==='night'?s.nightSeconds:s.daySeconds}:undefined;
  const secret=lcd({secret:true,cover:'Hold to see your role',title:'Your role',text:role,tone:role==='vampire'?'bad':'normal',sub:roleSub(g,id)});
  const heading=`${phase==='night'?'Night':'Day'} ${s.round}`;
- let side,state=alive?(done?'done':'act'):'out';
+ let side,askKey=null,state=alive?(done?'done':'act'):'out';
  if(phase==='end')side=lcd({title:'The table knows',text:resultText(s),tone:(role==='vampire')===(s.result.winner==='vampires')?'good':'bad',sub:endLine(s)});
  else if(!alive)side=lcd({title:`Day ${s.round}`,text:'You are out',sub:`You were ${ROLE_NAME[role]}. Watch the table.`});
  else if(!action){const b=beatText(s);state='beat';side=lcd({title:b.title,text:b.text,sub:b.sub||'',tone:b.tone});}
@@ -280,13 +327,16 @@ export function view(g,id,{mode='surface'}={}){
   const others=s.players.filter(x=>s.alive.includes(x.id)&&x.id!==id),mine=action.current,counts={};
   if(phase==='day')for(const t of Object.values(s.points))counts[t]=(counts[t]||0)+1;
   const top=Math.max(0,...Object.values(counts)),lead=Object.entries(counts).filter(([,n])=>n===top).length===1&&top>=2;
-  const sub=phase==='night'?'Tap a name, then CHOOSE. Hold your role screen to see what it does.':s.lastCall?'Everyone has pointed. Switch now or never.':mine?'Tap another name, then POINT, to switch.':'Tap a name, then POINT. The most-pointed player is out.';
-  if(phase==='day')state+=mine?'-'+mine:'';
+  const asked=(q.askedToday||{})[id],canAsk=phase==='day'&&!askBlock(g,id);
+  const sub=phase==='night'?'Tap a name, then CHOOSE. Hold your role screen to see what it does.':s.lastCall?'Everyone has pointed. Switch now or never.':asked&&s.time-(s.questions||[]).findLast(x=>x.by===id)?.at<6?`You questioned ${nameOf(s,asked)}. Hold your role screen for the answer.`:mine?'Tap another name, then POINT, to switch.':canAsk?'Tap a name, then POINT. Or ASK them first, once a day.':'Tap a name, then POINT. The most-pointed player is out.';
+  if(phase==='day')state+=(mine?'-'+mine:'')+(asked?'-asked':'');
   side=column([lcd({size:94,title:heading,text:phase==='day'&&mine?`You point at ${nameOf(s,mine)}`:askFor(phase),sub,timer}),
    keys(others.map(x=>({id:'p-'+x.id,label:x.name,value:x.id,toggle:'target',color:x.color||'#c9b28a',...(x.id===mine?{selected:true}:{}),...(counts[x.id]?{badge:String(counts[x.id]),...(lead&&counts[x.id]===top?{badgeTone:'alert'}:{})}:{})})),{shape:'paddle',columns:others.length>6?4:others.length>4?3:2}),
    keys([{id:'commit',label:phase==='day'?'POINT':'CHOOSE',event:action.event,payload:{round:s.round,phase},send:'target',color:'#d33a3a'}],{size:62,shape:'tile'})]);
+  // ASK sits under the covered role screen, where its answer appears.
+  if(phase==='day')askKey=keys([{id:'ask',label:asked?'ASKED':'ASK',event:'ask',payload:{round:s.round,phase},send:'target',color:'#7c5cd6',...(canAsk?{}:{disabled:true})}],{size:56,shape:'tile'});
  }
- const screen=surface({id:`midnight-table/${s.round}/${phase}/${state}`,accent:'#d33a3a',root:row([secret,side],{gap:16})});
+ const screen=surface({id:`midnight-table/${s.round}/${phase}/${state}`,accent:'#d33a3a',root:row([askKey?column([secret,askKey]):secret,side],{gap:16})});
  return {...screen,id:screen.surface.id,phase,round:s.round,submitted:!!done,legacy:old};
 }
 // Call after step/event and on join/resume. Works with the two public SDK host APIs. Effects

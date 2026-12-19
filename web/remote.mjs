@@ -225,8 +225,10 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     const pages = feedbackNotice ? hint.split("\n") : hint && hint.length<=40 ? [hint] : [];
     const page = pages.length ? Math.floor((performance.now()-noticeStarted)/LCD_PAGE_MS)%pages.length : 0;
     const shortNotice = pages[page] || "";
-    nickname.textContent = status.name || "PLAYER";
-    seat.textContent = !noGame && status.player ? " · P" + status.player : "";
+    // The game's own name for this player ("P1 RED") replaces the typed name and the seat number,
+    // which may not match the game's numbering.
+    nickname.textContent = status.label || status.name || "PLAYER";
+    seat.textContent = !noGame && status.player && !status.label ? " · P" + status.player : "";
     const routeParts = (status.route || "").split(" · ");
     // Keep the measured route and ping on the small LCD; extra network details
     // remain available on MENU's connection screen.
@@ -238,7 +240,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     notice.hidden = false; notice.style.visibility = notice.textContent ? "visible" : "hidden";
     readout.hidden = !values.length || noGame;
     lamp.dataset.link = status.link || "off";
-    lcd.setAttribute("aria-label", ["Connection details", status.name || "PLAYER", name.textContent, route.textContent, notice.textContent, values.length ? "Game screen: " + values.join(" · ") : ""].filter(Boolean).join(". "));
+    lcd.setAttribute("aria-label", ["Connection details", status.label || status.name || "PLAYER", name.textContent, route.textContent, notice.textContent, values.length ? "Game screen: " + values.join(" · ") : ""].filter(Boolean).join(". "));
     if (shortNotice && visible) {
       status.onNoticePage?.({ hint, page, pages: pages.length });
       if(pages.length>1)noticeTimer=setTimeout(paintLCD,LCD_PAGE_MS-(performance.now()-noticeStarted)%LCD_PAGE_MS+1);

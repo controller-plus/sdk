@@ -58,13 +58,14 @@ static void frame(const char *json,size_t length) {
     int result=tr_decode_roster(json,length,&snapshot);
     if(result==1) { tr_roster_apply(&roster,&snapshot,lifecycle,NULL); return; }
     tr_host_event event;
-    if(tr_decode_event(json,length,&event)==1 && (event.type==TR_HOST_DEVICE_INPUT || event.type==TR_HOST_DEVICE_LEFT)) {
+    int recovered=0;
+    if(tr_decode_event_with_recovery(json,length,&event,&recovered)==1 && (event.type==TR_HOST_DEVICE_INPUT || event.type==TR_HOST_DEVICE_LEFT)) {
         tr_packet packet=event.data.device;
         tr_hub_apply(&hub,&packet,seconds());
         player *p=find(packet.id);
         if(p) {
             int down=!packet.removed && packet.state.buttons[TR_SOUTH]>.5f;
-            if(down && !p->down) { p->score++; effect(p); }
+            if(down && !p->down && !recovered) { p->score++; effect(p); }
             p->down=down;
         }
     }

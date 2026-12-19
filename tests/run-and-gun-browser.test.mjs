@@ -70,6 +70,8 @@ test('Run and Gun: a real browser phone held sideways walks the town with its co
     await waitFor(() => Math.abs(input()?.axes[0]) < .05);
     const page = await driver.openPage(app.origin + '/sdk/examples/games/shooter.html');
     await page.waitFor("window.shooterFrame?.id==='run-and-gun-demo'");
+    // The page names itself once its scene has loaded, a moment after the first frame.
+    await page.waitFor("document.title.startsWith('Run and Gun Demo')");
     assert.equal(await page.evaluate('document.title'), 'Run and Gun Demo · Controller+');
     await save(phone, 'phone-sideways'); await save(page, 'tv-motion-off');
 

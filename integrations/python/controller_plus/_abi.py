@@ -109,6 +109,7 @@ def load(path: str | os.PathLike[str] | None) -> C.CDLL:
     p = C.POINTER
     signatures = {
         "tr_decode_event": ([C.c_char_p, C.c_size_t, p(HostEvent)], C.c_int),
+        "tr_decode_event_with_recovery": ([C.c_char_p, C.c_size_t, p(HostEvent), p(C.c_int)], C.c_int),
         "tr_hub_init": ([p(Hub), C.c_double], None),
         "tr_hub_apply": ([p(Hub), p(Packet), C.c_double], C.c_int),
         "tr_hub_update": ([p(Hub), C.c_char_p, p(State), C.c_double], C.c_int),
@@ -124,6 +125,7 @@ def load(path: str | os.PathLike[str] | None) -> C.CDLL:
         "tr_roster_disconnect": ([p(Roster), LifecycleCallback, C.c_void_p], None),
         "tr_roster_find": ([p(Roster), C.c_char_p], p(Player)),
         "tr_button_edges_update": ([p(Edges), p(State)], C.c_int),
+        "tr_button_edges_apply": ([p(Edges), p(State), C.c_int], C.c_int),
         "tr_button_edges_take": ([p(Edges), C.c_int], C.c_uint32),
         "tr_move_vector": ([p(State), C.c_float, p(C.c_float)], None),
         "tr_command_feedback": ([p(C.c_char), C.c_size_t, C.c_char_p, p(Feedback)], C.c_int),

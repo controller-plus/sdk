@@ -18,8 +18,8 @@ The browser draws game screens in landscape, including surfaces and the older dr
 | Kind | Use and fields |
 | --- | --- |
 | `surface` | Compose LCDs, keys, canvas, keyboard and trackpad. See [Custom controllers](custom-controllers.md). Preferred for new layouts. |
-| `gamepad` | `title`, `hint`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start` and `captions`. See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
-| `remote` | One or two named positional buttons, required `stick` boolean, optional `hand` and `instruments.lcd`. See [Remote](remote.md). |
+| `gamepad` | `title`, `hint`, `playerLabel`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start` and `captions`. See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
+| `remote` | One or two named positional buttons, required `stick` boolean, optional `hand`, `playerLabel` and `instruments.lcd`. See [Remote](remote.md). |
 | `waiting` | `title`, `text`, optional `sub`. Becomes an LCD surface on capable clients. |
 | `choices` | `title`, `text`, 1–12 `choices: [{ id, label, event?, color? }]`, `submitted`, optional `status`. Sends `payload.target`; event defaults to `choice`. |
 | `secret-role` | Existing role UI: `role`, `clue`, `title`, `text`, `choices`, `submitted`, `phase`, `alive`. Useful as a legacy fallback. |
@@ -42,11 +42,18 @@ Gamepad, Wheel and Flight use `kind: 'gamepad'`. Remote can use a dedicated `kin
 | --- | --- | --- | --- |
 | `title` | Not drawn | Not drawn | Not drawn |
 | `hint` | Temporary LCD message | Not drawn | Not drawn |
+| `playerLabel` | The LCD's big line, in place of the name the player typed; the route and ping stay under it | The LCD's top line, in place of the name | The LCD's top line, in place of the name |
 | `instruments.lcd` | Up to three game lines in place of status lines, after a temporary message clears | Replaces input bars | Replaces input bars |
 | `instruments.rpm`, `shift` | Not drawn | RPM and shift lights | Not drawn |
 | `instruments.stall` | Not drawn | Not drawn | STALL lamp |
 | `instruments.attitude` | Not drawn | Not drawn | Aircraft horizon; otherwise shows control deflection |
 
+
+**Which player am I.** Give each phone's view a `playerLabel`, the game's own name for that player, such as `'P1 RED'` (up to 16 printable ASCII characters). The browser controller shows it where the player's typed name was, in every mode, and keeps the route and ping on the Gamepad's screen. Remote shows it in place of the name and seat number. It stays until a view without it arrives. A notice that a player joined or left does not cover the game's `instruments.lcd` lines; it goes to Connection details. The next iOS and Android builds also show this label. Earlier installed versions keep their usual player name or seat number.
+
+```js
+room.view(playerId, { kind: 'gamepad', playerLabel: 'P' + (seat + 1) + ' ' + colorName, hint: 'Move with the stick' });
+```
 
 Use `instruments.lcd` for game messages that must appear in Wheel and Flight. Each line holds up to 20 printable ASCII characters. Remote shows these lines on its main LCD; notices use a separate status LCD. Native app rendering must be checked against the app release used by your game.
 

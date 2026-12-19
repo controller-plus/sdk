@@ -8,6 +8,25 @@ test('the small-phone LCD always fits four readable rows',()=>{
   assert.ok(consoleRows(l,rows,0).visible>=4);
 });
 
+test('the menu hint and help name the green OK key and the red BACK key, never A and B',async()=>{
+  const {menuHint,menuHelp,MENU_HINT,MENU_LABELS}=await import('../web/console-menu.mjs');
+  // Recorded as text with each key picture as a token, as the apps record theirs.
+  assert.equal(menuHint,'▲▼ MOVE   ◀▶ CHANGE   ✓ OK   ↩ BACK');
+  assert.deepEqual(MENU_HINT.filter(g=>g.key).map(g=>[g.key,g.words]),[['confirm','OK'],['back','BACK']]);
+  assert.equal(menuHelp,'Choose a row, then press OK.');
+  // Button 1 (east) accepts and button 0 (south) goes back, whatever letters the game uses.
+  assert.equal(MENU_LABELS['face.east'],'confirm');assert.equal(MENU_LABELS['face.south'],'back');
+  assert.doesNotMatch(menuHint+' '+menuHelp,/\b[AB]\b/);
+});
+
+test('two arrows side by side in the hint are drawn a thin space apart and recorded together',async()=>{
+  const {MENU_HINT,menuHint,hintRuns,HINT_ARROW_GAP}=await import('../web/console-menu.mjs');
+  // Touching, the browser's ◀ and ▶ make one diamond: each pair is split where it is drawn, never in the text.
+  assert.deepEqual(MENU_HINT.map(g=>hintRuns(g.words)),[['▲','▼ MOVE'],['◀','▶ CHANGE'],['OK'],['BACK']]);
+  assert.equal(HINT_ARROW_GAP,.15);assert.match(menuHint,/▲▼ MOVE {3}◀▶ CHANGE/);
+  for(const words of ['◀ ▶','▶','MOVE','A▶B'])assert.deepEqual(hintRuns(words),[words]);
+});
+
 test('position includes section headers while navigation counts only controls',async()=>{
   const {menuStep}=await import('../web/console-menu.mjs');
   const rows=Array.from({length:24},(_,i)=>({title:'Choice '+i,value:'On',section:['PLAY','LOOK','FEEL','CONNECTION','ABOUT'][Math.min(4,Math.floor(i/5))]}));

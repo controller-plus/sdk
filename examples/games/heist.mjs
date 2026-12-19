@@ -6,9 +6,13 @@ export const definition={
  description:'Open the vault together: each phone holds part of the code, so read yours aloud and type the digits. Alone, the big screen shows the order and your phone the numbers.',
  players:'1–6',minPlayers:1,maxPlayers:6,controls:{keypad:'dials',move:'left/right changes a digit; up/down selects a dial',primary:'open / hold pulse',secondary:'next dial',west:'digit down',north:'digit up'},
  privateView:'keypad',duration:120,modes:['surface','gamepad'],features:['rumble','lcd','sound','private screen'],controller:{kind:'surface',fallback:'gamepad'},
- instructions:{surface:'Read your phone’s clues aloud. Type the four digits like a PIN, then OPEN. A wrong code shows which dials are right. Between locks, everyone presses HOLD for two seconds. Alone, match the symbols on the big screen to your phone’s numbers.',gamepad:'D-pad up/down selects a dial; left/right changes its number. NEXT selects the next dial. +1 adds one; -1 subtracts one. OPEN tries your code. Between locks, everyone presses HOLD for two seconds.',keyboard:'Read the clues below the game. Up/down or W/S selects a dial; left/right or A/D changes its number. Space tries your code. Between locks, everyone holds Space or HOLD for two seconds.'},
+ instructions:{surface:'Read your phone’s clues aloud. Type the four digits like a PIN, then OPEN. A wrong code shows which dials are right. Stuck? Tap a dial, then SCAN: the big screen shows its digit, once per lock, for an alarm light and ten seconds. Between locks, everyone presses HOLD for two seconds. Alone, match the symbols on the big screen to your phone’s numbers.',gamepad:'D-pad up/down selects a dial; left/right changes its number. NEXT selects the next dial; hold NEXT for a second to SCAN the dial you were on (once per lock, costs an alarm light and ten seconds). +1 adds one; -1 subtracts one. OPEN tries your code. Between locks, everyone presses HOLD for two seconds.',keyboard:'Read the clues below the game. Up/down or W/S selects a dial; left/right or A/D changes its number. Space tries your code. Hold Shift for a second to SCAN the selected dial (once per lock, an alarm light and ten seconds). Between locks, everyone holds Space or HOLD for two seconds.'},
 };
 const GLYPHS=['MOON','STAR','BOLT','WAVE'],FLASH_EVERY=6,FLASH_FOR=2.6,WRONG_COST=5;
+// SCAN: once per lock, anyone can make the vault read one dial for the crew. It shows that dial's
+// digit on the big screen and sets it, and it costs one alarm light and ten seconds. It is never
+// allowed to be the alarm that seals the vault. On a gamepad, holding NEXT for HOLD seconds scans.
+export const SCAN={seconds:10,alarms:1,hold:1};
 // Alone: the order stays up, then it reads backwards, then it only flashes. Together: the reader
 // changes every lock, and on the last one the vault reads the order backwards.
 const SOLO_TWISTS=['plain','reverse','memory'],CREW_TWISTS=['plain','plain','reverse'];
@@ -57,7 +61,7 @@ function makeLock(g){
  s.solo=s.players.length===1;s.twist=(s.solo?SOLO_TWISTS:CREW_TWISTS)[s.locks%3];
  q.pairs=Object.fromEntries(GLYPHS.map((x,i)=>[x,digits[i]]));q.order=order;q.answer=order.map(x=>q.pairs[x]);fragments(g);
  s.signal=null;g.pulseAt=s.time+.6;s.nextPulse=g.pulseAt;s.lastTry=null;
- s.dials=[0,0,0,0];s.selected=0;s.selections=Object.fromEntries(s.players.map(p=>[p.id,0]));s.sync=0;s.ready=[];s.phase='play';
+ s.dials=[0,0,0,0];s.selected=0;s.selections=Object.fromEntries(s.players.map(p=>[p.id,0]));s.sync=0;s.ready=[];s.phase='play';s.scan=null;
  s.lastAction=s.solo?(s.twist==='plain'?'Match each symbol to its number on your phone.':s.twist==='reverse'?'This lock reads the symbols right to left.':'Now the symbols only flash. Remember them.'):s.twist==='reverse'?'This order reads right to left. Talk it through.':'Read your clues aloud, then type the code.';g.revision++;
 }
 export function create(players,seed,options={}){
@@ -101,7 +105,11 @@ export function step(g,inputs,dt){
   g.held[p.id]=down;if(wasSync||s.phase!=='play')continue;
   const selected=s.selections[p.id]??0;
   if(down[0]&&!before[0]){event(g,p.id,'submit',{lock:s.locks});continue;}
-  if(down[1]&&!before[1]){select(g,p.id,(selected+1)%4);continue;}
+  // NEXT moves on at once; held for a second it scans the dial it was pressed on.
+  const hold=(g.scanHold||={})[p.id];
+  if(down[1]&&!before[1]){g.scanHold[p.id]={from:selected,at:s.time,done:false};select(g,p.id,(selected+1)%4);continue;}
+  if(down[1]&&hold&&!hold.done&&s.time-hold.at>=SCAN.hold){hold.done=true;scan(g,p.id,hold.from);continue;}
+  if(!down[1]&&hold)delete g.scanHold[p.id];
   if(down[2]&&!before[2]){digit(g,p.id,selected,(s.dials[selected]+9)%10);continue;}
   if(down[3]&&!before[3]){digit(g,p.id,selected,(s.dials[selected]+1)%10);continue;}
   // A release or a direction change starts a new press. Only a continuously held
@@ -115,12 +123,27 @@ export function step(g,inputs,dt){
  }
  g.revision++;
 }
+/** SCAN: the vault reads one dial for the whole crew, at the cost of an alarm light and time. */
+export function scan(g,id,index){
+ const s=g.public,player=s.players.find(p=>p.id===id);
+ if(!player||s.phase!=='play'||!Number.isInteger(index)||index<0||index>3)return false;
+ if(s.scan?.lock===s.locks){s.lastAction='This lock has been scanned already.';cue(g,id,'ui.cancel',.1,.2,60);g.revision++;return false;}
+ if(s.alarms+SCAN.alarms>=s.maxAlarms){s.lastAction='No scan: one more alarm would seal the vault.';cue(g,id,'ui.cancel',.1,.2,60);g.revision++;return false;}
+ const digit=g.secret.answer[index];
+ s.alarms+=SCAN.alarms;s.timer=Math.max(0,s.timer-SCAN.seconds);s.dials[index]=digit;
+ s.scan={lock:s.locks,index,digit,by:id,name:player.name,at:s.time,n:s.alarms};
+ s.lastAction=`${player.name} scanned dial ${index+1}: it is ${digit}. Alarm +1, −${SCAN.seconds} s.`;
+ crewCue(g,'game.warning',.35,.25,140,3);g.revision++;
+ if(s.timer<=0)finish(g,false,'time');
+ return true;
+}
 export function event(g,id,name,p={}){
  const s=g.public;if(!s.players.some(p=>p.id===id)||s.phase!=='play'||s.pausedFor?.length||!p||typeof p!=='object'||(p.lock!==undefined&&p.lock!==s.locks))return false;
  if(name==='dial'&&Number.isInteger(p.index)&&p.index>=0&&p.index<4&&Number.isInteger(p.value)&&p.value>=0&&p.value<=9){digit(g,id,p.index,p.value);return true;}
  // A keypad digit fills the selected dial and moves on to the next, like typing a PIN.
  if(name==='digit'&&Number.isInteger(p.value)&&p.value>=0&&p.value<=9){digit(g,id,s.selections[id]??0,p.value,true);return true;}
  if(name==='select'&&Number.isInteger(p.index)&&p.index>=0&&p.index<4){select(g,id,p.index);return true;}
+ if(name==='scan')return scan(g,id,Number.isInteger(p.index)?p.index:s.selections[id]??0);
  if(name!=='submit')return false;
  const answer=g.secret.answer,right=s.dials.map((v,i)=>v===answer[i]);
  if(right.every(Boolean)){
@@ -158,7 +181,10 @@ export function padView(g,id){
  if(s.pausedFor?.length)lines.splice(0,2,'CREW RECONNECTING','CLOCK PAUSED');
  else if(s.phase==='end')lines.splice(0,2,s.result?.won?'VAULT OPEN':'VAULT SEALED',`LOCKS ${s.locks}/${s.goal}`);
  else if(s.phase==='sync')lines.splice(0,2,'PRESS HOLD FOR 2 SEC',`READY ${s.ready.length}/${s.players.length}`);
- return {kind:'gamepad',title:definition.name,phase:s.phase,result:s.result,modes:['gamepad'],layout:'compact',move:'dpad',start:s.phase==='end',buttons:[{id:'face.south',label:s.phase==='sync'?'HOLD':'OPEN'},{id:'face.east',label:'NEXT'},{id:'face.west',label:'-1'},{id:'face.north',label:'+1'}],captions:{dpad:'Number / dial'},hint:s.phase==='end'?'Press START to play again.':'D-pad up/down picks a dial. Left/right changes its number. OPEN tries your code. Between locks, everyone presses HOLD for two seconds.',instruments:{lcd:[...lines,s.phase==='end'?'START: PLAY AGAIN':`DIAL ${selected+1}: ${s.dials.join('')} ${Math.ceil(s.timer)}s`]}};
+ const holding=g.scanHold?.[id],scanned=s.scan?.lock===s.locks&&s.phase==='play';
+ if(s.phase==='play'&&!s.pausedFor?.length&&holding&&!holding.done)lines.splice(0,2,`HOLD: SCAN DIAL ${holding.from+1}`,`ALARM +1, -${SCAN.seconds}S`);
+ else if(scanned&&s.time-s.scan.at<4)lines.splice(0,2,`SCAN: DIAL ${s.scan.index+1} IS ${s.scan.digit}`,`ALARMS ${s.alarms}/${s.maxAlarms}`);
+ return {kind:'gamepad',title:definition.name,phase:s.phase,result:s.result,modes:['gamepad'],layout:'compact',move:'dpad',start:s.phase==='end',buttons:[{id:'face.south',label:s.phase==='sync'?'HOLD':'OPEN'},{id:'face.east',label:'NEXT'},{id:'face.west',label:'-1'},{id:'face.north',label:'+1'}],captions:{dpad:'Number / dial'},hint:s.phase==='end'?'Press START to play again.':'D-pad up/down picks a dial. Left/right changes its number. OPEN tries your code. Hold NEXT for a second to SCAN the dial you were on: once per lock, an alarm light and ten seconds. Between locks, everyone presses HOLD for two seconds.',instruments:{lcd:[...lines,s.phase==='end'?'START: PLAY AGAIN':`DIAL ${selected+1}: ${s.dials.join('')} ${Math.ceil(s.timer)}s`]}};
 }
 export function view(g,id,options={}){
  if((options.mode||g.viewModes[id])==='gamepad')return padView(g,id);
@@ -174,13 +200,16 @@ export function view(g,id,options={}){
   keys([{id:'hold',label:'HOLD',button:0,color:'#d93a3f'}],{shape:'round'})])}));
  if(s.phase!=='play')return wrap(surface({id:'signal-vault/'+s.phase,root:lcd({title:definition.name,text:s.result?.won?'Vault open':'Vault sealed',sub:`${s.locks}/${s.goal} locks · ${Math.ceil(s.timer)} seconds left`,tone:s.result?.won?'good':'bad'})}));
  const fresh=s.lastTry&&s.time-s.lastTry.at<6,count=fresh?s.lastTry.right.filter(Boolean).length:0;
+ const scanned=s.scan?.lock===s.locks,canScan=s.alarms+SCAN.alarms<s.maxAlarms,scannedNow=scanned&&s.time-s.scan.at<6;
  const kind=fragment?.type==='sequence'?(fragment.backwards?'Symbol order · read it right to left':'Symbol order · read it aloud'):s.solo?'Your numbers · the order is on the big screen':'Your symbols · read them aloud';
  return wrap(surface({id:`signal-vault/play/${s.locks}`,accent:'#2f9b55',root:row([
   column([
-   lcd({size:150,title:`Lock ${s.locks+1}/${s.goal} · ${kind}`,text:clueText(fragment),sub:fresh?s.lastAction:s.solo?SOLO_HINT[s.twist]:fragment?.type==='sequence'?'Read the order aloud. Type the digits, then OPEN.':'Say each symbol and its number. Type the digits, then OPEN.',timer,meter:{label:'Wrong codes',value:s.alarms,max:s.maxAlarms},...(fresh?{flash:{text:count?`${count} of 4 right`:'Wrong code',tone:'bad',id:`try-${s.lastTry.n}`}}:{})}),
-   keys(s.dials.map((d,k)=>({id:'dial-'+k,label:String(d),color:'#ffd166',selected:k===selected,event:'select',payload:{...token,index:k},...(fresh?{badge:s.lastTry.right[k]?'RIGHT':'WRONG',badgeTone:s.lastTry.right[k]?'good':'alert'}:{})})),{shape:'screen',columns:4})],{weight:1.5}),
+   lcd({size:150,title:`Lock ${s.locks+1}/${s.goal} · ${kind}`,text:clueText(fragment),sub:fresh||scannedNow?s.lastAction:s.solo?SOLO_HINT[s.twist]:fragment?.type==='sequence'?'Read the order aloud. Type the digits, then OPEN.':'Say each symbol and its number. Type the digits, then OPEN.',timer,meter:{label:'Alarms',value:s.alarms,max:s.maxAlarms},...(scannedNow&&!(fresh&&s.lastTry.at>s.scan.at)?{flash:{text:`Dial ${s.scan.index+1} is ${s.scan.digit}`,tone:'alert',id:`scan-${s.locks}`}}:fresh?{flash:{text:count?`${count} of 4 right`:'Wrong code',tone:'bad',id:`try-${s.lastTry.n}`}}:{})}),
+   keys(s.dials.map((d,k)=>({id:'dial-'+k,label:String(d),color:'#ffd166',selected:k===selected,event:'select',payload:{...token,index:k},...(scanned&&s.scan.index===k?{badge:'SCANNED',badgeTone:'good'}:fresh?{badge:s.lastTry.right[k]?'RIGHT':'WRONG',badgeTone:s.lastTry.right[k]?'good':'alert'}:{})})),{shape:'screen',columns:4})],{weight:1.5}),
   keys([1,2,3,4,5,6,7,8,9,0].map(n=>({id:'d'+n,label:String(n),event:'digit',payload:{...token,value:n}})),{shape:'square',columns:3,weight:1}),
-  keys([{id:'open',label:'OPEN',event:'submit',payload:token,color:'#2f9b55'}],{shape:'paddle',weight:.55})])}));
+  column([
+   keys([{id:'open',label:'OPEN',event:'submit',payload:token,color:'#2f9b55'}],{shape:'paddle',weight:2.2}),
+   keys([{id:'scan',label:scanned?'SCANNED':`SCAN ${selected+1}`,event:'scan',payload:{...token,index:selected},color:'#e0a526',...(scanned||!canScan?{disabled:true}:{})}],{shape:'tile',weight:1})],{weight:.6})])}));
 }
 export function feedback(g){return g.secret.feedback.splice(0);}
 

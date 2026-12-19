@@ -40,8 +40,16 @@ export const triedCount = p => CONTROLS[p.mode === 'keyboard' ? 'keyboard' : 'ga
 export const controlCount = p => CONTROLS[p.mode === 'keyboard' ? 'keyboard' : 'gamepad'].length;
 
 const HOME = [[-2, 1.4], [2, 1.4], [-2, -1.6], [2, -1.6]];
-// Two arches at the back of the island are the goals; the ball must pass between the posts.
-export const GOALS = [{x: -6.2, z: -2.8, half: .9}, {x: 6.2, z: -2.8, half: .9}];
+// Three arches are the goals: two at the back of the island and one at the front. The ball must
+// pass between the posts.
+export const GOALS = [{x: -6.2, z: -2.8, half: .9}, {x: 6.2, z: -2.8, half: .9}, {x: 0, z: 3.9, half: .9}];
+export const ARCH_NAMES = ['left', 'right', 'front'];
+// The arch run, once someone has tried every button or scored: the three arches lit in an order,
+// to score through one after another. Everyone on the island shares the one ball and the one run.
+// A goal through the lit first arch starts the clock; each next arch must come within RUN.wait
+// seconds or the run stops and waits at arch 1 again. A wrong arch is still a goal and costs only
+// time. Finishing names the time against the best; then a new order is lit.
+export const RUN = Object.freeze({wait: 30});
 export const BALL = {radius: .55, home: [0, -.4]};
 const ISLAND = [8.3, 6.2];
 const BODY = .45;
@@ -62,7 +70,58 @@ export function create(players, seed) {
     connected: true, retired: false, paused: false, tested: Array(20).fill(false), complete: false, completeAt: null,
   }));
   s.ball = {x: BALL.home[0], z: BALL.home[1], y: 0, vx: 0, vz: 0, vy: 0, roll: 0, rollX: 0, rollZ: 1, touch: null, resetAt: 0, goals: 0};
+  s.run = initialRun(g);
   return g;
+}
+function shuffle(g) {
+  const order = [0, 1, 2];
+  for (let i = 2; i > 0; i--) {const j = Math.floor(g.rng() * (i + 1)) % (i + 1); [order[i], order[j]] = [order[j], order[i]];}
+  return order;
+}
+export const initialRun = g => ({open: false, live: false, order: shuffle(g), step: 0, startedAt: 0, lastAt: 0, best: null, finished: 0, last: null});
+/** The arch the run wants next, or null while the run is not open. */
+export const nextArch = run => run?.open ? run.order[run.step] : null;
+// Notices also fill the phone LCD, which takes printable ASCII only.
+function runNotice(g, line, cue, rumble) {
+  for (const p of g.public.actors) if (p.connected && !p.retired) notice(g, p, line, cue, rumble);
+}
+// A goal through arch i, scored by `scorer` (or nobody). Returns true when it moved the run on.
+function runGoal(g, i, scorer) {
+  const s = g.public, run = s.run;
+  if (!run.open) return false;
+  if (run.order[run.step] !== i) {
+    if (run.live && scorer) notice(g, scorer, `Wrong arch: go ${ARCH_NAMES[run.order[run.step]]}`, 'ui.cancel', {low: .15, high: 0, durationMs: 60});
+    return false;
+  }
+  run.step++; run.lastAt = s.time;
+  if (run.step === 1) {
+    run.live = true; run.startedAt = s.time;
+    runNotice(g, `Arch run! Go ${ARCH_NAMES[run.order[1]]}`, 'game.ready', {low: .3, high: .3, durationMs: 120});
+    return true;
+  }
+  if (run.step < 3) {
+    runNotice(g, `${run.step} of 3! Go ${ARCH_NAMES[run.order[run.step]]}`, 'game.pickup', {low: .35, high: .45, durationMs: 120});
+    return true;
+  }
+  const seconds = Math.round((s.time - run.startedAt) * 10) / 10, record = run.best === null || seconds < run.best;
+  run.last = {seconds, record, previous: run.best, at: s.time};
+  if (record) run.best = seconds;
+  run.finished++;
+  effect(g, scorer, 'complete', 40, {x: GOALS[i].x, z: GOALS[i].z, y: .6});
+  runNotice(g, record ? `${seconds.toFixed(1)} s! New best!` : `${seconds.toFixed(1)} s, best ${run.best.toFixed(1)}`, 'game.win', {low: .7, high: .8, durationMs: 380});
+  Object.assign(run, {live: false, step: 0, order: shuffle(g)});
+  return true;
+}
+function runStep(g) {
+  const s = g.public;
+  s.run ??= initialRun(g);
+  const run = s.run;
+  // The run opens once the island has been played with: every button tried, or a goal scored.
+  if (!run.open && (s.ball.goals > 0 || s.actors.some(p => p.complete && !p.retired))) run.open = true;
+  if (run.live && s.time - run.lastAt > RUN.wait) {
+    Object.assign(run, {live: false, step: 0, last: {seconds: null, stopped: true, at: s.time}});
+    runNotice(g, `Run over. Go ${ARCH_NAMES[run.order[0]]}`, 'game.warning', {low: .2, high: 0, durationMs: 90});
+  }
 }
 
 function effect(g, p, type, count = 1, extra = {}) {
@@ -154,6 +213,7 @@ export function step(g, inputs, dt) {
   }
   bump(g, dt);
   stepBall(g, dt);
+  runStep(g);
   g.revision++;
 }
 
@@ -227,6 +287,7 @@ function stepBall(g, dt) {
     b.goals++; b.resetAt = s.time + 1.4;
     effect(g, scorer, 'goal', 40, {x: goal.x, z: goal.z, y: .6, goal: i});
     if (scorer) {scorer.score++; notice(g, scorer, 'GOAL!', 'game.win', {low: .7, high: .6, durationMs: 300});}
+    runGoal(g, i, scorer);
     break;
   }
 }
@@ -244,7 +305,8 @@ export function event(g, id, name, payload = {}) {
 export function view(g, id) {
   const p = g.public.actors.find(p => p.id === id);
   if (!p) return {kind: 'waiting', title: definition.name, text: 'Join the next game to play.'};
-  const keys = keyNames(p), total = controlCount(p), tried = triedCount(p);
+  const keys = keyNames(p), total = controlCount(p), tried = triedCount(p), run = g.public.run, arch = nextArch(run);
+  const runLine = arch === null ? null : run.live ? `${run.step}/3 GO ${ARCH_NAMES[arch].toUpperCase()} ${Math.floor(g.public.time - run.startedAt)}S` : `KICK: ${ARCH_NAMES[arch].toUpperCase()} ARCH`;
   return {
     kind: 'gamepad', title: definition.name, phase: 'play', labels: 'classic', faceLabels: CLASSIC_LABELS,
     modes: definition.modes, completeControls: true, start: true,
@@ -254,7 +316,7 @@ export function view(g, id) {
     instruments: {lcd: [
       `TRIED ${tried}/${total} GOALS ${p.score}`,
       `${keys.triggers[0]} ${Math.round(p.input.buttons[6] * 100)}%  ${keys.triggers[1]} ${Math.round(p.input.buttons[7] * 100)}%`,
-      !p.connected ? 'RECONNECT TO PLAY' : p.paused ? `${keys.pause.toUpperCase()} TO KEEP GOING` : p.noticeUntil > g.public.time ? p.notice.toUpperCase() : p.complete ? `ALL ${total} WORK!` : 'TRY EVERY BUTTON',
+      !p.connected ? 'RECONNECT TO PLAY' : p.paused ? `${keys.pause.toUpperCase()} TO KEEP GOING` : p.noticeUntil > g.public.time ? p.notice.toUpperCase() : runLine && (p.complete || run.live) ? runLine : p.complete ? `ALL ${total} WORK!` : 'TRY EVERY BUTTON',
     ].map(line => line.slice(0, 20))},
   };
 }

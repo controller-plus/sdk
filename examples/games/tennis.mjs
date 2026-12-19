@@ -2,6 +2,12 @@
 // The phone is the racket: its centred orientation turns the drawn racket 1:1, and the face picks the
 // shot with the Racket Demo's own aim (racket-assist.mjs). The game runs your player to the ball and
 // meets it for you; a swing or a key inside the timing window hits. Power and timing only add.
+//
+// The star target: a gold ring in one deep corner of each side's target court. A rally shot whose
+// first bounce lands in it earns that side a star (kept apart from the tennis score) and makes the
+// hitter's next shot a fireball: faster, and harder for the CPU to return. That side's ring then
+// rests for its next two shots and comes back in the other corner; it also changes corners every
+// point. Going for it is a choice: the ring is not always where the open court is.
 import {base, clamp, end, inputFor, movement, connectGame, phoneCue} from './common.mjs';
 import {multiplyQuaternion, rotateVector} from '../../src/remote.mjs';
 import {sceneOrientation} from './racket-pose.mjs';
@@ -9,16 +15,16 @@ import {ASSIST, AIM, faceAngles, lift, wallAim, COURT as WALL} from './racket-as
 
 export const definition = {
   id: 'rally-court', name: 'Rally Court', genre: '3D tennis',
-  description: 'Your phone is the racket. Turn it to aim, swing it to hit, and win a quick match against a friend or a bot.',
+  description: 'Your phone is the racket. Turn it to aim, swing it to hit, land shots in the gold star ring for a fireball, and win a quick match against a friend or a bot.',
   players: '1–4', minPlayers: 1, maxPlayers: 4, bots: true,
   types: ['Single player', 'Multiplayer'], modes: ['remote', 'gamepad'], motion: 'remote',
   renderer: 'tennis-3d', privateView: 'remote', duration: 180,
   features: ['tilt', 'rumble', 'lcd', 'sound'],
   controls: {primary: 'swing', secondary: 'lob', serve: 'face.south', aim: ['motion', 'stick.left'], motion: 'remote'},
   instructions: {
-    remote: 'Tap MOTION and allow access, then hold the phone like a racket handle: top up, screen facing you. Your racket follows the phone. Turn it to aim, swing it as the ball reaches you. Your player runs for you. Tip the phone back to lob. With motion off, drag the glass to aim and tap Swing. CENTER sets straight ahead.',
-    gamepad: 'Press A to serve. Press A as the ball comes to hit it; B lobs. The left stick or D-pad aims. Your player runs for you. A or START plays again.',
-    keyboard: 'Press Space to serve. Press Space as the ball comes to hit it; Shift lobs. Arrows or A and D aim. Your player runs for you. Enter plays again.',
+    remote: 'Tap MOTION and allow access, then hold the phone like a racket handle: top up, screen facing you. Your racket follows the phone. Turn it to aim, swing it as the ball reaches you. Your player runs for you. Tip the phone back to lob. Turn toward the gold ring on the far court: a shot that lands in it earns a star and makes your next shot a fireball. With motion off, drag the glass to aim and tap Swing. CENTER sets straight ahead.',
+    gamepad: 'Press A to serve. Press A as the ball comes to hit it; B lobs. The left stick or D-pad aims: aim at the gold ring on the far court for a star and a fireball next shot. Your player runs for you. A or START plays again.',
+    keyboard: 'Press Space to serve. Press Space as the ball comes to hit it; Shift lobs. Arrows or A and D aim: aim at the gold ring on the far court for a star and a fireball next shot. Your player runs for you. Enter plays again.',
   },
 };
 // A full positional map keeps gamepad labels stable, including a saved A/B swap.
@@ -35,6 +41,8 @@ export const SEEN = .1;
 const SKILL = {easy: {speed: 6.2, error: .15}, normal: {speed: 7.4, error: .08}, hard: {speed: 8.6, error: .035}};
 const FLIP = [0, 1, 0, 0]; // half a turn about Y: the far team faces +Z
 const signFor = team => team === 0 ? 1 : -1;
+/** The star ring: its depth from the net, radius (m), and what a fireball does to the next shot. */
+export const STAR = {depth: 9.3, r: 1.2, flight: .82, power: .95, botError: .25, rest: 2};
 const opponent = team => 1 - team;
 // + 0 turns -0 into 0, so a saved game restores to exactly the same state.
 const r3 = n => Math.round(n * 1000) / 1000 + 0;
@@ -79,12 +87,13 @@ export function create(players, seed, options = {}) {
     serveAge: 0, effects: [], effectId: 0, lastShot: null, meet: null,
     ball: {x: 0, y: 1, z: 12, vx: 0, vy: 0, vz: 0, bounces: 0, lastTeam: 0, targetTeam: 1, serve: true},
     receiver: null, teamNames: [], hits: 0,
+    stars: [0, 0], starSide: [1, 1], starRest: [0, 0], starTargets: null,
   });
   s.players.forEach((p, i) => Object.assign(p, {
     team: i % 2, seat: Math.floor(i / 2), x: 0, z: signFor(i % 2) * 12, targetX: 0, targetZ: signFor(i % 2) * 12, moving: 0,
     hand: roster[i].hand === 'left' ? 'left' : 'right', swingAt: -10, swingDir: 'forehand', power: 0, quality: '', hits: 0,
     racket: null, face: [0, 0], aimFace: [0, 0], aimBase: null, aim: null, aimFault: null, aimTarget: -1, lob: false, speed: 0, pressAt: null,
-    motionOn: false, motionStatus: 'off',
+    motionOn: false, motionStatus: 'off', stars: 0, fireball: false,
     source: roster[i].source || (p.id === 'keyboard' ? 'keyboard' : 'phone'),
     controllerMode: roster[i].controllerMode || (roster[i].source === 'gamepad' ? 'gamepad' : roster[i].source === 'keyboard' || p.id === 'keyboard' ? 'keyboard' : 'remote'),
   }));
@@ -123,6 +132,10 @@ function resetPoint(g) {
   }
   Object.assign(s.ball, {x: server.x, y: 1.1, z: server.z, vx: 0, vy: 0, vz: 0, bounces: 0, lastTeam: server.team, targetTeam: opponent(server.team), serve: true});
   s.rallyPhase = 'serve'; s.serveAge = 0; s.rally = 0; s.point = null; s.meet = null;
+  // The star rings change corners every point; an unused fireball ends with its point.
+  if (s.starSide) {s.starSide = s.starSide.map(side => -side); s.starRest = [0, 0];}
+  for (const p of s.players) p.fireball = false;
+  starTargets(s);
   g.secret.serveFrom = g.secret.clock;
   for (const id of Object.keys(g.secret.motion)) {const m = g.secret.motion[id]; m.press = null; if (m.seg) m.seg.used = true; if (m.last) m.last.used = true;}
 }
@@ -131,6 +144,7 @@ function resetPoint(g) {
 export function scorePoint(g, team, reason = 'winner', detail = null) {
   const s = g.public;
   if (s.phase === 'end' || ![0, 1].includes(team) || s.rallyPhase === 'point') return false;
+  s.stars ??= [0, 0];
   s.points[team]++;
   s.players.filter(p => p.team === team).forEach(p => p.score++);
   s.bestRally = Math.max(s.bestRally, s.rally);
@@ -149,7 +163,7 @@ export function scorePoint(g, team, reason = 'winner', detail = null) {
   for (const p of s.players) if (!p.bot && p.team === team) phoneCue(g, p.id, 'game.pickup', {low: .25, high: .35, durationMs: 90});
   if (matchWon) {
     const winners = s.players.filter(p => p.team === team);
-    end(g, {winner: winners[0].id, winners: winners.map(p => p.id), team, reason: 'games', games: [...s.games], bestRally: s.bestRally, scores: s.players.map(p => ({id: p.id, name: p.name, score: p.score}))});
+    end(g, {winner: winners[0].id, winners: winners.map(p => p.id), team, reason: 'games', games: [...s.games], bestRally: s.bestRally, stars: [...s.stars], scores: s.players.map(p => ({id: p.id, name: p.name, score: p.score, stars: p.stars || 0}))});
   }
   g.revision++;
   return true;
@@ -175,6 +189,12 @@ export function inputPreview(input = {}) {
 function motionState(g, id) {
   return g.secret.motion[id] ||= {base: null, settled: null, seg: null, last: null, press: null};
 }
+/** Where each side's star ring is: [x, z] on the court that side hits into. */
+export function starTargets(s) {
+  s.stars ??= [0, 0]; s.starSide ??= [1, 1]; s.starRest ??= [0, 0];
+  const side = s.court.halfWidth - .85;
+  return s.starTargets = [0, 1].map(team => [r3(s.starSide[team] * side * signFor(team)), r3(-signFor(team) * STAR.depth)]);
+}
 /** The court target index that is furthest from the receiving opponents: the open court. */
 function openTarget(s, p) {
   const others = s.players.filter(q => q.team !== p.team);
@@ -192,7 +212,9 @@ function openTarget(s, p) {
  * become deep corners and the middle; its rise becomes depth. Same angles, faults and target pull.
  */
 export function courtAim(s, p, face, {base = 0, quality = .6, power = 0, scatter = null} = {}) {
-  const aim = wallAim(face[0], face[1], {base, lit: openTarget(s, p), quality, power, scatter});
+  // The star corner is the lit target: aim near it and the racket helps you there.
+  const lit = s.starSide && !s.starRest?.[p.team] ? (s.starSide[p.team] > 0 ? 2 : 0) : openTarget(s, p);
+  const aim = wallAim(face[0], face[1], {base, lit, quality, power, scatter});
   const sign = signFor(p.team), half = s.court.halfWidth, side = half - .85;
   const lob = !aim.fault && lift(face[1], base) > 14 * DEG;
   let x, depth;
@@ -385,6 +407,9 @@ function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false,
     Object.assign(b, {x: p.x + right * .2, y: 2.75, z: p.z - sign * .25});
   }
   let target, flight, fault = null, kind;
+  const fireball = !serve && !!p.fireball;
+  if (!serve && s.starRest?.[p.team] > 0) s.starRest[p.team]--;
+  if (fireball) {power = Math.max(power, STAR.power); p.fireball = false;}
   if (serve) {
     target = serveTarget(s, p, face, power);
     flight = lerp(.95, .66, power); kind = 'serve';
@@ -398,6 +423,7 @@ function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false,
     const high = b.y > 1.9 && !lob;
     kind = lob ? 'lob' : high ? 'smash' : 'drive';
     flight = lob ? 1.85 : high ? lerp(.72, .5, power) : lerp(1.2, .78, power) - Math.min(s.rally, 12) * .006;
+    if (fireball) flight *= STAR.flight;
   }
   if (fault === 'NET') {
     // Driven down into the tape.
@@ -407,7 +433,7 @@ function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false,
   s.rallyPhase = 'rally'; s.rally++; s.hits++; p.hits++;
   p.swingAt = s.time; p.power = r3(power); p.quality = label;
   p.swingDir = serve ? 'serve' : kind === 'smash' ? 'overhead' : (b.x - p.x) * sign * (p.hand === 'left' ? -1 : 1) >= 0 ? 'forehand' : 'backhand';
-  s.lastShot = {playerId: p.id, type: kind, quality: label, power: r3(power), timing: r3(timing), source, at: s.time, x: r3(b.x), y: r3(b.y), z: r3(b.z), target: target.map(r3), fault};
+  s.lastShot = {playerId: p.id, type: kind, quality: label, power: r3(power), timing: r3(timing), source, at: s.time, x: r3(b.x), y: r3(b.y), z: r3(b.z), target: target.map(r3), fault, ...(fireball ? {fireball: true} : {})};
   cue(g, 'hit', {...s.lastShot, shotType: kind});
   if (!p.bot) phoneCue(g, p.id, 'game.hit', {low: r3(.24 + power * .7), high: r3(.14 + power * .7), durationMs: Math.round(50 + power * 100)});
   planMeet(g);
@@ -419,12 +445,12 @@ export function botErrorChance(s, p) {
   if (s.hits < 6) return 0;
   const skill = SKILL[s.difficulty], shot = s.lastShot;
   const rival = s.players.find(q => !q.bot && q.team !== p.team);
-  let chance = skill.error + Math.max(0, s.rally - 5) * .035 + (shot?.power || 0) * .08 + (shot?.quality === 'Perfect' ? .05 : 0);
+  let chance = skill.error + Math.max(0, s.rally - 5) * .035 + (shot?.power || 0) * .08 + (shot?.quality === 'Perfect' ? .05 : 0) + (shot?.fireball ? STAR.botError : 0);
   if (rival) {
     const gameGap = s.games[p.team] - s.games[rival.team], pointGap = s.points[p.team] - s.points[rival.team];
     chance += Math.max(0, gameGap) * .08 + Math.max(0, pointGap) * .05 - Math.max(0, -gameGap - 1) * .03;
   }
-  if (s.rally <= 2) chance *= .3;
+  if (s.rally <= 2 && !shot?.fireball) chance *= .3;
   return clamp(chance, .02, .7);
 }
 function botError(g, p) {
@@ -497,6 +523,7 @@ function advanceBall(g, dt) {
       scorePoint(g, opponent(b.lastTeam), wide ? 'wide' : 'long', faultDetail(s));
       return;
     }
+    if (b.bounces === 1 && !b.serve) starCheck(g, b);
     if (b.bounces >= 2) {
       const missed = s.meet?.missed ? s.meet.reason : s.meet ? 'none' : null;
       scorePoint(g, b.lastTeam, 'winner', missed);
@@ -504,6 +531,17 @@ function advanceBall(g, dt) {
     }
   }
   if (Math.abs(b.z) > 30 || Math.abs(b.x) > 25) scorePoint(g, opponent(b.lastTeam), 'long');
+}
+
+/** A rally shot's first bounce inside the hitter's star ring: a star, a fireball, a new corner. */
+function starCheck(g, b) {
+  const s = g.public, team = b.lastTeam, [x, z] = starTargets(s)[team], hitter = playerById(s, s.lastShot?.playerId);
+  if (!hitter || hitter.team !== team || s.starRest[team] > 0 || Math.hypot(b.x - x, b.z - z) > STAR.r) return false;
+  s.stars[team]++; hitter.stars = (hitter.stars || 0) + 1; hitter.fireball = true;
+  s.starSide[team] = -s.starSide[team]; s.starRest[team] = STAR.rest; starTargets(s);
+  cue(g, 'star', {team, playerId: hitter.id, x: r3(x), z: r3(z)});
+  if (!hitter.bot) phoneCue(g, hitter.id, 'game.unlock', {low: .3, high: .5, durationMs: 120});
+  return true;
 }
 
 function tick(g, inputs, dt) {
@@ -603,6 +641,9 @@ export function promptFor(s, p, {mode = p?.controllerMode || 'remote', motion = 
   if (s.phase === 'countdown') return {tv: live ? 'Turn the phone to aim, swing it to hit' : remote ? motionLine : `${keys.aims}, ${keys.hit} hits, ${keys.lob} lobs`, lcd: live ? 'TURN TO AIM, SWING' : idle};
   if (serving) return live ? {tv: 'Your serve: swing your phone', lcd: 'YOUR SERVE: SWING'} : {tv: remote ? 'Your serve: tap Serve on your phone' : `Your serve: press ${keys.hit}`, lcd: `SERVE: PRESS ${keys.hit.toUpperCase()}`};
   if (s.rallyPhase === 'rally' && s.meet?.playerId === p.id && !s.meet.missed && p.hits < 4) return live ? {tv: 'Swing as the ball reaches you', lcd: 'SWING AT THE BALL'} : {tv: remote ? 'Tap Swing as the ball comes' : `Press ${keys.hit} as the ball comes, ${keys.lob} lobs`, lcd: `${keys.hit.toUpperCase()} ON TIME`};
+  // The star ring: a word when a fireball is ready, and how it works in the first rallies.
+  if (s.rallyPhase === 'rally' && p.fireball) return {tv: 'Fireball ready: your next shot flies faster', lcd: idle};
+  if (s.rallyPhase === 'rally' && !(s.stars?.[p.team]) && s.time < 45 && !s.starRest?.[p.team]) return {tv: 'Aim at the gold ring: a star, and a fireball next shot', lcd: idle};
   return {tv: '', lcd: idle};
 }
 
@@ -611,9 +652,13 @@ function scoreLine(s, p) {
   return `GAMES ${s.games[own]}-${s.games[other]}  PTS ${labels[own]}-${labels[other]}`;
 }
 function shotLine(s, p) {
+  const star = s.effects?.findLast?.(e => e.type === 'star' && e.playerId === p.id && s.time - e.at < 2);
+  if (s.lastShot?.fireball && s.lastShot.playerId === p.id && s.time - s.lastShot.at < 2) return 'FIREBALL!';
+  if (star) return 'STAR! FIREBALL NEXT';
+  if (p.fireball && s.rallyPhase === 'rally') return 'FIREBALL READY';
   const shot = s.lastShot;
   if (!shot || shot.playerId !== p.id || s.time - shot.at > 2.5 || shot.type === 'serve') return null;
-  return `${(shot.quality || shot.type).toUpperCase()} ${Math.round(shot.power * 100)}%`;
+  return shot.fireball ? 'FIREBALL!' : `${(shot.quality || shot.type).toUpperCase()} ${Math.round(shot.power * 100)}%`;
 }
 
 export function lobbyView(again = false, {motion, mode = 'remote'} = {}) {

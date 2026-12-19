@@ -78,13 +78,72 @@ test('the scanner reads a real QR fixture and names it before joining', {timeout
   const p=await driver.openPhone(`http://127.0.0.1:${port}/sdk/web/controller.html`,{width:667,height:375,orientation:'landscape',name:'QA'});
   await p.evaluate(`(async()=>{const c=document.createElement('canvas');c.width=c.height=640;const image=new Image();image.src='/code.png';await image.decode();const ctx=c.getContext('2d');let stream;const draw=()=>{ctx.drawImage(image,0,0);requestAnimationFrame(draw)};draw();Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>stream=c.captureStream(12)});return true})()`);
   assert.equal(host.players.size,0);
-  assert.equal(await p.evaluate("document.getElementById('join-message').textContent"),'POINT THE CAMERA AT THE CODE ON YOUR COMPUTER OR GAME');
-  const keys=await p.evaluate("['enter-code-key','entry-help'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,visible:r.top>=0&&r.bottom<=innerHeight&&r.width>=44&&r.height>=44}})");
+  assert.equal(await p.evaluate("document.getElementById('open-camera').textContent"),'SCAN QR');
+  const keys=await p.evaluate("['open-camera','enter-code-key','entry-help'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,visible:r.top>=0&&r.bottom<=innerHeight&&r.width>=44&&r.height>=44}})");
   assert.ok(keys.every(k=>k.visible),JSON.stringify(keys));
   await p.evaluate("(()=>{document.getElementById('open-camera').click();return true})()");
   await waitFor(()=>p.evaluate("document.getElementById('entry-title').textContent==='VOYAGER'"));
   if(process.env.LCD_CAPTURES)await p.screenshot(`${process.env.LCD_CAPTURES}/recognized-code.png`);
   const player=await p.ready();assert.ok(player.playerId);assert.equal(host.players.size,1);
   assert.deepEqual(p.errors(),[]);await p.close();
+ });
+});
+
+test("switching to Enter code while camera permission is pending releases the late stream", async (t) => {
+  const server = http.createServer(async (req, res) => {
+    if (!await serveControllerAssets(req, res)) res.writeHead(404).end();
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  await withControllerTest({}, async driver => {
+    const p = await driver.openPhone(`http://127.0.0.1:${server.address().port}/join`, {width:390,height:844});
+    await p.evaluate(`(() => {
+      window.tracksStopped = 0;
+      navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { window.grantCamera = () =>
+        resolve({getTracks: () => [{stop() { window.tracksStopped++; }}]}); });
+      document.querySelector('#open-camera').click();
+      document.querySelector('#enter-code-key').click();
+      window.grantCamera();
+      return true;
+    })()`);
+    await waitFor(() => p.evaluate("window.tracksStopped === 1"));
+    assert.equal(await p.evaluate("document.querySelector('#entry').classList.contains('entering-code') && document.querySelector('#camera-area').hidden"), true);
+    assert.deepEqual(p.errors(), []);
+    await p.close();
+  });
+});
+
+test('the menu hint draws its two arrows a thin space apart, on the glass and on the upright Remote',{timeout:60000},async t=>{
+ // Touching, ◀ and ▶ read as one diamond. On the glass (3x) each pair is two runs of ink with glass
+ // between them; on the upright Remote the first of each pair keeps HINT_ARROW_GAP of its size.
+ const server=http.createServer(async(req,res)=>{if(req.url==='/fixture'){res.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><link rel="stylesheet" href="/sdk/web/gamepad.css"><link rel="stylesheet" href="/sdk/web/remote.css"><body style="margin:0"><div id="menu" style="position:fixed;inset:0"></div>');return;}if(!await serveControllerAssets(req,res))res.writeHead(404).end();});
+ await new Promise(r=>server.listen(port,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();return new Promise(r=>server.close(r));});
+ await withControllerTest({timeoutMs:50000},async driver=>{
+  const p=await driver.openPage(`http://127.0.0.1:${port}/fixture`);
+  const result=await p.evaluate(`(async()=>{
+   const {paintHintLine,createConsoleMenu,HINT_ARROW_GAP}=await import('/sdk/web/console-menu.mjs'),mix=await import('/sdk/web/look-mix.mjs');
+   await document.fonts.load('400 13px Pixel');
+   const glass={},size=13,scale=3;
+   for(const finish of ['classic','neon'])for(const words of ['▲▼','◀▶']){
+    const t=mix.mixTheme(mix.matchedLook(finish)),c=document.createElement('canvas');c.width=120*scale;c.height=30*scale;
+    const ctx=c.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle=t.lcd;ctx.fillRect(0,0,120,30);paintHintLine(ctx,t,[{words}],60,15,size,110);
+    const d=ctx.getImageData(0,0,c.width,c.height).data,ink=[];
+    for(let x=0;x<c.width;x++){let on=false;for(let y=0;y<c.height&&!on;y++){const i=(y*c.width+x)*4;on=Math.abs(d[i]-d[0])+Math.abs(d[i+1]-d[1])+Math.abs(d[i+2]-d[2])>150;}ink.push(on);}
+    const runs=[];ink.forEach((on,x)=>{if(on&&!ink[x-1])runs.push([x,x]);if(on)runs.at(-1)[1]=x;});
+    glass[finish+' '+words]={runs:runs.length,gap:runs.length===2?runs[1][0]-runs[0][1]-1:0};
+   }
+   const element=document.getElementById('menu'),t=mix.mixTheme(mix.matchedLook('classic'));
+   createConsoleMenu({element,rows:()=>[{title:'Finish',value:'Classic',change(){}}],onClose(){},remote:true,theme:()=>t,animation:()=>false});
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   const groups=[...element.querySelectorAll('.remote-menu-hint .menu-hint-group')].map(g=>g.textContent);
+   const remote=[...element.querySelectorAll('.remote-menu-hint .menu-hint-arrow')].map(a=>{const next=a.nextSibling,r=document.createRange();r.setStart(next,0);r.setEnd(next,1);
+    return {pair:a.textContent+next.textContent[0],gap:(r.getBoundingClientRect().left-a.getBoundingClientRect().right)/parseFloat(getComputedStyle(a).fontSize)};});
+   return {glass,groups,remote,HINT_ARROW_GAP};
+  })()`);
+  for(const [name,{runs,gap}] of Object.entries(result.glass)){assert.equal(runs,2,name+': one shape');assert.ok(gap>=3,name+': '+gap+' device pixels apart');}
+  assert.deepEqual(result.groups,['▲▼ MOVE','◀▶ CHANGE','OK','BACK']);
+  assert.deepEqual(result.remote.map(a=>a.pair),['▲▼','◀▶']);
+  for(const a of result.remote)assert.ok(Math.abs(a.gap-result.HINT_ARROW_GAP)<.02,a.pair+' '+a.gap);
+  await p.close();
  });
 });

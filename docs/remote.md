@@ -29,7 +29,7 @@ host.setView(playerId, {
 
 Remote has a bounded gray shell, a raised thumb deck and two light olive LCDs (`#b8c6a2`, ink `#203323`). The status/game LCD shows REMOTE, the actual player and connection, measured route/ping when available, and the game readout. Without a game it reads `NO GAME CONNECTED` and `MENU → SCAN QR`. Longer notices and connection details live on the LCDs in MENU.
 
-The scanner’s **REMOTE** key opens the local controller before pairing. Its three pages and CENTER work without a game; use MENU → SCAN QR to connect.
+The scanner’s **REMOTE** key opens the local controller before pairing. Its three pages and CENTER work without a game; use MENU → SCAN QR CODE to connect. In the iPhone and Android apps, the green SCAN QR key takes VIEW's place until a game is joined.
 
 The physical key row is **CENTER · VIEW · MOTION · MENU**, mirrored for the left hand with upright text. Portrait stacks the status LCD, keys, motion LCD and deck. Landscape puts the instrument rail beside the deck. Remote and its MENU preserve the current screen orientation; neither requests a portrait lock. Safe areas leave room for notches and the home indicator.
 

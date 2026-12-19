@@ -1,5 +1,6 @@
 import {approach, createDemo, initialVehicle, demoInput, demoEvent, connectDemo, demoMode, round} from './demo-common.mjs';
 import {initialCar, drive, backOnRoad, guide, moment} from './car-drive.mjs';
+import {gateStep, gateWords, gateAhead, initialGates} from './car-gates.mjs';
 const CAR_FIELDS = Object.keys(initialCar(1));
 import {renderCar} from './car-scene.mjs';
 
@@ -20,7 +21,7 @@ export const definition = {
 export function create(players, seed = 1) {
   const g = createDemo(definition, players, seed), source = players[0].source;
   g.public.vehicle = {...initialVehicle(players[0].id), mode: source === 'keyboard' || players[0].id === 'keyboard' ? 'keyboard' : source === 'gamepad' ? 'gamepad' : 'wheel',
-    ...initialCar(g.public.seed)};
+    ...initialCar(g.public.seed), gates: initialGates()};
   return g;
 }
 
@@ -41,7 +42,9 @@ export function step(g, inputs, dt) {
     boost: buttons[0] > .5, drift: buttons[2] > .5, gearUp: edge(5), gearDown: edge(4)};
   for (let left = dt; left > 1e-8;) {
     const h = Math.min(left, 1 / 120); left -= h;
+    const from = [p.x, p.z];
     drive(g, ctl, h);
+    gateStep(g, from);
     ctl.gearUp = ctl.gearDown = false;
   }
   s.time += dt; g.revision++;
@@ -56,7 +59,10 @@ export function view(g, id) {
   const tilt = mode !== 'wheel' ? '' : p.motion.tilt === 'on' && p.motion.receiving ? 'TILT ON' : 'TILT OFF';
   const first = tilt ? `${kmh} G${gear}`.padEnd(20 - tilt.length) + tilt : kmh.padEnd(14) + `GEAR ${gear}`;
   const ready = mode === 'keyboard' ? 'NITRO READY: SPACE' : 'BOOST READY', refill = mode === 'keyboard' ? 'X DRIFTS FOR NITRO' : 'DRIFT FOR NITRO';
-  const third = help?.tone === 'warn' ? help.lcd : now?.lcd || help?.lcd || (p.boosting ? 'NITRO!' : p.nitro >= .3 ? ready : refill);
+  // The optional gates speak only when one was just passed or missed, or one is coming up and
+  // no help is due (the first seconds' steering tips come first).
+  const gateNow = gateWords(p, s.time), ahead = gateAhead(p);
+  const third = help?.tone === 'warn' ? help.lcd : gateNow?.lcd || now?.lcd || help?.lcd || ahead?.lcd || (p.boosting ? 'NITRO!' : p.nitro >= .3 ? ready : refill);
   const lcd = [first, `NITRO [${bar(p.nitro ?? 0, 12)}]`, third];
   return {kind: 'gamepad', title: definition.name, playerId: id, phase: s.phase, completeControls: true,
     labels: 'classic', motion: 'steering', modes: definition.modes, hint: definition.instructions[mode],

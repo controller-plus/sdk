@@ -109,6 +109,9 @@ export function wallReturn(hit,to,pace=0) {
   const flight=lerp(1.6,1.08,clamp(pace,0,1));
   return [(to[0]-hit[0])/flight,(to[1]-hit[1]+GRAVITY/2*flight*flight)/flight,(to[2]-hit[2])/flight];
 }
+/** Points of a lit target, and the multiplier of the hit that makes a chain `streak` long: x1, x2, x3, then x4. */
+export const LIT_POINTS=5;
+export const chainMultiplier=streak=>Math.max(1,Math.min(4,streak));
 /** Which target a wall hit landed on, and whether it was the middle of it. */
 export function targetAt(x,y) {
   let found=-1,distance=Infinity;

@@ -3,11 +3,16 @@ import {surface,row,column,lcd,keys,canvas,keyboard,drawingTools} from '../../sr
 import {SKETCHES,SKETCH_WORDS,recognise,toCanvas} from './sketches.mjs';
 import {NEUTRAL} from '../../src/controls.mjs';
 import {renderGame} from './render.mjs';
-export const definition={bots:true,id:'ink-heist',name:'Ink Heist',genre:'Drawing and guessing',description:'Pick a word and draw it on your phone while everyone else guesses on theirs. Letters appear as the clock runs down. Alone? Inky draws for you, then guesses yours.',players:'1–8',minPlayers:1,maxPlayers:8,controls:{touch:'Pick a word, then draw it on your phone',text:'Type a guess',gamepad:'Picking: D-pad chooses a word, PICK takes it. Drawing: D-pad moves the pen, DRAW draws, UNDO removes the last stroke, CLEAR clears the page. Guessing: D-pad picks a letter, TYPE adds it, DELETE removes it, GUESS sends your guess.',keyboard:'Arrows choose a word, move the pen or pick a letter. Space picks, draws or types. Backspace undoes or deletes. Enter clears the page or sends your guess.'},privateView:'drawing',duration:180,modes:['surface','gamepad','keyboard'],features:['drawing','text entry','private screen','lcd','sound','haptics','rumble'],preferredController:'surface',instructions:{surface:'When it is your turn, pick a word and draw it without letters or numbers. Everyone else types a guess, then taps GUESS. Letters appear as the clock runs down.',gamepad:'Picking: D-pad chooses a word, PICK takes it. Drawing: D-pad moves the pen. Hold DRAW to draw. UNDO removes your last stroke; CLEAR clears the page. Guessing: D-pad picks a letter. TYPE adds it; DELETE removes it. GUESS sends your guess.',keyboard:'For a host with a separate screen for each player: arrows choose a word, move the pen or pick a letter. Space picks, draws or types. Backspace undoes or deletes. Enter clears the page or sends your guess. On /play, each player uses a phone.'}};
+export const definition={bots:true,id:'ink-heist',name:'Ink Heist',genre:'Drawing and guessing',description:'Pick a word and draw it on your phone while everyone else guesses on theirs. Letters appear as the clock runs down. Alone? Inky draws for you, then guesses yours.',players:'1–8',minPlayers:1,maxPlayers:8,controls:{touch:'Pick a word, then draw it on your phone',text:'Type a guess',gamepad:'Picking: D-pad chooses a word, PICK takes it. Drawing: D-pad moves the pen, DRAW draws, UNDO removes the last stroke, CLEAR clears the page. Guessing: D-pad picks a letter, TYPE adds it, DELETE removes it, GUESS sends your guess.',keyboard:'Arrows choose a word, move the pen or pick a letter. Space picks, draws or types. Backspace undoes or deletes. Enter clears the page or sends your guess.'},privateView:'drawing',duration:180,modes:['surface','gamepad','keyboard'],features:['drawing','text entry','private screen','lcd','sound','haptics','rumble'],preferredController:'surface',instructions:{surface:'When it is your turn, pick a word and draw it without letters or numbers. Everyone else types a guess, then taps GUESS. Letters appear as the clock runs down. Stuck? LENS shows you one more letter on your phone only, once a round: it takes 6 seconds off everyone’s clock and your guess then scores 60.',gamepad:'Picking: D-pad chooses a word, PICK takes it. Drawing: D-pad moves the pen. Hold DRAW to draw. UNDO removes your last stroke; CLEAR clears the page. Guessing: D-pad picks a letter. TYPE adds it; DELETE removes it. GUESS sends your guess. LENS shows you one more letter, once a round, for 6 seconds of everyone’s clock; your guess then scores 60.',keyboard:'For a host with a separate screen for each player: arrows choose a word, move the pen or pick a letter. Space picks, draws or types. Backspace undoes or deletes. Enter clears the page or sends your guess. X uses the lens while guessing. On /play, each player uses a phone.'}};
 const WORDS=['rocket','cactus','umbrella','ghost','pizza','telescope','octopus','skateboard','crown','volcano','bicycle','castle','robot','butterfly','anchor','dragon','snowman','pirate','pyramid','jellyfish','guitar','lighthouse','helicopter','penguin','rainbow','campfire','key','watermelon','astronaut','turtle'];
 export const COLORS=['#292d37','#e7604e','#eebc42','#4c9a75','#417ac5','#9867b5'];
 const PAPER=1.5,INK=600,MAX_STROKES=64,LETTERS='abcdefghijklmnopqrstuvwxyz';
 const PICK_COLORS=['#e7604e','#eebc42','#4c9a75'];
+// The LENS: once a round, a guesser may look for one more letter. Only their own phone shows it;
+// the table sees that they used it. It costs everyone SECONDS off the round, and a right guess
+// after it is worth POINTS flat (no time bonus). Not when fewer than MIN_HIDDEN letters are hidden
+// or under LATE seconds are left.
+export const LENS={seconds:6,points:60,minHidden:2,late:8};
 const r3=v=>Math.round(v*1000)/1000;
 const TIPS=['Outline first, details after','Big shapes first','No letters or numbers','Show what it does','One detail that gives it away'];
 export const lobbyView=(again=false,{mode='surface'}={})=>{
@@ -48,9 +53,9 @@ function freshWords(g,count){
  return out;
 }
 function newRound(g){
- const s=g.public,q=g.secret;s.phase='pick';s.artist=s.players[(s.round-1)%s.players.length].id;s.canvas=[];s.ink=INK;s.pageFull=false;s.guessed=[];s.answer=null;s.chatter=[];s.earned={};s.hint=[];s.letters=0;
+ const s=g.public,q=g.secret;s.phase='pick';s.artist=s.players[(s.round-1)%s.players.length].id;s.canvas=[];s.ink=INK;s.pageFull=false;s.guessed=[];s.answer=null;s.chatter=[];s.earned={};s.hint=[];s.letters=0;s.lensUsed=[];
  const artist=s.players.find(p=>p.id===s.artist);
- q.choices=freshWords(g,3);q.prompt='';q.feedback={};q.guessAt={};q.guessCount={};q.tried={};q.plan=null;q.botNext={};
+ q.choices=freshWords(g,3);q.prompt='';q.feedback={};q.guessAt={};q.guessCount={};q.tried={};q.plan=null;q.botNext={};q.lens={};
  // A CPU artist takes a moment over the choice, so the table sees whose turn it is.
  s.timer=artist?.bot?1.6:s.pickSeconds;
  for(const p of Object.values(q.pad||{})){p.choice=0;p.waitRelease=p.south;}
@@ -154,7 +159,7 @@ export function event(g,id,name,p={}){
  const s=g.public,q=g.secret;
  if(!p||!s.players.some(player=>player.id===id)||p.round!==undefined&&p.round!==s.round)return false;
  // New surface controls encode the turn in their event name; old clients may use plain names.
- const scoped=/^(stroke|undo|clear|guess|pick)-(\d+)$/.exec(name);
+ const scoped=/^(stroke|undo|clear|guess|pick|lens)-(\d+)$/.exec(name);
  if(scoped){if(Number(scoped[2])!==s.round)return false;name=scoped[1];}
  if(name==='pick'){
   if(s.phase!=='pick'||id!==s.artist||!Number.isInteger(p.index)||p.index<0||p.index>=q.choices.length)return false;
@@ -171,13 +176,14 @@ export function event(g,id,name,p={}){
   if(last.stroke==null)removed=[s.canvas.pop()];else{removed=s.canvas.filter(c=>c.stroke===last.stroke);s.canvas=s.canvas.filter(c=>c.stroke!==last.stroke);}
   s.ink=Math.min(INK,s.ink+removed.reduce((n,c)=>n+c.points.length,0));s.pageFull=false;effect(g,id,'ui.cancel',.12,60);g.revision++;return true;
  }
+ if(name==='lens')return lens(g,id);
  if(name==='guess'&&id!==s.artist&&!s.guessed.includes(id)){
   if(typeof p.text!=='string'||p.text.length>48||(q.guessAt[id]??-1)>s.time||(q.guessCount[id]||0)>=12)return false;
   const guess=p.text.toLowerCase().replace(/[^a-z]/g,'');if(!guess)return false;
   q.guessAt[id]=s.time+.75;q.guessCount[id]=(q.guessCount[id]||0)+1;
   const player=s.players.find(p=>p.id===id),verdict=judge(guess,q.prompt);
   if(verdict==='right'){
-   s.guessed.push(id);const artist=s.players.find(p=>p.id===s.artist),won=100+Math.round(Math.max(0,s.timer));
+   s.guessed.push(id);const artist=s.players.find(p=>p.id===s.artist),won=q.lens?.[id]?LENS.points:100+Math.round(Math.max(0,s.timer));
    player.score+=won;artist.score+=35;s.earned[id]=(s.earned[id]||0)+won;s.earned[s.artist]=(s.earned[s.artist]||0)+35;
    q.feedback[id]=guess===q.prompt?'Cracked it!':`Close enough! It's ${q.prompt}.`;say(s,{id,name:player.name,text:null,ok:true});
    effect(g,id,'game.pickup',.4,160);effect(g,s.artist,'game.pickup',.3,120);
@@ -192,11 +198,37 @@ export function event(g,id,name,p={}){
  }
  return false;
 }
+/** Why a player cannot use the LENS now, or null when they can. */
+export function lensBlock(g,id){
+ const s=g.public,q=g.secret;
+ if(s.phase!=='play'||id===s.artist||s.guessed.includes(id)||!s.players.some(p=>p.id===id))return 'not now';
+ if(q.lens?.[id])return 'used';
+ if(s.timer<LENS.late)return 'late';
+ if(s.hint.filter(c=>!c).length<LENS.minHidden)return 'few';
+ return null;
+}
+function lens(g,id){
+ const s=g.public,q=g.secret,why=lensBlock(g,id);
+ if(why){if(why!=='not now')q.feedback[id]=why==='used'?'One lens a round.':why==='late'?'Too late for the lens.':'Too few letters left to look for.';g.revision++;return false;}
+ // A hidden letter, never the first one the board is about to show, chosen by the game's seed.
+ const open=[...q.prompt].map((c,i)=>i).filter(i=>!s.hint[i]&&i!==0),pool=open.length?open:[...q.prompt].map((c,i)=>i).filter(i=>!s.hint[i]);
+ const index=pool[Math.floor(g.rng()*pool.length)];
+ (q.lens||={})[id]={index,letter:q.prompt[index]};
+ s.timer=Math.max(1,s.timer-LENS.seconds);(s.lensUsed||=[]).push(id);
+ const player=s.players.find(p=>p.id===id);say(s,{id,name:player.name,text:null,ok:false,lens:true});
+ q.feedback[id]=`Your lens: letter ${index+1} is ${q.prompt[index].toUpperCase()}. A right guess now scores ${LENS.points}.`;
+ effect(g,id,'game.pickup',.2,90);effect(g,null,'ui.cancel',.12,60);g.revision++;return true;
+}
+/** The hint pattern as one player sees it: the board's letters plus their own lens letter. */
+function patternFor(g,id){
+ const s=g.public,mine=g.secret.lens?.[id];
+ return (s.hint||[]).map((c,i)=>c?c.toUpperCase():mine?.index===i?mine.letter.toUpperCase():'_').join(' ');
+}
 function padInput(g,inputs,dt){
  const s=g.public,q=g.secret;q.pad||={};
  for(const player of s.players.filter(p=>!p.bot)){
   const p=q.pad[player.id]||={x:.5,y:.5,letter:0,choice:0,text:'',south:false,east:false,start:false,dir:0,next:0,drawAt:0,stroke:null};
-  const input=inputFor(inputs,player.id),[x,y]=movement(input),south=press(input,0),east=press(input,1),start=press(input,9);
+  const input=inputFor(inputs,player.id),[x,y]=movement(input),south=press(input,0),east=press(input,1),start=press(input,9),west=press(input,2);
   const dir=Math.abs(x)>.5?Math.sign(x):Math.abs(y)>.5?Math.sign(y)*6:0;
   if(s.phase==='pick'&&player.id===s.artist){
    if(dir&&(dir!==p.dir||s.time>=p.next)){p.choice=(p.choice+Math.sign(dir)+q.choices.length)%q.choices.length;p.next=s.time+.25;}
@@ -216,9 +248,10 @@ function padInput(g,inputs,dt){
    if(south&&!p.south&&p.text.length<s.letters)p.text+=LETTERS[p.letter];
    if(east&&!p.east)p.text=p.text.slice(0,-1);
    if(start&&!p.start&&event(g,player.id,'guess',{text:p.text}))p.text='';
+   if(west&&!p.west)lens(g,player.id);
    p.dir=dir;
   }
-  p.south=south;p.east=east;p.start=start;
+  p.south=south;p.east=east;p.start=start;p.west=west;
  }
 }
 export function step(g,inputs,dt){
@@ -244,11 +277,13 @@ function endTitle(s){if(s.solo)return s.result?.artifacts>=s.result?.rounds?'Per
 function endLine(s,id){const me=s.players.find(p=>p.id===id);return s.solo?`${endTitle(s)} You and Inky guessed ${s.result.artifacts} of ${s.result.rounds} drawings. You scored ${me?.score||0}.`:`${endTitle(s)} You came ${ORD[standing(s,id)]||standing(s,id)+'th'} with ${me?.score||0} points. ${s.result.artifacts} of ${s.result.rounds} drawings guessed.`;}
 // Built-in LCDs accept printable ASCII, twenty characters per line.
 const lcdLine=x=>String(x).normalize('NFKD').replace(/[^ -~]/g,'').slice(0,20);
+// An LCD tip holds at most 256 characters: whole sentences, as many as fit, per tip.
+function tipParts(text){const out=[];for(const sentence of text.match(/[^.]+\.\s*/g)||[text]){const t=sentence.trim();if(out.length&&(out.at(-1)+' '+t).length<=256)out[out.length-1]+=' '+t;else out.push(t.slice(0,256));}return out;}
 // The gamepad fallback: a big LCD between drawn D-pad keys and the action keys, every key a real
 // gamepad button, so phone buttons, keyboards and pads share one set of rules.
 function padView(g,id,old){
  const s=g.public,q=g.secret,p=q.pad?.[id],artist=id===s.artist,me=s.players.find(x=>x.id===id);
- let title,text,sub,keysFor=artist?['DRAW','UNDO','CLEAR']:['TYPE','DELETE','GUESS'];
+ let title,text,sub,keysFor=artist?['DRAW','UNDO','CLEAR']:['TYPE','DELETE','GUESS'],lensKey=false;
  if(s.phase==='end'){title='Ink Heist';text=endTitle(s);sub=`${me?.score||0} points`;keysFor=null;}
  else if(s.phase==='reveal'){title='The word was';text=s.answer;sub=s.guessed.includes(id)?`+${s.earned[id]||0} points`:'';}
  else if(s.phase==='pick'){
@@ -256,11 +291,11 @@ function padView(g,id,old){
   else{title=`${s.players.find(x=>x.id===s.artist)?.name||'The artist'} is picking`;text='Get ready';sub='TYPE adds a letter, GUESS sends it';}
  }else if(artist){title='Draw this word';text=q.prompt.toUpperCase();sub=s.pageFull?'Page full: undo':`Ink ${s.ink}/${INK}${p?.south?' · pen down':''}`;}
  else if(s.guessed.includes(id)){title='You got it!';text=`+${s.earned[id]||0}`;sub=`${me?.score||0} points so far`;}
- else{title=`Letter ${LETTERS[p?.letter||0].toUpperCase()}`;text=p?.text?p.text.toUpperCase():pattern(s);sub=q.feedback[id]||`${s.letters} letters · GUESS sends it`;}
+ else{title=`Letter ${LETTERS[p?.letter||0].toUpperCase()}`;text=p?.text?p.text.toUpperCase():patternFor(g,id);const mine=q.lens?.[id];sub=mine&&/^Your lens/.test(q.feedback[id]||'')?`LENS: ${mine.letter.toUpperCase()} IS LETTER ${mine.index+1}`:q.feedback[id]||`${s.letters} letters · GUESS sends it`;lensKey=s.phase==='play'&&!lensBlock(g,id);}
  const readout=[title,text,sub].map(lcdLine);
  const dpad=keys([{id:'dpad.up',label:'UP',icon:'up',button:12},{id:'dpad.down',label:'DOWN',icon:'down',button:13},{id:'dpad.left',label:'LEFT',icon:'left',button:14},{id:'dpad.right',label:'RIGHT',icon:'right',button:15}],{shape:'square',columns:2,weight:1});
- const actions=keysFor?keys([{id:'face.south',label:keysFor[0],button:0,color:'#2f9b55'},...(keysFor[1]?[{id:'face.east',label:keysFor[1],button:1}]:[]),...(keysFor[2]?[{id:'menu.start',label:keysFor[2],button:9}]:[])],{shape:'tile',weight:1}):keys([{id:'menu.start',label:'START',button:9}],{shape:'tile',weight:1});
- const screen=surface({id:`ink-pad-${s.round}-${s.phase}${keysFor?'-'+keysFor[0].toLowerCase():''}`,accent:'#2f9b55',root:row([dpad,lcd({weight:1.8,title,text,sub,tips:[definition.instructions.gamepad]}),actions])});
+ const actions=keysFor?keys([{id:'face.south',label:keysFor[0],button:0,color:'#2f9b55'},...(keysFor[1]?[{id:'face.east',label:keysFor[1],button:1}]:[]),...(keysFor[2]?[{id:'menu.start',label:keysFor[2],button:9}]:[]),...(lensKey?[{id:'face.west',label:'LENS',button:2,color:'#417ac5'}]:[])],{shape:'tile',weight:1}):keys([{id:'menu.start',label:'START',button:9}],{shape:'tile',weight:1});
+ const screen=surface({id:`ink-pad-${s.round}-${s.phase}${keysFor?'-'+keysFor[0].toLowerCase():''}${lensKey?'-lens':''}`,accent:'#2f9b55',root:row([dpad,lcd({weight:1.8,title,text,sub,tips:tipParts(definition.instructions.gamepad)}),actions])});
  return {...screen,id:screen.surface.id,phase:s.phase,round:s.round,modes:['gamepad'],hint:definition.instructions.gamepad,instruments:{lcd:readout},legacy:old};
 }
 export function view(g,id,{mode='surface'}={}){
@@ -280,7 +315,7 @@ export function view(g,id,{mode='surface'}={}){
    keys(q.choices.map((w,i)=>({id:'word-'+i,label:w.toUpperCase(),event:`pick-${s.round}`,payload:{index:i},color:PICK_COLORS[i]})),{shape:'tile',columns:3})])});
   else screen=surface({...base,id:`ink-heist/wait/${s.round}`,root:lcd({title:`Round ${round}`,text:`${artist?.name||'The artist'} is picking a word`,sub:'Get ready to guess. Letters appear on the big screen as the clock runs down.',timer})});
  }else if(id===s.artist){
-  const said=s.chatter?.at(-1),heard=said?(said.ok?`${said.name} got it!`:said.close?`${said.name} is close!`:`${said.name}: ${said.text}?`):'';
+  const said=s.chatter?.at(-1),heard=said?(said.lens?`${said.name} used the lens (−${LENS.seconds} s)`:said.ok?`${said.name} got it!`:said.close?`${said.name} is close!`:`${said.name}: ${said.text}?`):'';
   screen=surface({...base,id:`ink-heist/draw/${s.round}`,root:column([
    lcd({size:92,title:`Your turn · draw · round ${round}`,text:q.prompt,sub:s.pageFull?'Page full. Undo a stroke or clear the page.':!s.ink?'Out of ink. Undo or clear to draw again.':heard||'Draw without letters or numbers',tips:TIPS,timer,meter:{label:'Ink',value:s.ink,max:INK}}),
    row([keys(drawingTools({colors:COLORS,widths:[],undo:false,clear:false}),{size:118,shape:'round',columns:2}),
@@ -290,9 +325,10 @@ export function view(g,id,{mode='surface'}={}){
   const close=/^Close enough/.test(q.feedback[id]||'');
   screen=surface({...base,id:`ink-heist/cracked/${s.round}`,root:lcd({title:`${artist?.name||'The artist'} is drawing`,text:'You got it!',tone:'good',sub:`${close?q.feedback[id]+' ':''}+${s.earned[id]||0} points · ${me.score} so far · wait for the others`,timer})});
  }else{
-  const said=q.feedback[id],count=q.guessCount[id]||0,enabled=count<12,close=/So close/.test(said||''),shown=s.hint.some(Boolean);
+  const said=q.feedback[id],count=q.guessCount[id]||0,enabled=count<12,close=/So close/.test(said||''),mine=q.lens?.[id],shown=s.hint.some(Boolean)||!!mine,block=lensBlock(g,id);
+  const lensKey={id:'lens',label:mine?'LENS USED':`LENS −${LENS.seconds}s`,event:`lens-${s.round}`,payload:{round:s.round},color:'#417ac5',...(block?{disabled:true}:{})};
   screen=surface({...base,id:`ink-heist/guess/${s.round}`,root:column([
-   lcd({size:116,title:`${artist?.name||'Someone'} is drawing · ${s.letters} letters`,entry:true,sub:shown?`Hint: ${pattern(s)}${said&&!enabled?' · no guesses left':''}`:said||'Guess the English word. Letters appear as the clock runs down.',timer,...(said&&count?{flash:{text:!enabled?'No guesses left':close?'So close!':'Not it',tone:close?'alert':'bad',id:`${s.round}-${count}`}}:{})}),
+   row([lcd({weight:5,title:`${artist?.name||'Someone'} is drawing · ${s.letters} letters`,entry:true,sub:shown?`${mine?'Your lens':'Hint'}: ${patternFor(g,id)}${said&&!enabled?' · no guesses left':''}`:said||'Guess the English word. Letters appear as the clock runs down.',timer,...(said&&count?{flash:{text:!enabled?'No guesses left':close?'So close!':'Not it',tone:close?'alert':'bad',id:`${s.round}-${count}`}}:mine&&!count?{flash:{text:`Letter ${mine.index+1}: ${mine.letter.toUpperCase()}`,tone:'good',id:`lens-${s.round}`}}:{})}),keys([lensKey],{shape:'tile',size:64,weight:1})],{size:116}),
    keyboard({language:'en',charset:'letters',slots:s.letters,enabled,submit:{event:`guess-${s.round}`,label:'GUESS'}})])});
  }
  return {...screen,id:screen.surface.id,phase:s.phase,round:s.round,legacy:old};

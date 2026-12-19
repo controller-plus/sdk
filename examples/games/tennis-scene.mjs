@@ -6,7 +6,7 @@
 // 1024 map that covers the court, the crowd moves in its vertex shader, and nothing is allocated
 // per frame in the update loop. Players on both teams get a split screen, each from behind their own side.
 import * as T from '../../vendor/three/three.module.min.js';
-import {COURT, scoreLabels, promptFor, decidingPoint} from './tennis.mjs';
+import {COURT, STAR, scoreLabels, promptFor, decidingPoint} from './tennis.mjs';
 
 const FONT = '"Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif';
 const PAPER = '#fffdf3', LIME = '#e6f86d', GLASS = 'rgba(10,30,36,.84)', SOFT = '#bfd5d1', INK = '#0f2a2e';
@@ -256,7 +256,7 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
   const trailMaterial = mat(new T.MeshBasicMaterial({color: '#f3ffb4', transparent: true, opacity: .32, depthWrite: false}));
   const trail = new T.InstancedMesh(ballMesh.geometry, trailMaterial, 10); trail.frustumCulled = false; trail.count = 0; world.add(trail);
   const ringMaterial = mat(new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .85, depthWrite: false, toneMapped: false}));
-  const rings = new T.InstancedMesh(geo(new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2)), ringMaterial, 8);
+  const rings = new T.InstancedMesh(geo(new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2)), ringMaterial, 16);
   rings.frustumCulled = false; rings.count = 0; rings.setColorAt(0, color.set('#ffffff')); world.add(rings);
   const blobMaterial = mat(new T.MeshBasicMaterial({color: '#0d2420', transparent: true, opacity: .28, depthWrite: false}));
   const blob = new T.Mesh(geo(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2)), blobMaterial); world.add(blob);
@@ -595,6 +595,12 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
         ring(p.aim[0], p.aim[1], .55, p.aimFault ? '#ff8a6b' : p.color || PALETTE[0]);
       }
       if (s.rallyPhase === 'rally' && s.meet?.landing && !s.meet.missed) ring(s.meet.landing[0], s.meet.landing[1], .3, '#ffffff');
+      // Each person's side's gold star ring, while it is lit: a wide band and a small bullseye.
+      if (s.starTargets && s.phase === 'play') for (const team of [0, 1]) {
+        if (!players.some(p => !p.bot && p.team === team) || s.starRest?.[team] > 0) continue;
+        const [x, z] = s.starTargets[team], beat = reducedMotion ? 1 : 1 + Math.sin(time * 5) * .04;
+        ring(x, z, STAR.r * beat, '#ffc93a'); ring(x, z, STAR.r * .62 * beat, '#ffe9a0'); ring(x, z, STAR.r * .26, '#ffc93a');
+      }
     } else if (!s) for (const p of players) if (!p.bot && p.aim) ring(p.aim[0], p.aim[1], .55, p.color || PALETTE[0]);
     rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     // Crowd: a constant small sway, and a cheer after each point.
@@ -674,14 +680,26 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
         if (spot.visible && age < .18 && !reducedMotion) {
           ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(spot.x, spot.y, 12 + age * 160, 0, Math.PI * 2); ctx.stroke();
         }
-        const word = shot.type === 'smash' ? 'Smash!' : shot.type === 'lob' ? 'Lob' : shot.quality;
+        const word = shot.fireball ? 'Fireball!' : shot.type === 'smash' ? 'Smash!' : shot.type === 'lob' ? 'Lob' : shot.quality;
         if (spot.visible && word && hitter && !hitter.bot && (!split || hitter.team === view.team)) {
           ctx.globalAlpha = clamp((.7 - age) / .2, 0, 1);
           // Beside the contact, clear of the player's head.
           const side = (hitter.team === view.team ? 1 : -1) * (spot.x < (split ? (view.index ? 960 : 320) : 640) ? -1 : 1);
-          pill(ctx, word, clamp(spot.x + side * 120, view.index && split ? 700 : 80, split && !view.index ? 580 : 1200), clamp(spot.y - 40 - Math.min(age, .3) * 40, 120, 600), 22, word === 'Perfect' || word === 'Smash!' ? LIME : PAPER, INK);
+          pill(ctx, word, clamp(spot.x + side * 120, view.index && split ? 700 : 80, split && !view.index ? 580 : 1200), clamp(spot.y - 40 - Math.min(age, .3) * 40, 120, 600), 22, word === 'Fireball!' ? '#ff9a3c' : word === 'Perfect' || word === 'Smash!' ? LIME : PAPER, INK);
           ctx.globalAlpha = 1;
         }
+      }
+      // A star: a gold burst where the ball landed in the ring.
+      for (const e of s?.phase === 'end' ? [] : s?.effects || []) {
+        if (e.type !== 'star' || s.time - e.at > 1.3 || s.time < e.at) continue;
+        const age = s.time - e.at, scorer = players.find(p => p.id === e.playerId);
+        if (split && scorer?.team !== view.team) continue;
+        project(view.camera, view, e.x, .1, e.z, spot);
+        if (!spot.visible) continue;
+        ctx.globalAlpha = clamp((1.3 - age) / .3, 0, 1);
+        if (!reducedMotion) {ctx.strokeStyle = '#ffc93a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(spot.x, spot.y, 20 + age * 140, (20 + age * 140) * .4, 0, 0, Math.PI * 2); ctx.stroke();}
+        pill(ctx, scorer?.bot ? `★ ${scorer.name}` : '★ Star! Fireball next', spot.x, clamp(spot.y - 46 - age * 30, 100, 600), 22, '#ffc93a', INK);
+        ctx.globalAlpha = 1;
       }
       // Names over people (not bots) when there is more than one person on the court.
       if (s && players.filter(p => !p.bot).length > 1) {
@@ -721,17 +739,18 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     }
     // The score: compact, top left (centred in a split screen).
     if (s) {
-      const labels = scoreLabels(s), x = views.length === 2 ? 640 - 170 : 24, y = 22;
-      round(ctx, x, y, 340, 104, 16, GLASS);
-      text(ctx, 'GAMES', x + 244, y + 18, 12, 700, SOFT, 'center'); text(ctx, 'POINTS', x + 302, y + 18, 12, 700, SOFT, 'center');
+      const labels = scoreLabels(s), x = views.length === 2 ? 640 - 200 : 24, y = 22, stars = s.stars || [0, 0];
+      round(ctx, x, y, 400, 104, 16, GLASS);
+      text(ctx, 'GAMES', x + 244, y + 18, 12, 700, SOFT, 'center'); text(ctx, 'POINTS', x + 302, y + 18, 12, 700, SOFT, 'center'); text(ctx, 'STARS', x + 360, y + 18, 12, 700, '#ffc93a', 'center');
       for (let team = 0; team < 2; team++) {
         const row = y + 46 + team * 36, members = players.filter(p => p.team === team);
         round(ctx, x + 16, row - 12, 6, 24, 3, members[0]?.color || PALETTE[team]);
         text(ctx, fit(ctx, s.teamNames[team], 170, 21, 700), x + 32, row, 21, 700, PAPER);
         if (members.some(p => p.id === s.server)) {ctx.fillStyle = LIME; ctx.beginPath(); ctx.arc(x + 214, row, 5, 0, Math.PI * 2); ctx.fill();}
         text(ctx, s.games[team], x + 244, row, 26, 800, PAPER, 'center'); text(ctx, labels[team], x + 302, row, 26, 800, LIME, 'center');
+        text(ctx, `★${stars[team]}`, x + 360, row, 22, 800, stars[team] ? '#ffc93a' : SOFT, 'center');
       }
-      if (decidingPoint(s) && s.rallyPhase !== 'point') pill(ctx, 'Deciding point', x + 170, y + 128, 15, LIME, INK, 14);
+      if (decidingPoint(s) && s.rallyPhase !== 'point') pill(ctx, 'Deciding point', x + 200, y + 128, 15, LIME, INK, 14);
     } else {
       round(ctx, 24, 22, 300, 84, 16, GLASS);
       text(ctx, 'Rally Court', 46, 52, 32, 800, PAPER); text(ctx, 'Your phone is the racket', 46, 86, 18, 600, SOFT);
@@ -745,7 +764,9 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
       text(ctx, fit(ctx, winners, 380, 36, 800), 640, 286, 36, 800, PAPER, 'center');
       text(ctx, 'wins', 640, 324, 20, 600, SOFT, 'center');
       text(ctx, `${s.games[0]} – ${s.games[1]}`, 640, 386, 58, 800, PAPER, 'center');
-      text(ctx, `Best rally: ${s.bestRally} shots`, 640, 448, 19, 600, SOFT, 'center');
+      text(ctx, `Best rally: ${s.bestRally} shots`, 640, 440, 19, 600, SOFT, 'center');
+      const stars = s.result?.stars || s.stars || [0, 0];
+      text(ctx, `Stars ★ ${s.teamNames[0]} ${stars[0]} · ${s.teamNames[1]} ${stars[1]}`, 640, 468, 17, 700, '#ffc93a', 'center');
       const human = players.find(p => !p.bot);
       if (human) {
         const again = promptFor(s, human, {mode: controllerOf(human)}).tv;

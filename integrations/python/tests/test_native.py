@@ -26,6 +26,24 @@ class NativeTests(unittest.TestCase):
     def setUpClass(cls):
         cls.native = NativeLibrary()
 
+    def test_recovery_restores_the_held_button_without_an_extra_press(self):
+        hub = Hub(library=self.native)
+        def sample(down, **extra):
+            event = decode_event(frame("device-input", playerId="p1", input={
+                "axes": [0] * 4, "buttons": [down] + [0] * 15
+            }, **extra), library=self.native)
+            hub.apply(event)
+            return event
+        sample(1)
+        sample(0)
+        restored = sample(1, recovered=True)
+        self.assertTrue(restored.recovered)
+        self.assertEqual(hub.state("p1").buttons[0], 1)
+        self.assertEqual(hub.presses("p1", Button.SOUTH), 1)
+        sample(0)
+        sample(1)
+        self.assertEqual(hub.presses("p1", Button.SOUTH), 1)
+
     def test_layout_matches_compiled_header(self):
         header = Path(__file__).resolve().parents[2] / "native" / "include"
         structures = {"tr_clock_estimate": A.ClockEstimate, "tr_input_clock": A.InputClock,

@@ -917,6 +917,7 @@ export async function serveControllerAssets(req, res, { supportEmail } = {}) {
       ".css": "text/css",
       ".json": "application/json",
       ".png": "image/png",
+      ".webp": "image/webp",
       ".svg": "image/svg+xml",
       ".ttf": "font/ttf",
       ".wav": "audio/wav",

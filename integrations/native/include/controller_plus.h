@@ -76,6 +76,8 @@ int tr_decode_host_frame(const char *json,size_t length,tr_packet *output);
    Returns 1 when decoded, 0 for other frame types, -1 for malformed/oversize data.
    Output is unchanged on 0/-1. Transport and the input buffer remain caller-owned. */
 int tr_decode_event(const char *json,size_t length,tr_host_event *output);
+/* Also returns whether the input restores a previously received held state after a stall. */
+int tr_decode_event_with_recovery(const char *json,size_t length,tr_host_event *output,int *recovered);
 void tr_hub_init(tr_hub *hub,double timeout_seconds);
 /* Both return 0 on success, -1 for invalid arguments or no available device slot. */
 int tr_hub_apply(tr_hub *hub,const tr_packet *packet,double monotonic_seconds);
@@ -91,6 +93,8 @@ int tr_input_clock_read(const tr_input_clock *clock,tr_clock_estimate *estimate)
 /* Feed EVERY sample, including neutral on leave, before polling from the game loop.
    update returns 0 on success, -1 on invalid input. take returns and clears a count. */
 int tr_button_edges_update(tr_button_edges *edges,const tr_state *state);
+/* A recovered sample restores the held mask and preserves previously queued presses. */
+int tr_button_edges_apply(tr_button_edges *edges,const tr_state *state,int recovered);
 uint32_t tr_button_edges_take(tr_button_edges *edges,enum tr_button button);
 void tr_hub_disconnect(tr_hub *hub,const char *id);
 /* A disconnect keeps the ID until space is needed. Forget permanently releases it. */

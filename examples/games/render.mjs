@@ -540,15 +540,22 @@ function drawResults(f, o) {
       const cw = Math.min(220, 1100 / rest.length), total = cw * rest.length;
       rest.forEach((r, k) => {
         const x = 640 - total / 2 + k * cw;
-        ctx.fillStyle = "rgba(255,255,255,0.07)";
+        ctx.fillStyle = r.human ? "rgba(20,24,36,0.92)" : "rgba(255,255,255,0.07)";
         roundRect(ctx, x + 4, 566, cw - 8, 40, 8);
         ctx.fill();
+        // A person off the podium still finds their own place from the sofa.
+        if (r.human) {
+          ctx.strokeStyle = r.color || "#cfd6e4";
+          ctx.lineWidth = 3;
+          roundRect(ctx, x + 4, 566, cw - 8, 40, 8);
+          ctx.stroke();
+        }
         ctx.fillStyle = r.color || "#cfd6e4";
         ctx.beginPath();
         ctx.arc(x + 22, 586, 7, 0, TAU);
         ctx.fill();
-        drawText(ctx, `${k + 4}. ${r.name}`, x + 36, 586, { size: 15, weight: 700, color: "#e9e4d8", maxWidth: cw - 100 });
-        drawText(ctx, r.value ?? "", x + cw - 14, 586, { size: 15, weight: 700, color: accent, align: "right" });
+        drawText(ctx, `${k + 4}. ${r.name}`, x + 36, 586, { size: r.human ? 19 : 15, weight: r.human ? 850 : 700, color: r.human ? "#ffffff" : "#e9e4d8", maxWidth: cw - 100 });
+        drawText(ctx, r.value ?? "", x + cw - 14, 586, { size: r.human ? 18 : 15, weight: 800, color: accent, align: "right" });
       });
     }
   } else if (rows.length) {
@@ -577,9 +584,9 @@ function drawResults(f, o) {
     });
   }
   drawText(ctx, o.note ?? "Press START on your phone to play again.", 640, 672, {
-    size: 15,
-    weight: 600,
-    color: "#b9b3c4",
+    size: 18,
+    weight: 700,
+    color: "#e4dfd2",
     align: "center",
     alpha: clamp((age - 1) / 0.6, 0, 1) || (age === Infinity ? 1 : 0),
   });
@@ -856,6 +863,28 @@ export function racerTrack(circuit = RACER_CIRCUIT) {
   trackCache.set(key, T);
   return T;
 }
+
+const apexCache = new Map();
+/** The apex of each bend: its tightest sample. `side` is +1 when the inside of the bend is the
+ *  driver's left (the track normal), -1 when it is the right. `speed` is the least speed that
+ *  counts as carrying the bend: about two thirds of what a kart can take through it flat out. */
+export function racerApexes(T = racerTrack()) {
+  let list = apexCache.get(T);
+  if (list) return list;
+  list = [];
+  for (let k = 0; k < T.n; k++) {
+    const c = Math.abs(T.curve[k]);
+    if (c < 0.004) continue;
+    let peak = true;
+    for (let d = -20; d <= 20 && peak; d++) if (d && Math.abs(T.curve[(k + d + T.n) % T.n]) > c) peak = false;
+    if (peak) list.push(Object.freeze({ k, side: -Math.sign(T.curve[k]), speed: Math.round(0.62 * Math.min(300, Math.sqrt(720 / c))) }));
+  }
+  list = Object.freeze(list);
+  apexCache.set(T, list);
+  return list;
+}
+/** The inside share of the road that counts as hitting an apex (0.45: the inner 55%). */
+export const APEX_INSIDE = 0.45;
 
 /** Race progress in laps (higher is further ahead). Finishers rank by finish time. */
 export function raceProgress(c, track) {
@@ -1308,9 +1337,10 @@ function drawCarTags(ctx, s, pos) {
   const tags = s.cars.filter((c) => !c.bot).map((c) => {
     const name = String(c.name || "");
     const label = [name.length > 12 ? name.slice(0, 11) + "…" : name, connectionBadge(c)].filter(Boolean).join(' · ');
-    const w = ctx.measureText(label).width + 36, dir = c.y > 360 ? 1 : -1;
+    const streak = s.phase === "play" && c.apex >= 1 ? `x${c.apex}` : "";
+    const w = ctx.measureText(label).width + 36 + (streak ? 40 : 0), dir = c.y > 360 ? 1 : -1;
     const warn = early && !c.bot && c.mode === "wheel" && c.motion && !(c.motion.tilt === "on" && c.motion.receiving);
-    return { c, label, w, dir, warn, x: c.x - w / 2, y: dir < 0 ? c.y - 48 - (warn ? 20 : 0) : c.y + 26 };
+    return { c, label, streak, w, dir, warn, x: c.x - w / 2, y: dir < 0 ? c.y - 48 - (warn ? 20 : 0) : c.y + 26 };
   });
   tags.sort((a, b) => (pos.get(a.c.id) || 9) - (pos.get(b.c.id) || 9));
   const placed = [];
@@ -1349,6 +1379,16 @@ function drawCarTags(ctx, s, pos) {
     ctx.fillStyle = c.connection?.state === 'reconnecting' ? '#aab4c8' : "#ffffff";
     ctx.font = `800 14px ${FONTS.ui}`;
     ctx.fillText(label, x + 30, y + h / 2 + 0.5);
+    if (t.streak) {
+      // The apex streak, in the apex yellow, at the end of the tag.
+      ctx.fillStyle = "#ffd23f";
+      roundRect(ctx, x + w - 40, y + 2, 37, h - 4, 9);
+      ctx.fill();
+      ctx.fillStyle = "#2a1d06";
+      ctx.textAlign = "center";
+      ctx.font = `900 13px ${FONTS.ui}`;
+      ctx.fillText(t.streak, x + w - 21.5, y + h / 2 + 0.5);
+    }
     if (t.warn) {
       ctx.fillStyle = "#ffc35a";
       roundRect(ctx, x + w / 2 - 50, y + h + 2, 100, 17, 8);
@@ -1455,8 +1495,8 @@ function drawRacerBoard(f, s, order) {
         ctx.fillStyle = "#ffab40";
         ctx.fillRect(x + 236, cy - 3, 36 * clamp(c.charge || 0, 0, 1), 6);
       }
-      const tag = c.boost > 0 ? ["BOOST", "#ffab40"] : c.drift ? ["DRIFT", c.driftLevel === 2 ? "#ffab40" : "#5fd3ff"] : c.offroad && s.phase === "play" ? ["OFF", "#d6b273"] : null;
-      if (tag) drawText(ctx, tag[0], x + w - 86, cy + 1, { size: 14, weight: 900, color: tag[1], align: "right", spacing: 1 });
+      const tag = c.boost > 0 ? ["BOOST", "#ffab40"] : c.drift ? ["DRIFT", c.driftLevel === 2 ? "#ffab40" : "#5fd3ff"] : c.offroad && s.phase === "play" ? ["OFF", "#d6b273"] : c.apex >= 1 ? [`APEX x${c.apex}`, "#ffd23f"] : null;
+      if (tag) drawText(ctx, tag[0], x + w - 70, cy + 1, { size: 13, weight: 900, color: tag[1], align: "right" });
       drawText(ctx, `LAP ${Math.min((c.lap || 0) + 1, s.laps)}`, x + w - 20, cy + 1, { size: 15, weight: 800, color: "#a9b8d3", align: "right" });
     }
   });
@@ -1473,7 +1513,77 @@ function racerHint(s) {
   const names = (table) => [...new Set(modes.map((m) => table[m] || table.wheel))].join(" / ") || table.wheel;
   if (s.phase === "countdown") return `Hold ${names(RACE_GAS)} as the lights turn green: rocket start`;
   if (s.phase === "play" && (s.time ?? 9) < 7) return `Hold ${names(RACE_DRIFT)} through a bend, then let go for a boost`;
+  if (s.phase === "play" && (s.time ?? 99) < 15) return "Cut across the yellow apex of each bend at speed: three in a row fire a boost";
   return "";
+}
+
+/** The next apex ahead of a kart on the track (index into racerApexes). */
+function nextApex(T, c) {
+  const list = racerApexes(T);
+  let best = 0, gap = Infinity;
+  list.forEach((a, i) => {const d = ((a.k - (c.s | 0)) % T.n + T.n) % T.n; if (d > 0 && d < gap) {gap = d; best = i;}});
+  return best;
+}
+/** Each bend's apex: a yellow patch on the inside of the road, chevrons pointing the way. The
+ *  next apex of every person pulses in their colour, so the line to take is never a guess. */
+function drawApexes(ctx, s, T, time) {
+  const list = racerApexes(T), n = T.n, half = T.half;
+  const next = new Map();
+  if (s.phase !== "end") for (const c of s.cars) if (!c.bot && !c.retired && c.finished == null) {const i = nextApex(T, c); if (!next.has(i)) next.set(i, c);}
+  ctx.save();
+  list.forEach((a, i) => {
+    const owner = next.get(i), pulse = owner ? 0.55 + 0.45 * Math.sin(time * 7) : 0;
+    const inner = half * APEX_INSIDE, outer = half - 3;
+    ctx.beginPath();
+    for (let d = -11; d <= 11; d++) {const j = (a.k + d + n) % n; ctx.lineTo(T.x[j] + T.nx[j] * a.side * inner, T.y[j] + T.ny[j] * a.side * inner);}
+    for (let d = 11; d >= -11; d--) {const j = (a.k + d + n) % n; ctx.lineTo(T.x[j] + T.nx[j] * a.side * outer, T.y[j] + T.ny[j] * a.side * outer);}
+    ctx.closePath();
+    ctx.fillStyle = owner ? rgba("#ffcf2e", 0.62 + 0.25 * pulse) : "rgba(255,207,46,0.5)";
+    ctx.fill();
+    ctx.lineWidth = owner ? 4 : 2.5;
+    ctx.strokeStyle = owner ? rgba(owner.color || "#ffd23f", 0.75 + 0.25 * pulse) : "rgba(255,244,190,0.85)";
+    ctx.stroke();
+    // Three chevrons along the apex, pointing the way round.
+    const mid = half * (APEX_INSIDE + 1) / 2;
+    for (const d of [-6, 0, 6]) {
+      const j = (a.k + d + n) % n, x = T.x[j] + T.nx[j] * a.side * mid, y = T.y[j] + T.ny[j] * a.side * mid;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan2(T.ty[j], T.tx[j]));
+      ctx.fillStyle = "#6b4a00";
+      ctx.beginPath(); ctx.moveTo(-5, -8); ctx.lineTo(5, 0); ctx.lineTo(-5, 8); ctx.lineTo(-1, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    if (owner) drawGlow(ctx, T.x[a.k] + T.nx[a.k] * a.side * mid, T.y[a.k] + T.ny[a.k] * a.side * mid, 34, owner.color || "#ffd23f", 0.35 + 0.35 * pulse);
+  });
+  ctx.restore();
+}
+/** A hit apex bursts in the driver's colour with the streak count; a missed one greys out. */
+function drawApexBursts(ctx, s) {
+  ctx.save();
+  for (const e of s.effects || []) {
+    if (e.kind === "apex") {
+      const k = 1 - clamp(e.life / 0.9, 0, 1);
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = e.color || "#ffd23f";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(e.x, e.y, 14 + k * 40, 0, TAU); ctx.stroke();
+      const label = e.streak >= 2 ? `APEX x${e.streak}` : "APEX!";
+      ctx.font = `900 ${e.streak >= 3 ? 22 : 18}px ${FONTS.ui}`;
+      const w = ctx.measureText(label).width + 20, y = e.y - 30 - k * 22;
+      ctx.fillStyle = "rgba(20,16,4,0.85)";
+      roundRect(ctx, e.x - w / 2, y - 15, w, 30, 15); ctx.fill();
+      ctx.fillStyle = e.streak >= 3 ? "#ffd23f" : "#fff6cf";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(label, e.x, y + 1);
+    } else if (e.kind === "apex-miss") {
+      ctx.globalAlpha = clamp(e.life / 0.6, 0, 1);
+      ctx.strokeStyle = "rgba(230,230,230,0.9)";
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(e.x - 9, e.y - 9); ctx.lineTo(e.x + 9, e.y + 9); ctx.moveTo(e.x + 9, e.y - 9); ctx.lineTo(e.x - 9, e.y + 9); ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function drawRacer(f, s) {
@@ -1485,6 +1595,7 @@ function drawRacer(f, s) {
   f.layer("ground");
   const order = raceOrder(s);
   const pos = new Map(order.map((c, i) => [c.id, i + 1]));
+  drawApexes(ctx, s, T, f.time);
   for (const c of s.cars) drawBoostFlame(ctx, c, f.time);
   for (const c of [...order].reverse()) {
     ctx.save();
@@ -1495,13 +1606,14 @@ function drawRacer(f, s) {
   }
   f.layer("air");
   drawGantry(ctx, s, T, f.time);
+  drawApexBursts(ctx, s);
   drawCarTags(ctx, s, pos);
   ctx.restore();
   // The results replace the board once the race is over.
   if (s.phase !== "end") drawRacerBoard(f, s, order);
   const hint = racerHint(s);
   if (hint) {
-    const a = s.phase === "countdown" ? 1 : clamp(7 - s.time, 0, 1);
+    const a = s.phase === "countdown" ? 1 : clamp(Math.min(s.time < 7 ? 7 - s.time : 15 - s.time, s.time < 7 ? 1 : s.time - 7), 0, 1);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.font = `800 18px ${FONTS.ui}`;
@@ -1520,10 +1632,12 @@ function drawRacer(f, s) {
       name: x.name,
       color: playerColor(s, x.id),
       value: x.time !== null && x.time !== undefined ? formatClock(x.time, true) : `DNF · ${x.lap || 0}/${s.laps} laps`,
+      human: !s.cars.find((c) => c.id === x.id)?.bot,
     }));
     drawResults(f, {
       title: winner ? `${String(winner.name).toUpperCase()} WINS!` : "TIME IS UP",
-      subtitle: (winner ? `${s.laps} ${s.laps === 1 ? "lap" : "laps"} in ${formatClock(winner.finished, true)}` : "Nobody reached the flag this time") + ((r.scores || []).some(x => x.dnf) ? " · DNF = did not finish" : ""),
+      subtitle: (winner ? `${s.laps} ${s.laps === 1 ? "lap" : "laps"} in ${formatClock(winner.finished, true)}` : "Nobody reached the flag this time") + ((r.scores || []).some(x => x.dnf) ? " · DNF = did not finish" : "")
+        + (r.scores || []).filter((x) => x.apexHits !== undefined).slice(0, 2).map((x) => ` · ${x.name}: ${x.apexHits} apexes, best x${x.apexBest}`).join(""),
       accent: "#ffd166",
       rows,
       podium: true,
@@ -1946,12 +2060,19 @@ function paintShieldBubble(c, r) {
   c.arc(0, 0, r, 0, TAU);
   c.fill();
 }
-function drawShield(f, p, t) {
+function drawShield(f, p, t, now = null) {
   const { ctx } = f, r = 42;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   sprite(f, "shield", r * 2 + 4, r * 2 + 4, (c) => paintShieldBubble(c, r), p.x, p.y);
   ctx.translate(p.x, p.y);
+  // Just raised: the parry window, as a gold rim that fades as it closes.
+  const fresh = now !== null && p.shieldAt != null ? 1 - (now - p.shieldAt) / 0.35 : 0;
+  if (fresh > 0) {
+    ctx.strokeStyle = rgba("#ffd36b", 0.35 + 0.65 * fresh);
+    ctx.lineWidth = 3 + 4 * fresh;
+    ctx.beginPath(); ctx.arc(0, 0, r - 3, 0, TAU); ctx.stroke();
+  }
   ctx.strokeStyle = "rgba(200,248,255,0.85)";
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
@@ -2202,7 +2323,7 @@ function drawBolts(f, bolts) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   for (const b of bolts) {
-    const back = b.reflected ? "#9fe8ff" : "#ff7a2a", key = b.reflected ? "bolt:back" : "bolt";
+    const back = b.power ? "#ffc23a" : b.reflected ? "#9fe8ff" : "#ff7a2a", key = b.power ? "bolt:gold" : b.reflected ? "bolt:back" : "bolt";
     const speed = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / speed, uy = b.vy / speed;
     ctx.strokeStyle = rgba(back, 0.35);
     ctx.lineWidth = 7;
@@ -2211,7 +2332,7 @@ function drawBolts(f, bolts) {
     ctx.moveTo(b.x - ux * 26, b.y - uy * 26);
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
-    sprite(f, key, 24, 24, (c) => paintBolt(c, b.reflected ? "#c8f6ff" : "#ffd36b", back), b.x, b.y, 0, 1, 1.15 + 0.12 * Math.sin(t * 20 + b.id));
+    sprite(f, key, 24, 24, (c) => paintBolt(c, b.power ? "#fff4c8" : b.reflected ? "#c8f6ff" : "#ffd36b", back), b.x, b.y, 0, 1, (b.power ? 1.6 : 1.15) + 0.12 * Math.sin(t * 20 + b.id));
   }
   ctx.restore();
 }
@@ -2413,6 +2534,9 @@ function orbitHint(s) {
   if (s.phase !== "play") return null;
   const t = s.time ?? 0, seen = s.seen || {}, show = (at, length) => at !== undefined && t >= at && t < at + length;
   if (show(seen.bolt, 6) && !(seen.block < t)) return { items: [["KNOCKS SHOTS BACK", "shield"]], alpha: clamp(seen.bolt + 6 - t, 0, 1) };
+  if (show(seen.block, 6) && !(seen.parry < t)) return { items: [["JUST AS A SHOT HITS: PERFECT PARRY", "shield"]], alpha: clamp(seen.block + 6 - t, 0, 1) };
+  if (show(seen.link, 4) && !(s.blasts > 0)) return { items: [["KEEP HOLDING TOGETHER: LINK BLAST", "shield"]], alpha: clamp(seen.link + 4 - t, 0, 1) };
+  if (t >= 22 && t < 30 && seen.link === undefined && (s.ships || []).length > 1) return { items: [["HOLD IT NEXT TO A CREWMATE: LINK BLAST", "shield"]], alpha: clamp(Math.min(t - 22, 30 - t), 0, 1) };
   if (show(seen.kit, 5)) return { items: [["FLY THROUGH IT TO FIX THE REACTOR", "kit"]], alpha: clamp(seen.kit + 5 - t, 0, 1) };
   if (t < 6) return { items: [["FLY", "move"], ["SHOOT", "fire"]], alpha: clamp(6 - t, 0, 1) };
   return null;
@@ -2446,6 +2570,67 @@ function drawOrbitHint(f, s) {
     drawText(ctx, c.name, x + c.chip / 2, 685.5, { size: c.key === "kit" ? 22 : 15, weight: 900, color: "#0c1220", align: "center" });
     drawText(ctx, c.label, x + c.chip + 10, 685.5, { size: 17, weight: 800, color: "#ffffff", spacing: 1 });
     x += c.width + gap;
+  }
+  ctx.restore();
+}
+
+/** Linked shields: a crackling beam between the two ships and, at its middle, a ring that fills
+ *  as the pair keeps holding. Full, it blasts (the ring then shows the pair resting). */
+function drawLinks(f, s) {
+  const { ctx } = f, ships = new Map(s.ships.map((p) => [p.id, p]));
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const l of s.links || []) {
+    const a = ships.get(l.a), b = ships.get(l.b);
+    if (!a || !b) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, k = l.resting ? 0.35 : 0.6 + 0.4 * (l.charge || 0);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = rgba("#6fe3ff", 0.25 * k);
+    ctx.lineWidth = 14;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.strokeStyle = rgba("#e8fbff", 0.9 * k);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y);
+    for (let i = 1; i < 12; i++) {const u = i / 12, jag = Math.sin(f.time * 40 + i * 2.3) * 5 * k; ctx.lineTo(a.x + dx * u + nx * jag, a.y + dy * u + ny * jag);}
+    ctx.lineTo(b.x, b.y); ctx.stroke();
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(6,14,26,0.9)";
+    ctx.beginPath(); ctx.arc(mx, my, 25, 0, TAU); ctx.fill();
+    ctx.strokeStyle = "rgba(111,227,255,0.3)"; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(mx, my, 19, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = l.resting ? "#5b6b80" : "#9ff0ff";
+    ctx.beginPath(); ctx.arc(mx, my, 19, -Math.PI / 2, -Math.PI / 2 + TAU * (l.resting ? 1 : l.charge || 0)); ctx.stroke();
+    drawText(ctx, l.resting ? "…" : "LINK", mx, my + 1, { size: 10, weight: 900, color: l.resting ? "#8796ab" : "#dff8ff", align: "center" });
+    if (!l.resting && (l.charge || 0) > 0.05) {
+      // The blast's reach, faint, so the pair can see what it will catch.
+      ctx.setLineDash([6, 10]);
+      ctx.strokeStyle = rgba("#9ff0ff", 0.15 + 0.35 * l.charge); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, my, 210, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.globalCompositeOperation = "lighter";
+  }
+  ctx.restore();
+}
+/** A perfect parry, a reactor save or a link blast: a ring and a few words where it happened. */
+function drawCallouts(f, s) {
+  const { ctx } = f;
+  ctx.save();
+  for (const c of s.callouts || []) {
+    const k = clamp(1 - c.life / 1.1, 0, 1), fade = clamp(c.life / 0.4, 0, 1);
+    if (c.kind === "blast") {
+      ctx.globalAlpha = fade * 0.9;
+      ctx.strokeStyle = "#bff4ff"; ctx.lineWidth = 10 * (1 - k) + 2;
+      ctx.beginPath(); ctx.arc(c.x, c.y, (c.radius || 210) * ease.out(clamp(k * 2.4, 0, 1)), 0, TAU); ctx.stroke();
+    } else {
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = "#ffd36b"; ctx.lineWidth = 5 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 10 + 40 * ease.out(clamp(k * 3, 0, 1)), 0, TAU); ctx.stroke();
+    }
+    const label = c.kind === "blast" ? (c.count ? `LINK BLAST x${c.count}` : "LINK BLAST") : c.kind === "save" ? "REACTOR SAVE!" : "PERFECT PARRY";
+    ctx.globalAlpha = fade;
+    drawText(ctx, label, clamp(c.x, 90, 870), clamp(c.y - 34 - k * 26, 30, 610), { size: c.kind === "blast" ? 24 : 20, weight: 900, color: c.kind === "blast" ? "#bff4ff" : "#ffd36b", align: "center", stroke: "rgba(4,8,18,0.92)", strokeWidth: 5 });
   }
   ctx.restore();
 }
@@ -2493,7 +2678,7 @@ function drawArena(f, s) {
   s.ships.forEach((p, i) => {
     if (p.hp > 0 && !(p.respawn > 0)) {
       drawShip(f, p, s);
-      if (p.shield && !over) drawShield(f, p, f.time + i);
+      if (p.shield && !over) drawShield(f, p, f.time + i, s.time ?? null);
     } else if (p.respawn > 0 && !over) {
       // Return beacon beside the reactor.
       const a = -Math.PI / 2 + (i / Math.max(1, s.ships.length)) * TAU;
@@ -2511,7 +2696,9 @@ function drawArena(f, s) {
     }
   });
   if (!over) drawBolts(f, s.bolts || []);
+  if (!over) drawLinks(f, s);
   f.layer("air");
+  if (!over) drawCallouts(f, s);
   // Name tags and hull pips; a tag that would cover another one moves up a line.
   if (!over) {
     const placed = [];
@@ -2537,7 +2724,7 @@ function drawArena(f, s) {
     const keys = orbitKeys(s);
     drawResults(f, {
       title,
-      subtitle: r.won ? `All ${s.maxWaves} waves cleared` : `Lost on wave ${r.wave ?? s.wave} of ${s.maxWaves}`,
+      subtitle: (r.won ? `All ${s.maxWaves} waves cleared` : `Lost on wave ${r.wave ?? s.wave} of ${s.maxWaves}`) + ` · ${r.parries || 0} perfect ${r.parries === 1 ? "parry" : "parries"} · ${r.blasts || 0} link ${r.blasts === 1 ? "blast" : "blasts"}`,
       accent: r.won ? "#7dffd4" : "#ff7b7b",
       rows,
       podium: true,
@@ -3255,6 +3442,16 @@ function countBadge(ctx, x, y, n, hot, t) {
   ctx.stroke();
   drawText(ctx, String(n), x, y + 1, { size: 20, weight: 900, color: "#ffffff", align: "center", family: FONTS.display });
 }
+/** How many times a player was questioned today: a violet "?" plate. */
+function questionBadge(ctx, x, y, n) {
+  ctx.fillStyle = "rgba(24,14,40,0.9)";
+  roundRect(ctx, x - 26, y - 14, 52, 28, 14);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(185,162,255,0.7)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  drawText(ctx, n > 1 ? `?×${n}` : "?", x, y + 1, { size: 17, weight: 900, color: "#d9ccff", align: "center" });
+}
 function eyeBadge(ctx, x, y, n) {
   ctx.fillStyle = "rgba(14,10,24,0.88)";
   roundRect(ctx, x - 30, y - 15, 60, 30, 15);
@@ -3411,7 +3608,23 @@ function drawVampire(f, s) {
     }
     if (s.phase === "day" && tally[p.id]) countBadge(ctx, x + 40, y - 38, tally[p.id], lead === p.id, t);
     if (s.phase === "day" && s.watched?.[p.id] && alive.has(p.id)) eyeBadge(ctx, x - 44, y - 40, s.watched[p.id]);
+    const asked = s.phase === "day" ? (s.questions || []).filter((x) => x.target === p.id).length : 0;
+    if (asked && alive.has(p.id)) questionBadge(ctx, x - 62, y + 8, asked);
   });
+  // A question just asked: a dashed line from the asker to the one questioned.
+  for (const qn of s.phase === "day" ? s.questions || [] : []) {
+    const age = (s.time ?? 0) - qn.at;
+    if (!(age >= 0 && age < 3) || !index.has(qn.by) || !index.has(qn.target)) continue;
+    const [ax, ay] = seat(qn.by), [bx, by] = seat(qn.target);
+    ctx.save();
+    ctx.globalAlpha = clamp((3 - age) / 0.6, 0, 1);
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = -age * 40;
+    ctx.strokeStyle = "#b9a2ff";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.restore();
+  }
   f.layer("air");
   ctx.restore();
 
@@ -3423,7 +3636,8 @@ function drawVampire(f, s) {
     if (s.phase === "day") {
       title = s.lastCall ? "EVERYONE HAS POINTED" : `DAY ${s.round}`;
       const eyes = Object.keys(s.watched || {}).length && f.phaseAge !== Infinity && f.phaseAge < 7.5;
-      sub = s.lastCall ? "Switch now or never" : lead ? `${s.players[index.get(lead)].name} is out at sundown unless you switch` : eyes ? "The eyes show who was watched last night" : "Point at your suspect on your phone";
+      const fresh = (s.questions || []).findLast((x) => (s.time ?? 0) - x.at < 4);
+      sub = s.lastCall ? "Switch now or never" : lead ? `${s.players[index.get(lead)].name} is out at sundown unless you switch` : fresh ? `${s.players[index.get(fresh.by)]?.name} questioned ${s.players[index.get(fresh.target)]?.name}` : eyes ? "The eyes show who was watched last night" : "Point at your suspect, or ASK someone a question";
       if (lead && !s.lastCall) subColor = "#ffb3b3";
     } else if (s.phase === "night") {
       title = `NIGHT ${s.round}`;
@@ -3558,7 +3772,7 @@ function drawVampire(f, s) {
     const vamp = s.players.find((p) => p.id === s.result?.vampire)?.name || "The vampire";
     const reason = village ? `${vamp} was the vampire. Well found!` : s.result?.reason === "survived" ? `${vamp} outlasted five nights.` : s.result?.reason === "people-out" ? `${vamp} took the last of you.` : `${vamp} now rules the table.`;
     drawText(ctx, reason, 640, 392, { size: 22, weight: 400, italic: true, color: "#ead8c0", align: "center", family: FONTS.serif, alpha: p });
-    drawText(ctx, "Play again from your phone", 640, 428, { size: 16, weight: 600, color: "#b9a99f", align: "center", alpha: clamp((f.phaseAge - 2) / 0.6, 0, 1) || (f.phaseAge === Infinity ? 1 : 0) });
+    drawText(ctx, "Play again from your phone", 640, 428, { size: 18, weight: 700, color: "#e0d2c6", align: "center", alpha: clamp((f.phaseAge - 2) / 0.6, 0, 1) || (f.phaseAge === Infinity ? 1 : 0) });
   }
   f.layer("top");
 }
@@ -4077,6 +4291,14 @@ function drawDrawing(f, s) {
     ctx.fill();
     drawText(ctx, p.name, -w / 2 + 20, -rowH * 0.16, { size: 17, weight: 800, color: "#ffffff", maxWidth: w - 64 });
     drawText(ctx, isArtist && s.phase !== "reveal" ? "drawing" : `${p.score || 0} pts`, -w / 2 + 20, rowH * 0.22, { size: 14, weight: 700, color: isArtist ? "#f2c14e" : "#d8cba9" });
+    if (s.phase === "play" && (s.lensUsed || []).includes(p.id)) {
+      // Used the lens this round: a small blue lens beside the score.
+      const lx = -w / 2 + 92, ly = rowH * 0.22;
+      ctx.strokeStyle = "#7fb0f0"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(lx, ly - 1, 6, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lx + 4.5, ly + 3.5); ctx.lineTo(lx + 9, ly + 8); ctx.stroke();
+      drawText(ctx, "lens", lx + 14, ly, { size: 13, weight: 800, color: "#7fb0f0" });
+    }
     if (isArtist) penIcon(ctx, w / 2 - 20, 0, 20);
     else if (got) checkIcon(ctx, w / 2 - 20, 0, 10);
     const earned = s.phase === "reveal" ? s.earned?.[p.id] : 0;
@@ -4114,7 +4336,7 @@ function drawInkChatter(f, s) {
   }
   list.forEach((c, i) => {
     const x = 18, w = 186, y = 130 + i * 76, fresh = clamp(f.since(`said:${c.n}`) / 0.25, 0, 1);
-    const color = c.ok ? "#2f8a55" : c.close ? "#c98a12" : "#d24a3a";
+    const color = c.lens ? "#417ac5" : c.ok ? "#2f8a55" : c.close ? "#c98a12" : "#d24a3a";
     ctx.save();
     ctx.globalAlpha = 0.55 + 0.45 * (i + 1) / list.length;
     ctx.translate(-(1 - ease.out(fresh)) * 40, 0);
@@ -4126,8 +4348,8 @@ function drawInkChatter(f, s) {
     ctx.lineTo(x + w, y + 42);
     ctx.fill();
     drawText(ctx, c.name, x + 14, y + 19, { size: 14, weight: 900, color: "#6b5b45", maxWidth: w - 28 });
-    const said = c.ok ? "got it!" : c.close ? "is close!" : `${c.text}?`;
-    drawText(ctx, said, x + 14, y + 45, { size: 22, weight: 900, color, maxWidth: w - 28, family: FONTS.display });
+    const said = c.lens ? "used the lens −6 s" : c.ok ? "got it!" : c.close ? "is close!" : `${c.text}?`;
+    drawText(ctx, said, x + 14, y + 45, { size: c.lens ? 17 : 22, weight: 900, color, maxWidth: w - 28, family: FONTS.display });
     ctx.restore();
   });
 }
@@ -4215,7 +4437,7 @@ function drawInkEnd(f, s) {
     drawText(ctx, row.name, x + 40, y + 1, { size: 16, weight: 800, color: "#ffffff", maxWidth: chip - 104 });
     drawText(ctx, String(row.score || 0), x + chip - 18, y + 1, { size: 16, weight: 900, color: "#f2c14e", align: "right" });
   });
-  drawText(ctx, "Play again from your phone", 640, 700, { size: 15, weight: 600, color: "#b9b3c4", align: "center", alpha: clamp((age - 1.5) / 0.6, 0, 1) || (age === Infinity ? 1 : 0) });
+  drawText(ctx, "Play again from your phone", 640, 700, { size: 18, weight: 700, color: "#e4dfd2", align: "center", alpha: clamp((age - 1.5) / 0.6, 0, 1) || (age === Infinity ? 1 : 0) });
   ctx.restore();
   f.layer("top");
 }
@@ -4669,6 +4891,34 @@ function drawVault(f, s) {
         ctx.fill();
         ctx.restore();
       }
+      if (s.phase === "play" && s.scan?.lock === s.locks && s.scan.index === i) {
+        // The scanned dial: a gold frame and its true digit on a tag above it, for the whole lock.
+        const dx = VAULT.x + (i - 1.5) * DIAL_GAP, age = (s.time ?? 0) - s.scan.at, pop = clamp(1 - age / 0.5, 0, 1);
+        ctx.save();
+        ctx.strokeStyle = "#e8c547";
+        ctx.lineWidth = 4 + 4 * pop;
+        roundRect(ctx, dx - DIAL_W / 2 - 6, VAULT.y - DIAL_H / 2 - 6, DIAL_W + 12, DIAL_H + 12, 10);
+        ctx.stroke();
+        if (pop > 0) drawGlow(ctx, dx, VAULT.y, 90, "#ffd166", pop);
+        ctx.fillStyle = "#e8c547";
+        roundRect(ctx, dx - 44, VAULT.y - DIAL_H / 2 - 40, 88, 26, 8);
+        ctx.fill();
+        drawText(ctx, `SCAN ${s.scan.digit}`, dx, VAULT.y - DIAL_H / 2 - 26, { size: 16, weight: 900, color: "#1a1406", align: "center" });
+        ctx.restore();
+      }
+    }
+    if (s.phase === "play") {
+      // What a SCAN costs, or which dial it read, on a plate under the dials.
+      const used = s.scan?.lock === s.locks, last = (s.alarms || 0) + 1 >= (s.maxAlarms || 5);
+      const label = used ? `${s.scan.name} scanned dial ${s.scan.index + 1}` : last ? "No SCAN: one more alarm seals the vault" : "SCAN a dial: its digit, for 1 alarm and 10 s";
+      ctx.save();
+      ctx.font = `800 15px ${FONTS.ui}`;
+      const w = ctx.measureText(label).width + 30;
+      ctx.fillStyle = "rgba(8,10,14,0.82)";
+      roundRect(ctx, VAULT.x - w / 2, VAULT.y + 104, w, 28, 14);
+      ctx.fill();
+      drawText(ctx, label, VAULT.x, VAULT.y + 118, { size: 15, weight: 800, color: used ? "#e8c547" : last ? "#ff8a7a" : "#d6dde6", align: "center" });
+      ctx.restore();
     }
   } else {
     ctx.fillStyle = "#06120f";
@@ -4750,7 +5000,7 @@ function drawVault(f, s) {
   // Left: the alarm lamps. Right: the crew and the kind of clue each person holds.
   const alarms = s.alarms || 0, maxAlarms = s.maxAlarms || 5;
   cachedPanel(f, 30, 140, 268, 150, { fill: "rgba(12,15,19,0.88)", accent: "#ff5a4a" });
-  caps(ctx, "WRONG CODES", 52, 168, "#ff8a7a", 15);
+  caps(ctx, "ALARMS", 52, 168, "#ff8a7a", 15);
   drawText(ctx, `${alarms} / ${maxAlarms}`, 276, 168, { size: 18, weight: 900, color: "#ffffff", align: "right" });
   for (let i = 0; i < maxAlarms; i++) {
     const bx = 64 + i * 50, by = 214;
@@ -4766,7 +5016,7 @@ function drawVault(f, s) {
     ctx.fill();
     if (lit) drawGlow(ctx, bx, by, newest ? 60 : 36, "#ff3b30", newest ? 0.6 + 0.4 * Math.sin(t * 14) : 0.4);
   }
-  drawText(ctx, alarms >= maxAlarms - 1 && s.phase !== "end" ? "ONE MORE AND IT'S OVER" : "Each wrong code costs 5 s", 52, 264, { size: 16, weight: alarms >= maxAlarms - 1 ? 900 : 600, color: alarms >= maxAlarms - 1 ? "#ff6b5b" : "#c5cdd6" });
+  drawText(ctx, alarms >= maxAlarms - 1 && s.phase !== "end" ? "ONE MORE AND IT'S OVER" : "Wrong code −5 s · SCAN −10 s", 52, 264, { size: 16, weight: alarms >= maxAlarms - 1 ? 900 : 600, color: alarms >= maxAlarms - 1 ? "#ff6b5b" : "#c5cdd6" });
 
   const crew = s.players || [], local = new Map((s.localClues || []).map((c) => [c.id, c]));
   const rowH = (id) => (local.has(id) ? 92 : 44);
@@ -4820,25 +5070,41 @@ function drawVault(f, s) {
       drawGlow(ctx, 640, 590, 360, "#ffc94a", 0.25);
       bigText(ctx, "VAULT OPEN", 640, 600, 76, "#ffd36b", { edge: "#6b4308" });
       drawText(ctx, `${r.locks}/${r.goal} locks · ${r.remaining ?? Math.round(s.timer || 0)} s to spare`, 640, 646, { size: 22, weight: 800, color: "#ffffff", align: "center", shadow: {} });
+      vaultAgain(ctx, f.phaseAge === Infinity ? 1 : clamp((f.phaseAge - 2) / 0.6, 0, 1));
       ctx.restore();
     } else {
-      drawResults(f, {
-        title: r.reason === "alarm" ? "TOO MANY WRONG CODES" : "TIME'S UP",
-        subtitle: r.reason === "alarm" ? "The alarm brought the guards" : "Time ran out before you opened the vault",
-        note: "Play again from your phone",
-        accent: "#ff6b5b",
-        stats: [
-          { label: "LOCKS OPEN", value: `${r.locks ?? s.locks}/${r.goal ?? goal}`, color: "#7dffb2" },
-          { label: "ALARMS", value: `${s.alarms || 0}/${s.maxAlarms || 5}`, color: "#ff6b5b" },
-        ],
-        statsY: 300,
-        dim: 0.55,
-      });
+      // The door stays shut on screen; the verdict sits under it, where VAULT OPEN would.
+      const p = f.phaseAge === Infinity ? 1 : ease.out(clamp((f.phaseAge - 0.4) / 0.6, 0, 1));
+      ctx.save();
+      ctx.globalAlpha = p;
+      const band = ctx.createLinearGradient(0, 500, 0, SCREEN_H);
+      band.addColorStop(0, "rgba(10,4,4,0)");
+      band.addColorStop(0.35, "rgba(10,4,4,0.86)");
+      band.addColorStop(1, "rgba(10,4,4,0.94)");
+      ctx.fillStyle = band;
+      ctx.fillRect(0, 500, SCREEN_W, SCREEN_H - 500);
+      drawGlow(ctx, 640, 590, 360, "#ff3b30", 0.2);
+      bigText(ctx, r.reason === "alarm" ? "TOO MANY WRONG CODES" : "TIME'S UP", 640, 596, r.reason === "alarm" ? 60 : 76, "#ff7a6b", { edge: "#5a0d08" });
+      const opened = `${r.locks ?? s.locks}/${r.goal ?? goal} locks open`;
+      drawText(ctx, r.reason === "alarm" ? `${opened} · the alarm brought the guards` : `${opened} · the clock ran out`, 640, 646, { size: 22, weight: 800, color: "#ffffff", align: "center", shadow: {} });
+      vaultAgain(ctx, f.phaseAge === Infinity ? 1 : clamp((f.phaseAge - 1.4) / 0.6, 0, 1));
+      ctx.restore();
     }
   }
   f.layer("top");
 }
 RENDERERS["signal-vault"] = drawVault;
+/** The retry line under a finished vault, on its own dark plate so it reads over the door. */
+function vaultAgain(ctx, alpha) {
+  if (!(alpha > 0)) return;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = "rgba(8,10,12,0.88)";
+  roundRect(ctx, 640 - 160, 672, 320, 36, 18);
+  ctx.fill();
+  drawText(ctx, "Play again from your phone", 640, 691, { size: 18, weight: 800, color: "#ffffff", align: "center" });
+  ctx.restore();
+}
 
 /** MOON, STAR, BOLT and WAVE, as clean line icons centred on (x, y). */
 function drawGlyphIcon(ctx, name, x, y, r, color) {

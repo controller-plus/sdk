@@ -72,14 +72,17 @@ static int bounded_text(span value,char *out,size_t capacity,size_t maximum,int 
 static int numeric(span value,double*out){const char*p=value.start;double n=0,fraction=0.1;int sign=1,exponent=0,es=1;if(p<value.end&&*p=='-'){sign=-1;p++;}if(p>=value.end||!isdigit((unsigned char)*p))return 0;if(*p=='0'&&p+1<value.end&&isdigit((unsigned char)p[1]))return 0;while(p<value.end&&isdigit((unsigned char)*p))n=n*10+(*p++-'0');if(p<value.end&&*p=='.'){p++;if(p>=value.end||!isdigit((unsigned char)*p))return 0;while(p<value.end&&isdigit((unsigned char)*p)){n+=(*p++-'0')*fraction;fraction*=.1;}}if(p<value.end&&(*p=='e'||*p=='E')){p++;if(p<value.end&&(*p=='+'||*p=='-')){es=*p=='-'?-1:1;p++;}if(p>=value.end||!isdigit((unsigned char)*p))return 0;while(p<value.end&&isdigit((unsigned char)*p)){if(exponent>400)return 0;exponent=exponent*10+(*p++-'0');}}if(p!=value.end)return 0;n=sign*n*pow(10,exponent*es);if(!isfinite(n))return 0;*out=n;return 1;}
 static int vector(span value,float*out,int count,float low,float high){const char*p=space(value.start,value.end);if(p>=value.end||*p++!='[')return 0;for(int i=0;i<count;i++){p=space(p,value.end);const char*end=skip(p,value.end,0);double n;if(!end||!numeric((span){p,end},&n)||n<low||n>high)return 0;out[i]=(float)n;p=space(end,value.end);if(p>=value.end)return 0;if(i<count-1){if(*p++!=',')return 0;}else if(*p++!=']')return 0;}return space(p,value.end)==value.end;}
 static int valid(const tr_state*s){if(!s)return 0;for(int i=0;i<4;i++)if(!isfinite(s->axes[i])||fabsf(s->axes[i])>1)return 0;for(int i=0;i<16;i++)if(!isfinite(s->buttons[i])||s->buttons[i]<0||s->buttons[i]>1)return 0;return 1;}
-int tr_button_edges_update(tr_button_edges *edges,const tr_state *state){
+int tr_button_edges_apply(tr_button_edges *edges,const tr_state *state,int recovered){
     if(!edges||!valid(state))return -1;
     uint16_t held=0;
     for(int i=0;i<16;i++)if(state->buttons[i]>=.5f){
         uint16_t bit=(uint16_t)(1u<<i);held|=bit;
-        if(!(edges->held&bit)&&edges->pending[i]<UINT32_MAX)edges->pending[i]++;
+        if(!recovered && !(edges->held&bit) && edges->pending[i]<UINT32_MAX)edges->pending[i]++;
     }
     edges->held=held;return 0;
+}
+int tr_button_edges_update(tr_button_edges *edges,const tr_state *state){
+    return tr_button_edges_apply(edges,state,0);
 }
 uint32_t tr_button_edges_take(tr_button_edges *edges,enum tr_button button){
     if(!edges||button<TR_SOUTH||button>TR_RIGHT)return 0;
@@ -267,7 +270,7 @@ static int event_name(const char *name){
     }
     return 1;
 }
-int tr_decode_event(const char *json,size_t length,tr_host_event *out){
+int tr_decode_event_with_recovery(const char *json,size_t length,tr_host_event *out,int *recovered){
     if(!out)return -1;
     span root,field;char type[32];double version;
     /* The complete JSON and its version are checked even for other frame types. */
@@ -276,9 +279,18 @@ int tr_decode_event(const char *json,size_t length,tr_host_event *out){
     /* A type name longer than any of ours is some other frame: skip it (0), as promised. */
     if(!text(field,type,sizeof(type)))return 0;
     tr_host_event event={0};
+    int restored=0;
     if(!strcmp(type,"device-input")||!strcmp(type,"device-left")){
         if(tr_decode_host_frame(json,length,&event.data.device)!=1)return -1;
         event.type=event.data.device.removed?TR_HOST_DEVICE_LEFT:TR_HOST_DEVICE_INPUT;
+        if(recovered && event.type==TR_HOST_DEVICE_INPUT){
+            const int found=member(root,"recovered",&field);
+            if(found<0)return -1;
+            if(found){
+                if(field.end-field.start==4 && !memcmp(field.start,"true",4))restored=1;
+                else if(field.end-field.start!=5 || memcmp(field.start,"false",5))return -1;
+            }
+        }
     }else if(!strcmp(type,"join-token")){
         if(tr_decode_invitation(json,length,&event.data.invitation)!=1)return -1;
         event.type=TR_HOST_INVITATION;
@@ -321,7 +333,12 @@ int tr_decode_event(const char *json,size_t length,tr_host_event *out){
             }
         }
     }else return 0;
-    *out=event;return 1;
+    *out=event;
+    if(recovered)*recovered=restored;
+    return 1;
+}
+int tr_decode_event(const char *json,size_t length,tr_host_event *out){
+    return tr_decode_event_with_recovery(json,length,out,NULL);
 }
 const tr_player *tr_roster_find(const tr_roster *roster,const char *id){
     if(!roster||!id||!id[0]||roster->count>TR_MAX_DEVICES)return NULL;

@@ -3,7 +3,7 @@ import {base, buttonEdges, clamp, connectGame, inputFor, movement, phoneCue} fro
 import {multiplyQuaternion, remoteSwing, createRemoteHand, updateRemoteHand, centerRemoteHand, remoteCentre, rotateVector} from '../../src/remote.mjs';
 import {createRacketRenderer} from './racket-scene.mjs';
 import {sceneOrientation, handleAngles, headPosition, wristPosition, sceneHand, sceneVelocity, feedPose, HOLD_HINT, HAND_HINT, HEAD_HEIGHT, SCENE_SCALE} from './racket-pose.mjs';
-import {assistRacket, arrival, measuredHead, fly, faceAngles, lift, wallAim, wallShot, wallReturn, targetAt, ASSIST, COURT} from './racket-assist.mjs';
+import {assistRacket, arrival, measuredHead, fly, faceAngles, lift, wallAim, wallShot, wallReturn, targetAt, chainMultiplier, LIT_POINTS, ASSIST, COURT} from './racket-assist.mjs';
 import {sweptContact, poseAt, POSE_DELAY} from './racket-contact.mjs';
 
 export const definition = {
@@ -25,6 +25,7 @@ const validVector = v => Array.isArray(v) && v.length === 3 && [0,1,2].every(i =
 const frameKey = input => JSON.stringify([input.axes, input.motion?.orientation]);
 const directions = {forehand: 'Forehand', backhand: 'Backhand', overhead: 'Overhead', underhand: 'Underhand'};
 const DEG = Math.PI / 180;
+export {chainMultiplier, LIT_POINTS};
 
 export function create(players, seed, options = {}) {
   if (players.length !== 1) throw new Error('Choose one player.');
@@ -33,7 +34,7 @@ export function create(players, seed, options = {}) {
     ready:['gamepad','keyboard'].includes(options.mode), centre:{centred:false}, offCentreSince:null, assistOffset:[0,0,0], phase: 'play', countdown: 0, mode: ['gamepad', 'keyboard'].includes(options.mode) ? options.mode : 'remote',
     paused: false, connected: true, machine: true, nextFeed: 1.1, feedId: 0, hitId: 0, feedSide: 'forehand', nextSide: 'forehand',
     ball: null, trail: [], lastHit: null, lastSwing: null,
-    score: 0, rally: 0, best: 0, streak: 0, lit: 1, wallHit: null, outcome: null,
+    score: 0, rally: 0, best: 0, streak: 0, bestChain: 0, lit: 1, wallHit: null, outcome: null,
     face: [0, 0], aimFace: [0, 0], aimBase: null, aimPoint: [0, 2.1], aimTarget: 1, aimFault: null,
     aim: [0, 0], orientation: [...IDENTITY], angles: [0, 0, 0],
     motion: {tilt: 'off', receiving: false}, angularSpeed: 0, keys: [],
@@ -224,7 +225,7 @@ function strike(s, point, {normal, headVelocity = [0, 0, 0], source = 'motion', 
 }
 function endRally(g, kind) {
   const s = g.public;
-  s.outcome = {kind, at: s.time, rally: s.rally}; s.rally = 0; s.streak = 0;
+  s.outcome = {kind, at: s.time, rally: s.rally, chain: s.streak}; s.rally = 0; s.streak = 0;
   if (s.ball) {s.ball.phase = 'dead'; s.ball.deadAt = s.time;}
   s.nextFeed = Math.min(s.nextFeed, 1.25);
   if (kind !== 'MISS') phoneCue(g, s.players[0].id, 'game.warning', {low: .25, high: 0, durationMs: 90});
@@ -233,16 +234,21 @@ function endRally(g, kind) {
 /** The ball met the wall: score it, light the next target, and send it back to be met. */
 function wallHit(g) {
   const s = g.public, b = s.ball, id = s.players[0].id, found = targetAt(b.x, b.y), wasLit = found.target >= 0 && found.target === s.lit;
+  // The lit target chain: every lit target in a row multiplies the next one, up to x4. Any other
+  // spot on the wall is safe (the rally goes on) but ends the chain; the light moves after each hit.
+  const broken = !wasLit && s.streak >= 2 ? s.streak : 0;
+  if (wasLit) s.streak++; else s.streak = 0;
+  const chain = wasLit ? chainMultiplier(s.streak) : 1;
   let points = 1;
-  if (found.target >= 0) points = (wasLit ? 5 : 3) * (found.bull ? 2 : 1);
+  if (found.target >= 0) points = (wasLit ? LIT_POINTS * chain : 3) * (found.bull ? 2 : 1);
   s.rally++; s.best = Math.max(s.best, s.rally); s.score += points;
+  s.bestChain = Math.max(s.bestChain || 0, s.streak);
   if (wasLit) {
-    s.streak++;
     const others = [0, 1, 2].filter(i => i !== s.lit); s.lit = others[Math.floor(g.rng() * others.length) % others.length];
   }
-  s.wallHit = {at: s.time, x: b.x, y: b.y, target: found.target, bull: found.bull, lit: wasLit, points};
+  s.wallHit = {at: s.time, x: b.x, y: b.y, target: found.target, bull: found.bull, lit: wasLit, points, chain, broken};
   if (found.target >= 0) phoneCue(g, id, found.bull ? 'game.unlock' : 'game.pickup', {low: wasLit ? .55 : .3, high: found.bull ? .8 : .45, durationMs: found.bull ? 150 : 90});
-  say(g, found.target < 0 ? `Rally ${s.rally}` : `${found.bull ? 'Bullseye' : wasLit ? 'Lit target' : 'Target'} +${points} · rally ${s.rally}`);
+  say(g, found.target < 0 ? `Rally ${s.rally}` : `${found.bull ? 'Bullseye' : wasLit ? 'Lit target' : 'Target'}${chain > 1 ? ` · chain x${chain}` : ''} +${points} · rally ${s.rally}`);
   // Back over the net in one arc, into reach on the other side of the body. Pace rises with
   // the rally and with how hard the ball was hit, and stays within what can be met.
   s.feedSide = s.nextSide; s.nextSide = s.nextSide === 'forehand' ? 'backhand' : 'forehand';
@@ -341,7 +347,7 @@ export function view(g, id) {
   const recent=s.lastHit && s.time-s.lastHit.at<3 && !unavailable && !denied;
   const count=n=>String(n).length<=14?String(n):n.toExponential(2);
   const rally=`RALLY ${count(s.rally)}`,score=`SCORE ${count(s.score)}`,tally=`${rally} ${score}`, fault=s.outcome && s.time-s.outcome.at<2.2 ? {NET:'INTO THE NET',WIDE:'WIDE',LONG:'OVER THE WALL',MISS:'MISSED'}[s.outcome.kind] : null;
-  const struck=s.wallHit && s.time-s.wallHit.at<1.6 && s.wallHit.target>=0 ? `${s.wallHit.bull?'BULLSEYE':'TARGET'} +${s.wallHit.points}` : null;
+  const struck=s.wallHit && s.time-s.wallHit.at<1.6 && s.wallHit.target>=0 ? (s.wallHit.chain>1?`${s.wallHit.bull?'BULL':'LIT'} CHAIN X${s.wallHit.chain} +${s.wallHit.points}`:`${s.wallHit.bull?'BULLSEYE':'TARGET'} +${s.wallHit.points}`) : null;
   const side = (s.ball ? s.feedSide : s.nextSide).toUpperCase();
   const shot=recent?`${s.lastHit.shot.toUpperCase()} - POWER ${Math.round(s.lastHit.power*100)}`:'';
   const lcd = recent ? [fault || struck || (shot.length<=20?shot:s.lastHit.shot.toUpperCase()),...(tally.length<=20?[tally,fault?'TURN TO AIM':side]:[rally,score])] : guide ? ['TOP UP SCREEN TO YOU', 'FACE TV, TAP CENTER', on ? side : 'TAP MOTION ON PHONE'] : [on ? 'MOTION ON' : s.mode === 'remote' ? 'MOTION OFF' : s.mode === 'keyboard' ? 'KEYBOARD CONTROL' : 'STICK CONTROL',

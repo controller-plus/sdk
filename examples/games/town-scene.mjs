@@ -13,6 +13,7 @@ import {RULES, lineupTargets, cornerName} from './shooter.mjs';
 import {TOWN_RULES, boardMiddle, lookFrom} from './town-play.mjs';
 import {FOV, ASPECT, START, BUILDINGS, SPOTS, BOARD, SLOTS, TOWN_CRATE, TUMBLE, tumbleHeight, eyes, seeFrom} from './town.mjs';
 import {drawLineup} from './hold-picture.mjs';
+import {paintPrizeCrate, PRIZE_COLOURS} from './toy-art.mjs';
 
 const FONT = '"Avenir Next", "Trebuchet MS", sans-serif', SIGN = 'Rockwell, "Roboto Slab", Georgia, serif';
 const INK = '#3a2418', PAPER = '#fff8ea', MUTED = '#8a6a55', GOLD = '#ffd75e', DARK = '#2b1a12e8', RED = '#e2452f';
@@ -62,9 +63,9 @@ function paintOutlaw(c, w, h, look, mask = false) {
   shape(() => c.roundRect(w * .2, h * .9, w * .6, h * .085, 6), '#8d5f3d');
   // Arm and gun, behind the body.
   shape(() => {c.ellipse(w * .2, h * .6, w * .1, h * .045, -.5, 0, Math.PI * 2);}, poncho);
-  shape(() => c.roundRect(w * .03, h * .5, w * .16, h * .085, 8), '#5a5f66');
-  shape(() => c.arc(w * .08, h * .54, w * .055, 0, Math.PI * 2), '#3d4147', 5);
-  if (!mask) {c.beginPath(); c.arc(w * .08, h * .54, w * .028, 0, Math.PI * 2); c.fillStyle = '#111'; c.fill();}
+  shape(() => c.roundRect(w * .03, h * .5, w * .16, h * .085, 8), '#f28a2e');
+  shape(() => c.arc(w * .08, h * .54, w * .055, 0, Math.PI * 2), '#ffd24a', 5);
+  if (!mask) {c.beginPath(); c.arc(w * .08, h * .54, w * .028, 0, Math.PI * 2); c.fillStyle = '#d9a066'; c.fill();}
   // The body: a poncho with a zigzag band, and the bullseye.
   shape(() => c.ellipse(w * .53, h * .66, w * .36, h * .23, 0, 0, Math.PI * 2), poncho);
   if (!mask) {
@@ -332,14 +333,8 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
     for (let x = -9.6; x <= 9.61; x += 2.4) box(scene, darkWood, [x, .5, 11.4], [.12, 1, .12]);
     for (const y of [.45, .85]) box(scene, wood, [0, y, 11.4], [19.4, .07, .05]);
   }
-  // The gatling gun's ammunition crate, stencilled, by the store's porch. It stands until it is shot.
-  const crateArt = painted(256, 168, (c, w, h) => {
-    c.fillStyle = '#727d48'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#58623a'; c.lineWidth = 3; for (const y of [h / 3, 2 * h / 3]) {c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();}
-    c.strokeStyle = '#3f4728'; c.lineWidth = 16; c.strokeRect(8, 8, w - 16, h - 16);
-    c.fillStyle = '#f3e6c8'; c.font = `800 46px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GATLING', w / 2, h * .36);
-    for (let i = 0; i < 5; i++) {const x = w / 2 + (i - 2) * 32, y = h * .72; c.fillStyle = '#e9b949'; c.beginPath(); c.roundRect(x - 8, y - 18, 16, 34, 4); c.fill(); c.fillStyle = '#b8862d'; c.beginPath(); c.moveTo(x - 8, y - 18); c.lineTo(x, y - 34); c.lineTo(x + 8, y - 18); c.fill();}
-  });
+  // The prize crate of the 200-shot toy, by the store's porch (toy-art.mjs). It stands until it is shot.
+  const crateArt = painted(256, 168, (c, w, h) => paintPrizeCrate(c, w, h, FONT));
   const crate = new T.Group(); crate.position.set(TOWN_CRATE.x, TOWN_CRATE.y, TOWN_CRATE.z); crate.visible = false; scene.add(crate);
   box(crate, mat('#ffffff', {map: crateArt}), [0, 0, 0], TOWN_CRATE.half.map(n => n * 2)); crate.rotation.y = Math.PI / 2;
   let crateSize = 0, unlockedAt = -10;
@@ -428,38 +423,38 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
   const tracerMaterial = basic('#fff0c0', {transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending});
   const tracer = mesh(scene, geo(new T.CylinderGeometry(.008, .008, 1, 6)), tracerMaterial, [0, 0, 0], [1, 1, 1], false);
 
-  // The gun in the hand: the ranger's teal sleeve and cream glove round a six-shooter, or the
-  // gatling gun once its crate is shot. It leans towards the crosshair and drifts a little after
-  // it, as a light gun's does in the arcade games; it never swings round to point at the corner.
+  // The blaster: a chunky toy in bright colours at the bottom right, its handle running off the
+  // foot of the screen (no hand or sleeve is drawn), or the spinning toy drum once its crate is
+  // shot. It leans towards the crosshair and drifts a little after it, as a light gun's does in
+  // the arcade games; it never swings round to point at the corner.
   held.add(new T.HemisphereLight('#fff0d8', '#8a6a50', 1.9));
   const handLight = new T.DirectionalLight('#ffe2b8', 2.6); handLight.position.set(-.6, 1, .9); camera.add(handLight); camera.add(handLight.target); handLight.target.position.set(.3, -.3, -1);
   const rig = new T.Group(); camera.add(rig);
   const arm = new T.Group(); arm.position.set(.25, -.24, -.52); rig.add(arm);
-  const coat = mat('#3f9c94', {roughness: .62}), cuff = mat('#f3e2c0', {roughness: .8}), glove = mat('#fff0ce', {roughness: .7}), steel = mat('#9aa1ab', {metalness: .25, roughness: .38}), dark = mat('#3d4047', {metalness: .2, roughness: .5}), grip = mat('#8a5432', {roughness: .65}), brass = mat('#e9b949', {metalness: .7, roughness: .3});
-  for (const m of [coat, cuff, glove, steel, dark, grip, brass]) m.fog = false;
-  // The sleeve comes in from the bottom right corner; the cuff and the glove hold the grip.
-  rod(arm, coat, [.2, -.3, .34], [.03, -.08, .05], .072, 16); mesh(arm, ball, coat, [.2, -.3, .34], [.072, .072, .072]);
-  mesh(arm, geo(new T.CylinderGeometry(.078, .07, .045, 18)), cuff, [.04, -.09, .06]).rotation.set(.9, 0, .55);
-  const revolver = new T.Group(); arm.add(revolver);
-  box(revolver, grip, [0, -.064, .03], [.036, .11, .052]).rotation.x = .38;
-  mesh(revolver, ball, glove, [.003, -.055, .028], [.052, .06, .062]);
-  for (let i = 0; i < 3; i++) mesh(revolver, ball, glove, [-.004, -.04 - i * .026, -.022 + i * .006], [.03, .016, .022]);
-  box(revolver, steel, [0, 0, -.02], [.042, .056, .1]);
-  const drum = mesh(revolver, geo(new T.CylinderGeometry(.034, .034, .07, 6)), steel, [0, .008, -.058]); drum.rotation.x = Math.PI / 2;
-  for (let i = 0; i < 6; i++) {const a = i * Math.PI / 3; mesh(revolver, geo(new T.CylinderGeometry(.006, .006, .072, 6)), dark, [Math.cos(a) * .026, .008 + Math.sin(a) * .026, -.058]).rotation.x = Math.PI / 2;}
-  mesh(revolver, geo(new T.CylinderGeometry(.014, .015, .15, 12)), steel, [0, .024, -.16]).rotation.x = Math.PI / 2;
-  mesh(revolver, geo(new T.CylinderGeometry(.0075, .0075, .152, 8)), dark, [0, .024, -.161]).rotation.x = Math.PI / 2;
-  box(revolver, steel, [0, .043, -.228], [.007, .014, .012]); box(revolver, dark, [0, .036, .03], [.014, .03, .024]).rotation.x = -.5;
-  mesh(revolver, geo(new T.TorusGeometry(.02, .004, 6, 14, Math.PI)), steel, [0, -.03, -.02]).rotation.set(0, Math.PI / 2, Math.PI);
-  mesh(revolver, ball, glove, [-.024, .016, -.004], [.016, .017, .042]).rotation.set(-.15, -.25, 0);
-  mesh(revolver, ball, brass, [0, .008, -.094], [.012, .012, .004]);
+  const toy = (color, roughness = .5) => {const m = mat(color, {roughness}); m.fog = false; return m;};
+  const teal = toy('#2fa3a8'), orange = toy('#f28a2e'), yellow = toy('#ffd24a', .45), cream = toy('#fff4dc', .6), berry = toy('#e2457a'), violet = toy('#7a5cd6');
+  const lying = (m, x = Math.PI / 2) => {m.rotation.x = x; return m;};
+  const blaster = new T.Group(); arm.add(blaster);
+  // The body, a rounded capsule along the line of fire, with a yellow fin and a star on its side.
+  lying(mesh(blaster, geo(new T.CapsuleGeometry(.036, .12, 6, 16)), teal, [0, .012, -.07]));
+  mesh(blaster, cube, yellow, [0, .052, -.07], [.014, .02, .11]);
+  for (const side of [-1, 1]) mesh(blaster, geo(new T.CylinderGeometry(.016, .016, .004, 5)), yellow, [side * .037, .014, -.06]).rotation.set(0, 0, Math.PI / 2);
+  // The handle, angled back and down past the foot of the screen, with a round trigger guard.
+  const handle = mesh(blaster, geo(new T.CapsuleGeometry(.026, .14, 6, 12)), orange, [0, -.085, .03]); handle.rotation.x = .38;
+  mesh(blaster, geo(new T.TorusGeometry(.022, .007, 8, 16)), orange, [0, -.04, -.035]).rotation.y = Math.PI / 2;
+  // A short wide muzzle with a bright orange tip, and the cork that pops out of it.
+  lying(mesh(blaster, geo(new T.CylinderGeometry(.03, .03, .07, 16)), cream, [0, .018, -.19]));
+  lying(mesh(blaster, geo(new T.TorusGeometry(.03, .011, 8, 20)), orange, [0, .018, -.226]), 0);
+  lying(mesh(blaster, geo(new T.CylinderGeometry(.017, .02, .03, 12)), toy('#d9a066', .8), [0, .018, -.222]));
   const gatlingGun = new T.Group(); gatlingGun.visible = false; arm.add(gatlingGun);
-  mesh(gatlingGun, geo(new T.CylinderGeometry(.06, .06, .2, 16)), steel, [0, 0, -.02]).rotation.x = Math.PI / 2;
-  box(gatlingGun, grip, [0, -.07, .06], [.035, .09, .05]); mesh(gatlingGun, ball, glove, [0, -.055, .06], [.05, .054, .058]);
-  const barrels = new T.Group(); barrels.position.set(0, 0, -.27); gatlingGun.add(barrels);
-  const barrelShape = geo(new T.CylinderGeometry(.013, .013, .36, 8));
-  for (let i = 0; i < 6; i++) {const a = i * Math.PI / 3; mesh(barrels, barrelShape, steel, [Math.cos(a) * .036, Math.sin(a) * .036, 0]).rotation.x = Math.PI / 2;}
-  mesh(barrels, geo(new T.TorusGeometry(.05, .008, 6, 18)), steel, [0, 0, -.12]);
+  // The 200-shot toy: a round violet drum with six coloured tubes that spin as it fires.
+  lying(mesh(gatlingGun, geo(new T.CylinderGeometry(.062, .062, .16, 20)), violet, [0, 0, -.02]));
+  lying(mesh(gatlingGun, geo(new T.TorusGeometry(.062, .012, 8, 24)), yellow, [0, 0, .06]), 0);
+  const drumHandle = mesh(gatlingGun, geo(new T.CapsuleGeometry(.026, .13, 6, 12)), orange, [0, -.09, .07]); drumHandle.rotation.x = .38;
+  const barrels = new T.Group(); barrels.position.set(0, 0, -.25); gatlingGun.add(barrels);
+  const barrelShape = geo(new T.CylinderGeometry(.016, .016, .3, 10)), tubes = [berry, yellow, teal, orange, cream, toy('#6cc46a')];
+  for (let i = 0; i < 6; i++) {const a = i * Math.PI / 3; lying(mesh(barrels, barrelShape, tubes[i], [Math.cos(a) * .036, Math.sin(a) * .036, 0]));}
+  lying(mesh(barrels, geo(new T.TorusGeometry(.054, .01, 8, 20)), yellow, [0, 0, -.13]), 0);
   const tip = new T.Object3D(); arm.add(tip);
   const flash = mesh(arm, ball, basic('#ffe9a8', {transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false}), [0, .02, -.3], [.05, .05, .05], false);
   const aimTurn = new T.Quaternion(), forward = new T.Vector3(0, 0, -1), wanted = new T.Vector3();
@@ -581,7 +576,7 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
       if (e.id <= lastEffect || !fresh || time - e.at >= .4) continue;
       if (e.type === 'shot') {
         if (e.gat) play('gat', (e.tracer ? 1.16 : .9) + random() * .16, .02); else play('gunshot');
-        if (e.surface === 'crate') {play('thunk', undefined, .02); burst(22, [e.x, e.y, e.z], () => ({vx: (random() - .5) * 3, vy: 1 + random() * 3, vz: (random() - .5) * 3, life: .6 + random() * .4, size: .02 + random() * .03, color: random() < .55 ? '#727d48' : random() < .5 ? '#e9b949' : '#3f4728', gravity: 7}));}
+        if (e.surface === 'crate') {play('thunk', undefined, .02); burst(22, [e.x, e.y, e.z], () => ({vx: (random() - .5) * 3, vy: 1 + random() * 3, vz: (random() - .5) * 3, life: .6 + random() * .4, size: .02 + random() * .03, color: PRIZE_COLOURS[Math.floor(random() * PRIZE_COLOURS.length)], gravity: 7}));}
         if (e.surface === 'wood') {play('thunk', undefined, .02); burst(9, [e.x, e.y, e.z], () => ({vx: (random() - .5) * 2.2, vy: random() * 2.4, vz: (random() - .5) * 2.2, life: .5 + random() * .3, size: .014 + random() * .016, color: random() < .5 ? '#a9764c' : '#6d482e', gravity: 7}));}
         if (e.surface === 'ground') {play('thud', undefined, .02); burst(12, [e.x, .04, e.z], () => ({vx: (random() - .5) * 1.3, vy: .5 + random() * 1.5, vz: (random() - .5) * 1.3, life: .6 + random() * .5, size: .04 + random() * .06, color: '#e6c79c', gravity: 1.6, drag: 2.4, puff: true}));}
       } else if (e.type === 'outlaw') {
@@ -634,9 +629,9 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
     // On a screen taller than 16:9 the view shows more above and below; the gun stays at its foot.
     const below = Math.tan(camera.fov * Math.PI / 360) / tan;
     arm.position.set(.25 + (aim[0] - .5) * .1 + Math.sin(stride * Math.PI * .5) * .012 * clamp(speed / 3, 0, 1), (-.24 - (aim[1] - .5) * .06 - Math.abs(bob) * .4 - (gat ? .03 : 0)) * below, -.52 + kick * .06);
-    revolver.rotation.x = kick * .38; gatlingGun.rotation.x = kick * .08;
-    revolver.visible = !gat; gatlingGun.visible = gat; if (gat) barrels.rotation.z += dt * (3 + 34 * (s.heat || 0));
-    tip.position.set(0, gat ? 0 : .024, gat ? -.47 : -.24);
+    blaster.rotation.x = kick * .38; gatlingGun.rotation.x = kick * .08;
+    blaster.visible = !gat; gatlingGun.visible = gat; if (gat) barrels.rotation.z += dt * (3 + 34 * (s.heat || 0));
+    tip.position.set(0, gat ? 0 : .018, gat ? -.41 : -.24);
     flash.position.copy(tip.position); flash.material.opacity = shotAge < .05 && live ? .95 * (1 - shotAge / .05) : 0; flash.scale.setScalar(.035 + .05 * clamp(shotAge / .05, 0, 1));
     rig.visible = !(lining && s.mode === 'remote' && s.motion?.receiving) && s.stage !== 'over';
     camera.updateMatrixWorld(true); tip.getWorldPosition(muzzle);

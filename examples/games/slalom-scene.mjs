@@ -140,6 +140,12 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
     after: kit.mat(new T.MeshStandardMaterial({color: '#bff3ff', emissive: '#45d8ff', emissiveIntensity: 1.1, roughness: .3})),
     later: kit.mat(new T.MeshStandardMaterial({color: '#9fb6ff', emissive: '#4b62d8', emissiveIntensity: .6, roughness: .4})),
   };
+  // The red dare rings beside some gold ones: bright when they are the pilot's next choice.
+  const dareMats = {
+    next: kit.mat(new T.MeshStandardMaterial({color: '#ff5470', emissive: '#ff1f4b', emissiveIntensity: 1.8, roughness: .3, metalness: .2})),
+    later: kit.mat(new T.MeshStandardMaterial({color: '#c4566a', emissive: '#8a1830', emissiveIntensity: .7, roughness: .4})),
+  };
+  const dareGeo = kit.geo(new T.TorusGeometry(1, .14, 10, 56)), dares = [];
   const haloMat = kit.mat(new T.MeshBasicMaterial({color: '#ffc23a', transparent: true, opacity: .2, blending: T.AdditiveBlending, depthWrite: false}));
   const rings = [], halo = new T.Mesh(haloGeo, haloMat); halo.visible = false; world.add(halo);
   const droneBodies = new T.InstancedMesh(kit.geo(new T.SphereGeometry(1, 14, 10)), kit.mat(new T.MeshStandardMaterial({color: '#ff6fbf', emissive: '#ff2a9a', emissiveIntensity: 1.2, roughness: .35})), 40);
@@ -190,11 +196,18 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
     // Rings: one mesh each, sized and turned to its gate.
     for (const r of rings) {world.remove(r);}
     rings.length = 0;
+    for (const d of dares) world.remove(d.mesh);
+    dares.length = 0;
     for (const g of s.gates) {
       const ring = new T.Mesh(ringGeo, ringMats.later);
       ring.position.set(-g.x, g.y, g.z); ring.scale.setScalar(g.r);
       ring.quaternion.setFromUnitVectors(zAxis, dir.set(-Math.sin(g.h), 0, Math.cos(g.h)));
       world.add(ring); rings.push(ring);
+      if (g.dare) {
+        const mesh = new T.Mesh(dareGeo, dareMats.later);
+        mesh.position.set(-g.dare.x, g.dare.y, g.dare.z); mesh.scale.setScalar(g.dare.r); mesh.quaternion.copy(ring.quaternion);
+        world.add(mesh); dares.push({mesh, i: g.i});
+      }
     }
     // A few high clouds catch the sunset.
     const alpha = clouds.userData.alpha.array;
@@ -257,13 +270,13 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
     shots.count = ns; shots.instanceMatrix.needsUpdate = true; if (shots.instanceColor) shots.instanceColor.needsUpdate = true;
     let nk = 0, nb = 0;
     for (const e of s.effects || []) {
-      const k = 1 - e.life / (e.kind === 'pass' || e.kind === 'miss' ? .8 : .7);
+      const k = 1 - e.life / (e.kind === 'pass' || e.kind === 'miss' || e.kind === 'dare' ? .8 : .7);
       if (s.phase === 'end') break;
-      if ((e.kind === 'pass' || e.kind === 'miss') && nb < bursts.length) {
+      if ((e.kind === 'pass' || e.kind === 'miss' || e.kind === 'dare') && nb < bursts.length) {
         const g = s.gates[e.gate], m = bursts[nb++];
-        m.visible = true; m.position.set(-e.x, e.y, e.z); m.scale.setScalar((g?.r || 24) * (1 + k * .7));
+        m.visible = true; m.position.set(-e.x, e.y, e.z); m.scale.setScalar((e.kind === 'dare' ? g?.dare?.r * 1.6 || 13 : g?.r || 24) * (1 + k * (e.kind === 'dare' ? 1.6 : .7)));
         m.quaternion.setFromUnitVectors(zAxis, dir.set(-Math.sin(g?.h || 0), 0, Math.cos(g?.h || 0)));
-        m.material.color.set(e.kind === 'pass' ? '#7dffb2' : '#ff5a5a'); m.material.opacity = (1 - k) * .7;
+        m.material.color.set(e.kind === 'pass' ? '#7dffb2' : e.kind === 'dare' ? '#ffd0dc' : '#ff5a5a'); m.material.opacity = (1 - k) * (e.kind === 'dare' ? .95 : .7);
       } else if ((e.kind === 'pop' || e.kind === 'scrape') && nk + 40 <= SPARKS) {
         const color = c3.set(e.kind === 'pop' ? '#ffb0e0' : '#ffb35c'), reach = (e.kind === 'pop' ? 22 : 8) * (1 - Math.exp(-k * 4)), fade = 1 - k;
         for (const [dx, dy, dz] of SPARK_DIRS) {
@@ -283,6 +296,7 @@ export function createRenderer({maxPixels = 1920 * 1080, sound = null} = {}) {
       const p = view.p;
       // This pilot's next ring glows gold, the one after it cyan; passed rings are gone.
       rings.forEach((ring, i) => {ring.visible = i >= p.next; ring.material = i === p.next ? ringMats.next : i === p.next + 1 ? ringMats.after : ringMats.later;});
+      for (const d of dares) {d.mesh.visible = d.i >= p.next; d.mesh.material = d.i === p.next ? dareMats.next : dareMats.later;}
       const next = s.gates[p.next];
       halo.visible = !!next && p.finished == null;
       if (next) {
@@ -365,7 +379,7 @@ function hud(ctx, s, p, vp, view, now, reduced, count) {
   else text(ctx, 'RINGS', vp.x + 32 * k, vp.y + 86 * k, 12 * k, 900, 'rgba(255,255,255,.85)');
   if (s.pilots.length > 1) shadowText(ctx, ordinal(place), vp.x + 32 * k, vp.y + 116 * k, 22 * k, 900, place === 1 ? GOLD : '#ffffff');
   // Clock and medal, top centre and right.
-  const time = p.total ?? Math.max(0, (s.time || 0) + (p.penalty || 0) - (p.popped || 0));
+  const time = p.total ?? Math.max(0, (s.time || 0) + (p.penalty || 0) - (p.popped || 0) - (p.dared || 0) * 2);
   shadowText(ctx, clock(time), cx, vp.y + 50 * k, 36 * k, 900, '#ffffff', 'center');
   if (p.penalty) text(ctx, `+${p.penalty.toFixed(1)} s`, cx, vp.y + 80 * k, 13 * k, 900, '#ff9a9a', 'center');
   const target = MEDALS.find(([m]) => time <= (s.medals?.[m] ?? 0));
@@ -390,6 +404,17 @@ function hud(ctx, s, p, vp, view, now, reduced, count) {
       ctx.restore();
     }
   }
+  // The next ring's red dare ring: what it is worth, beside it.
+  const dare = g?.dare;
+  if (dare && p.finished == null && s.phase === 'play') {
+    const [nx, ny, front] = project(view, dare.x, dare.y + dare.r + 7, dare.z), dist = Math.hypot(dare.x - p.x, dare.z - p.z);
+    if (front && Math.abs(nx) < .92 && Math.abs(ny) < .9 && dist > 25) {
+      const size = clamp(620 / dist, .75, 1.35) * 18 * k, x = cx + nx * vp.w / 2, y = vp.y + vp.h / 2 - ny * vp.h / 2;
+      ctx.font = `900 ${size}px ${FONT}`; const w = ctx.measureText('−2 s').width + size;
+      pill(ctx, x - w / 2, y - size * .75, w, size * 1.5, 'rgba(255,40,80,.92)');
+      text(ctx, '−2 s', x, y, size, 900, '#ffffff', 'center');
+    }
+  }
   // Other pilots' names over their planes.
   for (const o of s.pilots) {
     if (o.id === p.id || o.retired) continue;
@@ -400,9 +425,9 @@ function hud(ctx, s, p, vp, view, now, reduced, count) {
   // The moment: through, missed, a drone, a bump. Explained in a few words.
   const last = p.lastGate, recent = last && (s.time || 0) - last.t < .9;
   if (recent && p.finished == null) {
-    const age = (s.time || 0) - last.t, pass = last.result === 'pass';
+    const age = (s.time || 0) - last.t, pass = last.result === 'pass', dared = last.result === 'dare';
     ctx.save(); ctx.globalAlpha = 1 - age / .9;
-    shadowText(ctx, pass ? 'THROUGH!' : 'MISSED +3 S', cx, vp.y + vp.h * .26, (pass ? 46 : 36) * k * (reduced ? 1 : 1 + Math.max(0, .2 - age)), 900, pass ? '#7dffb2' : '#ff7070', 'center');
+    shadowText(ctx, dared ? 'RED RING −2 S!' : pass ? 'THROUGH!' : 'MISSED +3 S', cx, vp.y + vp.h * .26, (pass || dared ? 46 : 36) * k * (reduced ? 1 : 1 + Math.max(0, .2 - age)), 900, dared ? '#ff8aa4' : pass ? '#7dffb2' : '#ff7070', 'center');
     ctx.restore();
   } else if (p.notice && p.notice.until > (s.time || 0) && /DRONE|BUILDING|GROUND|BACK/.test(p.notice.text)) {
     const words = p.notice.text.replace('DRONE POPPED -1S', 'DRONE −1 S').replace('HIT A BUILDING +1.5S', 'BUMPED A BUILDING +1.5 S').replace('GROUND HIT +1.5S', 'TOO LOW +1.5 S').replace('BACK ON COURSE +3S', 'BACK ON COURSE +3 S');
@@ -412,7 +437,7 @@ function hud(ctx, s, p, vp, view, now, reduced, count) {
   if (p.finished != null && s.phase !== 'end') {
     pill(ctx, cx - 210 * k, vp.y + vp.h * .38, 420 * k, 70 * k, 'rgba(10,8,26,.82)');
     shadowText(ctx, `FINISHED ${clock(p.total)}`, cx, vp.y + vp.h * .38 + 28 * k, 28 * k, 900, GOLD, 'center');
-    text(ctx, `${p.passed}/${s.gates.length} rings · ${p.popped} drones`, cx, vp.y + vp.h * .38 + 54 * k, 13 * k, 800, '#e8e8f0', 'center');
+    text(ctx, `${p.passed}/${s.gates.length} rings · ${p.dared || 0} red · ${p.popped} drones`, cx, vp.y + vp.h * .38 + 54 * k, 13 * k, 800, '#e8e8f0', 'center');
   }
   if (count === 1) controller(ctx, p, vp, k, s);
   ctx.restore();
@@ -460,6 +485,13 @@ function overlay(ctx, s, width, height, now, options) {
     ctx.save(); ctx.globalAlpha = t > .85 ? (1 - t) / .15 : 1; ctx.translate(640, 330); ctx.scale(1.6 - Math.min(t, .2) * 3, 1.6 - Math.min(t, .2) * 3);
     shadowText(ctx, n, 0, 0, 120, 900, '#ffffff', 'center'); ctx.restore();
     shadowText(ctx, 'Fly through the gold ring', 640, 210, 24, 800, '#ffffff', 'center');
+    if (s.gates?.some(g => g.dare)) {
+      // Under the plane, on a plate: the fork rule, readable over the city.
+      const rule = 'Small red ring beside it? Thread it for −2 s. Miss both: +3 s';
+      ctx.font = `800 22px ${FONT}`; const w = ctx.measureText(rule).width + 44;
+      pill(ctx, 640 - w / 2, 572, w, 40, 'rgba(10,8,26,.82)');
+      text(ctx, rule, 640, 592, 22, 800, '#ffb3c3', 'center');
+    }
   } else if (s.phase === 'play' && s.time < .9) {
     ctx.save(); ctx.globalAlpha = 1 - s.time / .9; shadowText(ctx, 'GO!', 640, 330, 110, 900, GOLD, 'center'); ctx.restore();
   }
@@ -480,8 +512,10 @@ function overlay(ctx, s, width, height, now, options) {
       text(ctx, `${i + 1}`, 428, y, 18, 900, '#ffffff', 'center');
       text(ctx, row.name, 452, y, 18, 800, p?.color || '#ffffff');
       text(ctx, row.time != null ? clock(row.time) : `${row.passed} rings`, 860, y, 18, 900, '#ffffff', 'right');
+      if (row.dared) text(ctx, `${row.dared} red`, 760, y, 15, 900, '#ff8aa4', 'right');
     });
-    text(ctx, `Gold under ${clock(s.medals?.gold || 0)} · each missed ring +3 s · each drone −1 s`, 640, top + 30 + rows.length * 46 + 10, 15, 700, 'rgba(255,255,255,.75)', 'center');
+    text(ctx, `Gold under ${clock(s.medals?.gold || 0)} · missed ring +3 s · drone −1 s · red ring −2 s`, 640, top + 30 + rows.length * 46 + 10, 15, 700, 'rgba(255,255,255,.75)', 'center');
+    text(ctx, 'Press START on your phone to play again.', 640, top + 30 + rows.length * 46 + 46, 18, 800, '#ffffff', 'center');
   }
   if (options.fx?.draw) {ctx.save(); options.fx.draw('top', ctx); ctx.restore();}
   ctx.restore();

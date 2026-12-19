@@ -219,7 +219,7 @@ test('safe-area layouts keep full signed ranges readable, all controls usable an
       const menu=await phone.evaluate("(()=>{const e=document.getElementById('console-pad'),r=e.getBoundingClientRect();return {turn:document.documentElement.dataset.turn||'0',w:r.width,h:r.height,transform:e.style.transform}})()");
       assert.equal(menu.turn,'0');assert.equal(menu.transform,'none');assert.equal(menu.w, width);assert.equal(menu.h,height);
       const parts=await phone.evaluate("(()=>{const root=document.querySelector('.remote-menu');return {rows:[...root.querySelectorAll('.remote-menu-row')].map(e=>e.textContent),keys:[...root.querySelectorAll('.remote-menu-deck button')].map(e=>{const r=e.getBoundingClientRect();return {w:r.width,h:r.height}}),font:parseFloat(getComputedStyle(root.querySelector('.remote-menu-row')).fontSize)}})()");
-      assert.ok(parts.rows.some(row=>/^\d+ SCAN A CODE/.test(row)));assert.ok(parts.rows.some(row=>/^\d+ DISCONNECT FROM /.test(row)));assert.ok(parts.font>=10);assert.ok(parts.keys.every(e=>e.w>=44&&e.h>=44));
+      assert.ok(parts.rows.some(row=>/^\d+ SCAN QR CODE/.test(row)));assert.ok(parts.rows.some(row=>/^\d+ DISCONNECT FROM /.test(row)));assert.ok(parts.font>=10);assert.ok(parts.keys.every(e=>e.w>=44&&e.h>=44));
       await shot(phone,`menu-${width}x${height}`);
       await phone.evaluate("document.getElementById('close-options').click()");await sample(phone);
       assert.equal(await phone.evaluate("document.querySelector('.remote-aim').dataset.page"),'gyro');

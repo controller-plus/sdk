@@ -10,6 +10,8 @@ export interface Swing {power:number;speed:number;dir:'forehand'|'backhand'|'ove
 export interface Flick {power:number;dir:'forward'|'up'|'down';t:number;}
 export type RemoteEvent = {event:'swing';payload:Swing}|{event:'flick';payload:Flick}|{event:'remote-center';payload:{t:number}};
 export function validateNotice(value:unknown):Notice;
+/** A game's name for one player ("P1 RED"): up to 16 printable ASCII characters. Throws ProtocolError otherwise. */
+export function validatePlayerLabel(value:unknown):string;
 export function validateRemoteView(value:unknown):RemoteView;
 export function validateRemoteEvent(event:'swing',payload:unknown):Swing;
 export function validateRemoteEvent(event:'flick',payload:unknown):Flick;

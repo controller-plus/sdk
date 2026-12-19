@@ -98,7 +98,7 @@ test('every phone connection state uses its LCD and preserves controller geometr
         if(!before){
           await p.evaluate("(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'))})()");await code(p,'N1');await same(p,g,id+'/offline');await painted(p,mode,'N1');await shot(p,id+'-offline');
           await p.evaluate("(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:true});window.dispatchEvent(new Event('online'))})()");
-          await p.evaluate("import('/sdk/src/client.mjs').then(({Session})=>{const emit=Session.prototype.emit;Session.prototype.emit=function(event,value){if(event==='connection'&&window.worstPing)value={...value,roundTripMs:9999,pingLabel:'9999 ms',label:'Developer server · Mobile data'};return emit.call(this,event,value)};window.worstPing=true})");
+          await p.evaluate("import('/sdk/src/client.mjs').then(({Session})=>{const emit=Session.prototype.emit;Session.prototype.emit=function(event,value){if(event==='connection'&&window.worstPing)this.slowPingReplies=2;if(event==='connection'&&window.worstPing)value={...value,roundTripMs:9999,pingLabel:'9999 ms',label:'Developer server · Mobile data'};return emit.call(this,event,value)};window.worstPing=true})");
           f.state(true);await code(p,'N4');await same(p,g,id+'/slow');await painted(p,mode,'N4');await shot(p,id+'-slow-9999ms');await p.evaluate('window.worstPing=false');f.state(true);
         }
         f.next('hold');f.socket.terminate();
@@ -212,7 +212,8 @@ test('every notice word and the full DISCONNECT ink fit their measured LCD and l
       }
       return {pages,labels,failures};
     })()`);
-    assert.deepEqual(result.failures,[]);assert.ok(result.pages>1000);assert.equal(result.labels,32);
+    // One flat print of DISCONNECT per layout (16): the name is no longer embossed, which drew a white copy under it.
+    assert.deepEqual(result.failures,[]);assert.ok(result.pages>1000);assert.equal(result.labels,16);
     if(captures)await writeFile(path.join(captures,'lcd-ink.json'),JSON.stringify(result,null,2));
   });
 });
@@ -251,7 +252,7 @@ test('changing ping values never restart a network notice before it can be read'
   await fixture(t,async f=>{
     for(const mode of ['gamepad','wheel','flight','remote']){
       f.mode(mode);f.next('ready');const p=await f.driver.openPhone(f.url,{width:390,height:844,mode,name:'Ada'});await p.ready();await settle(p);await watchPaint(p);
-      await p.evaluate("import('/sdk/src/client.mjs').then(({Session})=>{let n=1234;const emit=Session.prototype.emit;Session.prototype.emit=function(event,value){if(event==='connection')value={...value,roundTripMs:n,pingLabel:(n++)+' ms'};return emit.call(this,event,value)}})");
+      await p.evaluate("import('/sdk/src/client.mjs').then(({Session})=>{let n=1234;const emit=Session.prototype.emit;Session.prototype.emit=function(event,value){if(event==='connection')this.slowPingReplies=2;if(event==='connection')value={...value,roundTripMs:n,pingLabel:(n++)+' ms'};return emit.call(this,event,value)}})");
       f.state(true);await code(p,'N4');
       const timer=setInterval(()=>f.state(true),180);
       try {

@@ -75,13 +75,22 @@ test('Orbit Crew: the gun locks onto enemies in front of the ship, never behind 
  assert.equal(behind.hp,arena.KINDS.gunship.hp);
 });
 
+test('Orbit Crew: a shield held up before a shot arrives blocks it for BOLT.hurt, with no parry',()=>{
+ const g=playArena(),s=g.public,p=s.ships[0],gun=enemy(g,480,40,'gunship');Object.assign(p,{x:480,y:190});
+ run(arena,g,.5,{p0:pad([1])});
+ s.bolts.push({id:g.nextId++,x:480,y:120,vx:0,vy:arena.BOLT.speed,owner:gun.id,reflected:false,by:null,life:9});
+ for(let i=0;i<30&&!p.blocks;i++)arena.step(g,{p0:pad([1])},1/30);
+ assert.equal(p.blocks,1);assert.equal(p.parries,0);run(arena,g,1);assert.equal(gun.hp,arena.KINDS.gunship.hp-arena.BOLT.hurt);
+});
+
 test('Orbit Crew: SHIELD knocks a shot back into its gunship; an unblocked shot costs hull or reactor',()=>{
  const g=playArena(),s=g.public,p=s.ships[0],gun=enemy(g,480,40,'gunship');Object.assign(p,{x:480,y:190});
  s.bolts.push({id:g.nextId++,x:480,y:120,vx:0,vy:arena.BOLT.speed,owner:gun.id,reflected:false,by:null,life:9});
  for(let i=0;i<30&&!p.blocks;i++)arena.step(g,{p0:pad([1])},1/30);
  assert.equal(p.hp,arena.HULL);assert.equal(p.blocks,1);assert.ok(s.bolts.some(b=>b.reflected&&b.by===p.id&&b.vy<0),'the shot flies back');
- run(arena,g,1);assert.equal(gun.hp,arena.KINDS.gunship.hp-arena.BOLT.hurt,'the returned shot hurts the gunship');
- assert.ok(arena.feedback(g).some(f=>f.cue==='ui.confirm'&&f.playerId===p.id));
+ // Raised as the shot arrived: a perfect parry, whose gold shot does PARRY.hurt (a gunship breaks).
+ assert.equal(p.parries,1);run(arena,g,1);assert.equal(gun.hp,Math.max(0,arena.KINDS.gunship.hp-arena.PARRY.hurt),'the returned shot hurts the gunship');
+ assert.ok(arena.feedback(g).some(f=>f.cue==='game.unlock'&&f.playerId===p.id),'a parry has its own cue');
  s.bolts.push({id:g.nextId++,x:480,y:120,vx:0,vy:arena.BOLT.speed,owner:gun.id,reflected:false,by:null,life:9});p.invulnerable=0;
  run(arena,g,.6);assert.equal(p.hp,arena.HULL-1,'an unblocked shot hits the ship');
  p.x=200;s.bolts.push({id:g.nextId++,x:480,y:220,vx:0,vy:arena.BOLT.speed,owner:gun.id,reflected:false,by:null,life:9});

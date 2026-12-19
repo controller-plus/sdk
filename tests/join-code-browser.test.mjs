@@ -72,8 +72,9 @@ test('ENTER CODE: six cells on the LCD, each answer in plain words, and a found 
     await waitFor(() => p.evaluate('!!window.controllerPlusTest'));
     await p.setSetting('button-sound', 'off');
 
-    // The paste key and the link field are gone; ENTER CODE stands where the paste key stood.
-    assert.equal(await p.evaluate("document.querySelector('.entry-actions').firstElementChild.id"), 'enter-code-key');
+    // The paste key and the link field are gone; ENTER CODE stands beside SCAN QR.
+    assert.equal(await p.evaluate("document.querySelector('.entry-actions').firstElementChild.id"), 'open-camera');
+    assert.equal(await p.evaluate("document.querySelector('.entry-actions').lastElementChild.id"), 'enter-code-key');
     assert.equal(await text(p, '#enter-code-key'), 'ENTER CODE');
     assert.ok(await p.evaluate("(()=>{const r=document.getElementById('enter-code-key').getBoundingClientRect();return r.width>=44&&r.height>=44&&r.bottom<=innerHeight})()"));
     assert.doesNotMatch(await p.evaluate("document.getElementById('entry').innerText"), /paste/i);

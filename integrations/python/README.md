@@ -117,3 +117,5 @@ ctest --test-dir "$scratch/native" --output-on-failure
 ```
 
 Tests use a newly compiled C layout probe, native parsing/roster/edge/command checks, and a real Node WebSocket host on loopback port 49632. They include host loss/reconnect, early held-input replay, authentication errors, leave/resume/removal, invitation rotation, timing, Unicode patch limits, motion replay and view results. Set `CONTROLLER_PLUS_PYTHON_TEST_PORT` to another port in 49600–49699 if needed. The test host is part of the SDK checkout, so run these tests from the source distribution. The [starter's two-phone test](https://controller.plus/sdk/examples/pygame-starter/README.md) adds headless pygame and one Chrome.
+
+To require a minimum installed controller version when opening a room, pass `requires={"controller": "1.19.0"}`. To set a different minimum for each platform, use `requires={"controller": {"ios": "1.19.0", "android": "1.20.1"}}`. Omit this argument if an older phone can play.

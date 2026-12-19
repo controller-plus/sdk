@@ -8,6 +8,7 @@ import {remoteAim, aimPoint, steadyAim, multiplyQuaternion} from '../../src/remo
 import {VIEW, RANGE, CAN, BOTTLE, MENU, CRATE, project} from './shooter-range.mjs';
 import {RULES, lineupTargets, cornerName} from './shooter.mjs';
 import {drawLineup} from './hold-picture.mjs';
+import {paintPrizeCrate, PRIZE_COLOURS} from './toy-art.mjs';
 
 const FONT = '"Avenir Next", "Trebuchet MS", sans-serif';
 const INK = '#3a2418', PAPER = '#fff8ea', MUTED = '#8a6a55', GOLD = '#ffd75e', DARK = '#2b1a12e8';
@@ -136,19 +137,8 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
   const barrel = new T.Group(); barrel.position.set(-2.75, 0, -2.3); barrel.scale.setScalar(.92); scene.add(barrel);
   mesh(barrel, geo(new T.CylinderGeometry(.34, .3, .92, 18)), mat('#e2b48a', {map: grain}), [0, .46, 0]);
   for (const y of [.16, .46, .76]) {const hoop = mesh(barrel, geo(new T.TorusGeometry(y === .46 ? .345 : .325, .016, 6, 28)), mat('#4a4d52', {metalness: .6, roughness: .5}), [0, y, 0]); hoop.rotation.x = Math.PI / 2;}
-  // The gatling gun's ammunition crate, on the sand in front of the barrel: stencilled, with a
-  // belt of rounds painted on it. It stands until it is shot.
-  const crateArt = painted(256, 168, (c, w, h) => {
-    c.fillStyle = '#727d48'; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#58623a'; c.lineWidth = 3; for (const y of [h / 3, 2 * h / 3]) {c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();}
-    c.strokeStyle = '#3f4728'; c.lineWidth = 16; c.strokeRect(8, 8, w - 16, h - 16);
-    c.fillStyle = '#f3e6c8'; c.font = `800 46px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GATLING', w / 2, h * .36);
-    for (let i = 0; i < 5; i++) {
-      const x = w / 2 + (i - 2) * 32, y = h * .72;
-      c.fillStyle = '#e9b949'; c.beginPath(); c.roundRect(x - 8, y - 18, 16, 34, 4); c.fill();
-      c.fillStyle = '#b8862d'; c.beginPath(); c.moveTo(x - 8, y - 18); c.lineTo(x, y - 34); c.lineTo(x + 8, y - 18); c.fill();
-    }
-  });
+  // The prize crate of the 200-shot toy, on the sand in front of the barrel (toy-art.mjs). It stands until it is shot.
+  const crateArt = painted(256, 168, (c, w, h) => paintPrizeCrate(c, w, h, FONT));
   const crate = new T.Group(); crate.position.set(CRATE.x, CRATE.y, CRATE.z); crate.rotation.y = .3; crate.visible = false; scene.add(crate);
   box(crate, mat('#ffffff', {map: crateArt}), [0, 0, 0], CRATE.half.map(n => n * 2));
   let crateSize = 0, unlockedAt = -10;
@@ -201,7 +191,7 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
   const played = {};
   const play = (name, arg, gap = .03) => {played[name] = (played[name] || 0) + 1; sound?.play(name, arg, gap);};
   let lastWidth = 0, lastHeight = 0, lastEffect = 0, lastGame = null, lastSim = null, stateAt = 0, previousTime = null, steady = null, lastStage = null, stageAt = 0;
-  let field = {x: 0, y: 0, w: 1280, h: 720}, cross = [640, 360];
+  let field = {x: 0, y: 0, w: 1280, h: 720}, cross = [640, 360], sight = null;
   const target = new T.Vector3(), muzzle = new T.Vector3(), turn = new T.Quaternion(), axis = new T.Vector3();
   const onField = (u, v) => [field.x + u * field.w, field.y + v * field.h];
   const seen = point => {const [u, v] = project(point, V); return onField(u, v);};
@@ -275,7 +265,7 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
       if (!young) continue;
       if (e.type === 'shot') {
         if (e.gat) play('gat', (e.tracer ? 1.16 : .9) + random() * .16, .02); else play('gunshot');
-        if (e.surface === 'crate') {play('thunk', undefined, .02); burst(22, [e.x, e.y, e.z], () => ({vx: (random() - .5) * 3, vy: 1 + random() * 3, vz: random() * 2.4, life: .6 + random() * .4, size: .02 + random() * .03, color: random() < .55 ? '#727d48' : random() < .5 ? '#e9b949' : '#3f4728', gravity: 7}));}
+        if (e.surface === 'crate') {play('thunk', undefined, .02); burst(22, [e.x, e.y, e.z], () => ({vx: (random() - .5) * 3, vy: 1 + random() * 3, vz: random() * 2.4, life: .6 + random() * .4, size: .02 + random() * .03, color: PRIZE_COLOURS[Math.floor(random() * PRIZE_COLOURS.length)], gravity: 7}));}
         if (e.surface === 'wood') {play('thunk', undefined, .02); burst(9, [e.x, e.y, e.z + .03], () => ({vx: (random() - .5) * 2.2, vy: random() * 2.4, vz: random() * 1.6, life: .5 + random() * .3, size: .012 + random() * .014, color: random() < .5 ? '#a9764c' : '#6d482e', gravity: 7}));}
         if (e.surface === 'ground') {play('thud', undefined, .02); burst(12, [e.x, .04, e.z], () => ({vx: (random() - .5) * 1.3, vy: .5 + random() * 1.5, vz: (random() - .5) * 1.3, life: .6 + random() * .5, size: .03 + random() * .05, color: '#e6c79c', gravity: 1.6, drag: 2.4, puff: true}));}
       } else if (e.type === 'can') {
@@ -374,24 +364,6 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
       text(ctx, 'ASSIST', ax, ay - 11 * unit, 15 * unit, 800, PAPER, 'center'); text(ctx, s.assist ? 'ON' : 'OFF', ax, ay + 12 * unit, 24 * unit, 800, PAPER, 'center');
     }
 
-    // The crosshair is always on the screen once the gun is live.
-    if (live && !lining) {
-      const gat = s.gun === 'gatling', heat = gat ? s.heat || 0 : 0;
-      const [x, y] = cross, spread = 1 + clamp(1 - shotAge / .16, 0, 1) * (gat ? .2 : .55) + heat * .8, r = (gat ? 21 : 17) * unit * spread, reloading = s.stage === 'play' && s.reload > 0;
-      for (const [color, lw] of [['#2b1a12', 6.5 * unit], [reloading ? '#f3c9a0' : PAPER, 2.8 * unit]]) {
-        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {ctx.beginPath(); ctx.moveTo(x + dx * r * .62, y + dy * r * .62); ctx.lineTo(x + dx * r * 1.5, y + dy * r * 1.5); ctx.stroke();}
-      }
-      ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.arc(x, y, 4.2 * unit, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e2452f'; ctx.beginPath(); ctx.arc(x, y, 2.6 * unit, 0, Math.PI * 2); ctx.fill();
-      if (reloading) {
-        // The ring fills as the gun reloads.
-        ctx.strokeStyle = GOLD; ctx.lineWidth = 4 * unit; ctx.beginPath();
-        ctx.arc(x, y, r * 1.95, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - s.reload / (s.reloadTime || RULES.reload))); ctx.stroke();
-      }
-    }
-
     // The countdown.
     if (s.stage === 'countdown') {
       const n = Math.max(1, Math.ceil(s.count - 1e-9)), k = 1 - (s.count - Math.floor(s.count - 1e-9)), [x, y] = onField(.5, .44);
@@ -414,6 +386,28 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
     }
     ctx.restore();
 
+    // The crosshair is always on the screen once the gun is live, drawn over the panels so a
+    // corner of the range never hides it.
+    sight = null;
+    const drawCross = () => {if (!live || lining) return;
+      const gat = s.gun === 'gatling', heat = gat ? s.heat || 0 : 0;
+      // Aimed at the very edge, the sight slides in just far enough to be seen whole.
+      const m = (gat ? 21 : 17) * unit * 1.5 + 4, x = clamp(cross[0], m, width - m), y = clamp(cross[1], m, height - m);
+      sight = [x, y];
+      const spread = 1 + clamp(1 - shotAge / .16, 0, 1) * (gat ? .2 : .55) + heat * .8, r = (gat ? 21 : 17) * unit * spread, reloading = s.stage === 'play' && s.reload > 0;
+      for (const [color, lw] of [['#2b1a12', 6.5 * unit], [reloading ? '#f3c9a0' : PAPER, 2.8 * unit]]) {
+        ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {ctx.beginPath(); ctx.moveTo(x + dx * r * .62, y + dy * r * .62); ctx.lineTo(x + dx * r * 1.5, y + dy * r * 1.5); ctx.stroke();}
+      }
+      ctx.fillStyle = '#2b1a12'; ctx.beginPath(); ctx.arc(x, y, 4.2 * unit, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2452f'; ctx.beginPath(); ctx.arc(x, y, 2.6 * unit, 0, Math.PI * 2); ctx.fill();
+      if (reloading) {
+        // The ring fills as the gun reloads.
+        ctx.strokeStyle = GOLD; ctx.lineWidth = 4 * unit; ctx.beginPath();
+        ctx.arc(x, y, r * 1.95, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - s.reload / (s.reloadTime || RULES.reload))); ctx.stroke();
+      }
+    };
     // Panels. Landscape and portrait share readable type; the range keeps the full frame.
     ctx.save();
     const status = !s.connected ? 'RECONNECTING' : lining ? 'LINING UP' : s.stage === 'paused' ? 'PAUSED' : s.mode === 'gamepad' ? 'GAMEPAD' : s.mode === 'keyboard' ? 'KEYBOARD' : on ? 'MOTION ON' : 'TOUCH';
@@ -488,10 +482,11 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
       } else if (s.stage === 'paused') {panel(ctx, 490, 300, 300, 74, '#fff8eaf5', 16); text(ctx, 'Paused', 640, 337, 30, 800, INK, 'center');}
     }
     ctx.restore();
+    ctx.save(); drawCross(); ctx.restore();
   }
 
   return {draw,
-    stats: () => ({renderer: 'shooter-3d', calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, surface: [canvas.width, canvas.height], field: {...field}, crosshair: [...cross],
+    stats: () => ({renderer: 'shooter-3d', calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, surface: [canvas.width, canvas.height], field: {...field}, crosshair: [...cross], sight: sight && [...sight],
       cans: pool.can.filter(m => m.visible).length, bottles: pool.bottle.filter(m => m.visible).length, pieces: bits.length, tracer: tracer.visible, sounds: {...played}}),
     dispose() {for (const g of geometries) g.dispose(); for (const m of materials) m.dispose(); for (const t of textures) t.dispose(); bitMesh.dispose(); renderer.dispose();}};
 }

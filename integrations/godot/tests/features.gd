@@ -10,6 +10,12 @@ var results: Dictionary = {}
 var advance: bool = false
 var legacy: bool = false
 var failed: bool = false
+var patch_times: Array[int] = []
+
+func record_patch_send() -> void:
+	var stamp: int = int(hub._surface_sent_at.get(player_id, -1))
+	if stamp >= 0 and (patch_times.is_empty() or patch_times.back() != stamp):
+		patch_times.append(stamp)
 
 func check(value: bool, message: String) -> bool:
 	if not value:
@@ -73,11 +79,13 @@ func _process(delta: float) -> bool:
 			check(hub.set_private_view(player_id, view) == OK, "Surface view failed")
 			for i in range(200):
 				check(hub.patch_surface(player_id, {"surface": "round", "parts": {"score": {"title": null, "text": str(i), "sub": "s".repeat(256), "meter": {"label": "m".repeat(24), "value": i, "max": 200}, "flash": {"text": "f".repeat(120), "tone": "good", "id": str(i)}}}, "keys": {"hit": {"label": "a".repeat(96), "badge": str(i), "badgeTone": "good"}}}) == OK, "Surface burst failed")
+				record_patch_send()
 			phase = 1
 		1:
 			if hub._surface_pending.is_empty() and results.get("surface-1") == "shown":
 				check(hub.pressed(player_id, "primary"), "Patch released held input")
-				tell("features-final")
+				record_patch_send()
+				check(hub._command("qa", {"phase": "features-final", "patchTimes": patch_times}) == OK, "QA command failed")
 				phase = 2
 		2:
 			if advance:

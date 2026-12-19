@@ -64,6 +64,13 @@ nearby aim toward it. Shots clear the net and land in unless the face was held f
 off: tipped hard down goes into the net, tipped far back goes long. The TV says
 which, in one line.
 
+Each side also has a gold star ring in one deep corner of the court it hits into. A rally shot
+whose first bounce lands in it earns that side a star (counted apart from the score) and makes the
+hitter's next shot a fireball: at least 95% power, a shorter flight, and a quarter more likely to
+beat the bot. The ring then rests for that side's next two shots and comes back in the other
+corner; it also changes corners every point. While it is lit, the aim assist favours its corner.
+`state.public.stars`, `starTargets` and `starRest` describe it.
+
 The bot never misses the first shots of a match, rarely misses the first returns of
 a point, misses more in long rallies and against strong shots, and misses more when
 the person it plays is behind. It runs at its own speed, so a well-placed shot can

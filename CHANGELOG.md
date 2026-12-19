@@ -2,6 +2,36 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## Unreleased
+
+**Browser controller.**
+
+- **Pairing on the controller itself.** Before a game the LCD says SCAN QR CODE in large letters, with an arrow to the green SCAN QR key (its ring pulses; it holds still with reduced motion). ENTER CODE is the key beside it, and the small help key reads HELP.
+- **BACK in the menu.** While the menu is open, the MENU key reads BACK with a return arrow and closes it. Before a game the menu starts with Scan QR code and Enter code; BACK from that Enter code returns to the menu, on its row.
+- **Larger LCD text.** Menu rows, headings and help are bigger; help that is still too long gets smaller letters instead of being cut off.
+- **SELECT, START and MENU sit in the shell.** Each key sits in a shallow well with a short shadow inside it, and its name is printed flat below the well in bold rounded letters, as on a real controller, with no raised white edge. DISCONNECT is printed in the same ink as the other names, so it reads on every finish; its key stays red. On a phone too narrow for the full gap (the Two sticks layout on some notched phones), START's name moves up only as far as it needs to stay clear of the right stick.
+- **The menu keys show what they do.** In the menu, the key that accepts is green with a check mark and the key that goes back is red with a back arrow, in every finish and whatever letters the game uses. Screen readers call them OK and Back. The hint on the LCD draws the same two keys (✓ OK, ↩ BACK), its ◀ ▶ and ▲ ▼ arrows stand a little apart so ◀ ▶ no longer reads as one diamond, and a row without its own help says "Choose a row, then press OK."
+- **The upright Remote menu matches.** Its A OK and B BACK keys are now the green OK key with a check mark and the red BACK key with a back arrow, and its four arrow keys take the finish's D-pad colour so none shares their green or red. Its section headings and lines are drawn in the screen's own ink, so they show on dark screens such as Neon's.
+- **The wheel's and flight's dash keys match the gamepad.** SELECT, START, MENU and CENTER (LEVEL on the flight) sit in shallow wells, and their names are printed flat below them.
+- **A game's mode ends with the game.** A mode a game picks (Wheel or Flight) lasts for that game; leaving it or moving on to another game brings back the player's own saved mode.
+
+**Demo games.** Each of the seven older party games gains an action a player chooses to take, drawn on the TV and on the phone. Saved games from before resume with it.
+
+- **Bumper Circuit:** a yellow apex on each bend. Taken on the inside at speed it adds to a streak that stores boost; three in a row fire it.
+- **Sky Slalom:** every fourth ring has a small red ring beside it: 2 seconds off if you thread it, +3 if you miss both.
+- **Orbit Crew:** SHIELD raised just as a shot arrives is a perfect parry (a gold shot back for double damage). Two shields held together link and blast the swarm; holding SHIELD calls a CPU crewmate.
+- **Rally Court:** a gold star ring in a deep corner. Land in it for a star and a fireball next shot; it moves to the other corner. The tennis score is unchanged.
+- **Midnight Table:** question one player a day. The table hears who; only you learn whether they met your eyes. A vampire you question comes for you.
+- **Ink Heist:** LENS shows one more letter on your phone only, once a round, for 6 seconds of everyone's clock and a 60-point guess.
+- **Signal Vault:** SCAN shows one dial's digit to the crew once per lock, for an alarm light and 10 seconds.
+
+**Demo games.** Optional goals that reward real skill; controls, assists, solo play and free roam are unchanged.
+
+- **Plane Demo: clean line.** A pass is clean when the plane was on the ring's line (the straight line from the ring before) about a second out, within the small inner circle that lights up while you are on it. Clean passes in a row multiply up to x5, doubled at full speed; a pass lined up late ends the chain.
+- **Car Demo: lane gates.** Two cone gates between each ramp and the next pad, one per lane. Gates in a row multiply up to x5, doubled when drifting; a gold arch and a panel name the next gate's lane, distance and worth.
+- **Gamepad Demo: arch run.** A third arch. After the button test (or a first goal) the arches are lit in an order to score through against the clock, with a best time; a stalled run waits at arch 1. One shared run for up to four players.
+- **Racket Demo: lit-target chain.** Lit targets hit in a row multiply up to x4; any other spot ends the chain but keeps the rally.
+
 ## 0.23.0 (10 December 2026)
 
 **SDK.** Seven engine packages are new in the archive: a C/C++ host session, Lua, a JVM host client, .NET, Haxe, GameMaker and Construct 3. The Unity package is checked in a real Unity Editor and a WebGL player, with three fixes below. Every package that follows the SDK version now declares 0.23.0 (Godot, Unity, Unreal, Python, JVM, .NET, Haxe, Lua). The Construct add-on is 0.23.0.0, and the GameMaker extension keeps its own 0.1.0. JavaScript, Node, Godot, Unreal and Python behavior is unchanged, and protocol version 1 is unchanged.

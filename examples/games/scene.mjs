@@ -835,6 +835,21 @@ function arenaDirector(S) {
         if (!atCore) S.shake(0.05 * big);
         S.sound("boom", 0.55 * big, 0.05);
       }
+      // A perfect parry rings bright; a link blast booms and shakes the screen.
+      const said = new Set((prev.callouts || []).map((c) => c.n));
+      for (const c of next.callouts || []) {
+        if (said.has(c.n)) continue;
+        if (c.kind === "blast") {
+          S.particle({ kind: KIND.RING, x: c.x, y: c.y, size: 20, size1: c.radius || 210, life: 0.45, color: "#e8fbff", width: 6 });
+          S.shake(0.45);
+          S.sound("boom", 1.3, 0.05);
+          S.sound("shield", 0.7, 0.05);
+        } else {
+          S.particle({ kind: KIND.GLOW, x: c.x, y: c.y, life: 0.25, size: 60, size1: 10, color: "#ffd36b" });
+          S.sound("shield", 1.5, 0.05);
+          S.sound("chime", undefined, 0.15);
+        }
+      }
       // Enemy shots: a shield knocking one back flashes and rings.
       const prevBolts = new Map((prev.bolts || []).map((b) => [b.id, b]));
       let fired = false;
@@ -1081,8 +1096,14 @@ function drawingDirector(S) {
         S.later(0.4, () => S.sound("chime"));
       }
       if (next.phase === "end" && prev.phase !== "end") {
-        S.confetti(["#f2c14e", "#ffffff", "#4cd38a", "#e7604e"]);
-        S.sound("win");
+        // A solo heist that fails ends on the alarm, not on confetti.
+        if (next.solo && !next.result?.won) {
+          S.sound("lose");
+          S.shake(0.3);
+        } else {
+          S.confetti(["#f2c14e", "#ffffff", "#4cd38a", "#e7604e"]);
+          S.sound("win");
+        }
         (next.result?.gallery || []).forEach((_, i) => S.later(0.3 + i * 0.12, () => S.sound("flip", undefined, 0.02)));
       }
     },
@@ -1100,20 +1121,30 @@ function drawingDirector(S) {
 }
 
 function vaultDirector(S) {
-  let shown = null, sel = 0, lastTick = null, blipAt = 0;
+  let shown = null, sel = 0, lastTick = null, blipAt = 0, latest = null;
   return {
     reset() {
       shown = null;
       lastTick = null;
     },
     diff(prev, next) {
+      latest = next;
       if (!prev) {
         S.banner("OPEN THE VAULT", { sub: next.solo ? "Match the symbols to the numbers on your phone" : "Read your phone's clues aloud", color: "#7dffb2", sound: "clunk" });
         return;
       }
       if (prev.phase === "sync" && next.phase === "play" && next.twist && next.twist !== "plain")
-        S.later(1.8, () => S.banner(next.twist === "reverse" ? (next.solo ? "RIGHT TO LEFT" : "READ IT BACKWARDS") : "IT ONLY FLASHES", { sub: next.twist === "reverse" ? "This lock reads the symbols the other way" : "Remember the symbols when they show", color: "#ffd166", sound: "whoosh" }));
-      if ((next.alarms || 0) > (prev.alarms || 0)) {
+        S.later(1.8, () => latest?.phase === "play" && latest.locks === next.locks && S.banner(next.twist === "reverse" ? (next.solo ? "RIGHT TO LEFT" : "READ IT BACKWARDS") : "IT ONLY FLASHES", { sub: next.twist === "reverse" ? "This lock reads the symbols the other way" : "Remember the symbols when they show", color: "#ffd166", sound: "whoosh" }));
+      // A SCAN also lights an alarm: it gets its own words and costs 10 s, not 5.
+      const scanned = next.scan && next.scan.n === next.alarms && next.scan.at !== prev.scan?.at;
+      if ((next.alarms || 0) > (prev.alarms || 0) && scanned) {
+        S.mark("alarm");
+        S.mark("scan");
+        S.sound("alarm", 1.3, 0.5);
+        S.shake(0.2);
+        S.toast(`${next.scan.name} scanned dial ${next.scan.index + 1}: it is ${next.scan.digit}`, "#e8c547");
+        S.particle({ kind: KIND.TEXT, layer: "top", x: 818, y: 52, vy: -18, life: 1.5, size: 30, color: "#ffd166", text: "−10 s" });
+      } else if ((next.alarms || 0) > (prev.alarms || 0)) {
         S.mark("alarm");
         S.sound("alarm", undefined, 0.5);
         S.shake(0.45);
@@ -1214,7 +1245,9 @@ function slalomDirector(S) {
         const o = before.get(p.id);
         if (!o) continue;
         const person = !p.bot;
-        if (p.passed > o.passed && person) S.sound("ding", undefined, 0.05);
+        // A red dare ring rings a bell over the usual ding.
+        if ((p.dared || 0) > (o.dared || 0) && person) S.sound("bell", 1.2, 0.05);
+        else if (p.passed > o.passed && person) S.sound("ding", undefined, 0.05);
         if (p.missed > o.missed && person) { S.sound("hurt", undefined, 0.1); S.shake(0.12); }
         if (p.popped > o.popped) S.sound("boom", 0.45, 0.06);
         if ((p.scrape || 0) > (o.scrape || 0) + 0.3 && person) { S.sound("bump"); S.shake(0.25); }

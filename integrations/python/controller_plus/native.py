@@ -73,6 +73,7 @@ class InputEvent:
     time_kind: Literal["none", "host", "source"] = "none"
     sequence: int | None = None
     wire_sequence: bool = False
+    recovered: bool = False
 
 
 @dataclass(frozen=True)
@@ -178,7 +179,8 @@ class NativeLibrary:
 
     def decode_event(self, raw: str | bytes) -> DecodedEvent | None:
         data, event = _raw(raw), A.HostEvent()
-        result = self._lib.tr_decode_event(data, len(data), C.byref(event))
+        recovered = C.c_int()
+        result = self._lib.tr_decode_event_with_recovery(data, len(data), C.byref(event), C.byref(recovered))
         if result < 0:
             raise ValueError("Malformed or oversized Controller+ host frame")
         if result == 0:
@@ -189,7 +191,7 @@ class NativeLibrary:
                               source_time=value.time if value.time_kind else None,
                               time_kind=("none", "host", "source")[value.time_kind],
                               sequence=int(value.sequence) if value.has_sequence else None,
-                              wire_sequence=bool(value.wire_sequence))
+                              wire_sequence=bool(value.wire_sequence), recovered=bool(recovered.value))
         if event.type == 2:
             value = event.data.invitation
             return Invitation(value.token.decode(), value.join_url.decode())
@@ -234,9 +236,9 @@ class ButtonEdges:
     def __init__(self, *, library: NativeLibrary | LibraryPath = None):
         self.native, self._edges = _library(library), A.Edges()
 
-    def update(self, state: State) -> None:
+    def update(self, state: State, *, recovered: bool = False) -> None:
         value = _cstate(state)
-        if self.native._lib.tr_button_edges_update(C.byref(self._edges), C.byref(value)) < 0:
+        if self.native._lib.tr_button_edges_apply(C.byref(self._edges), C.byref(value), int(recovered)) < 0:
             raise ValueError("Invalid button sample")
 
     def take(self, button: Button | int) -> int:
@@ -283,7 +285,7 @@ class Hub:
             raise ValueError("Invalid input/time or all 32 native device slots are connected")
         if event.player_id not in self._edges:
             self._edges[event.player_id] = ButtonEdges(library=self.native)
-        self._edges[event.player_id].update(event.state)
+        self._edges[event.player_id].update(event.state, recovered=event.recovered)
 
     def input_time(self, player_id: str) -> float | None:
         value = C.c_double()

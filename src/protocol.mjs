@@ -329,6 +329,13 @@ export function validateInstruments(value) {
   }
   return clean;
 }
+/** A game's name for one phone's player ("P1 RED"): up to 16 printable ASCII characters. The
+ * controller's screen shows it in place of the name the player typed; the route and ping stay. */
+export function validatePlayerLabel(value) {
+  if (typeof value !== "string" || value.length > 16 || !/^[\x20-\x7e]*$/.test(value))
+    throw Object.assign(new ProtocolError("invalid_view", "playerLabel: Expected up to 16 printable ASCII characters."), { path: "view.playerLabel" });
+  return value;
+}
 // page: where the controller is served. "/join" by default (developer servers keep their own
 // site at "/"); controller.plus serves the controller at "/" for phones, so its links are short.
 export function joinURL(origin, room, token, { path = "/ws", page = "/join", name } = {}) {

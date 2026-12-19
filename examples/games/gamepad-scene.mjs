@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three/three.module.min.js';
-import {COLOURS, ACTIONS, keyNames, triedCount, controlCount, GOALS, BALL} from './gamepad-demo.mjs';
+import {COLOURS, ACTIONS, keyNames, triedCount, controlCount, GOALS, BALL, ARCH_NAMES, nextArch} from './gamepad-demo.mjs';
 
 const FONT = '"Avenir Next", "Trebuchet MS", sans-serif';
 const INK = '#29463e', MUTED = '#65796c', PAPER = '#fffdf4';
@@ -214,14 +214,19 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
   const path = mesh(fixed, geo(new T.TorusGeometry(6.5, .32, 8, 96)), '#f0c89a', 0, .005, 0, 1, .73, .12, false); path.rotation.x = -Math.PI / 2;
   const middle = mesh(fixed, geo(new T.CircleGeometry(2.4, 64)), '#c6d9be', 0, -.01, 0, 1, .77, 1, false); middle.rotation.x = -Math.PI / 2;
   const rim = mesh(fixed, geo(new T.TorusGeometry(2.45, .045, 6, 64)), '#f7f3d4', 0, .005, 0, 1, .77, 1, false); rim.rotation.x = -Math.PI / 2;
-  // The two arches are the goals: posts, an arch, a flag and a line on the ground between the posts.
-  for (const [goal, color] of [[GOALS[0], '#ed9a78'], [GOALS[1], '#5fb0a0']]) {
-    mesh(fixed, geo(new T.TorusGeometry(1.1, .19, 10, 40, Math.PI)), color, goal.x, .42, goal.z);
-    for (const side of [-1, 1]) mesh(fixed, cylinder, color, goal.x + side * 1.1, .23, goal.z, .19, .46, .19);
+  // The three arches are the goals: posts, an arch, a flag and a line on the ground between the
+  // posts. Each arch has its own paint, so the one the arch run wants next can glow.
+  const archPaint = [];
+  for (const [goal, color] of [[GOALS[0], '#ed9a78'], [GOALS[1], '#5fb0a0'], [GOALS[2], '#e3b54f']]) {
+    const paint = new T.MeshStandardMaterial({color, roughness: .76, emissive: color, emissiveIntensity: 0}); materials.add(paint); archPaint.push(paint);
+    mesh(fixed, geo(new T.TorusGeometry(1.1, .19, 10, 40, Math.PI)), paint, goal.x, .42, goal.z);
+    for (const side of [-1, 1]) mesh(fixed, cylinder, paint, goal.x + side * 1.1, .23, goal.z, .19, .46, .19);
     mesh(fixed, cylinder, '#f8f4e2', goal.x, .012, goal.z, 1.0, .02, .09, false).scale.set(goal.half, .02, .07);
     mesh(fixed, cylinder, '#7d6a55', goal.x, 1.95, goal.z, .035, .9, .035);
     const flag = mesh(fixed, geo(new T.ConeGeometry(.28, .62, 3)), color, goal.x + .3, 2.22, goal.z, 1, 1, .25); flag.rotation.z = -Math.PI / 2;
   }
+  const archRing = mesh(world, geo(new T.RingGeometry(1.35, 1.7, 48)), new T.MeshBasicMaterial({color: '#ffc93c', transparent: true, opacity: .9, depthWrite: false}), 0, .03, 0, 1, 1, 1, false);
+  archRing.rotation.x = -Math.PI / 2; materials.add(archRing.material); archRing.visible = false;
   // Trees stand at the back and the far sides, so they never hide a player in front of them.
   for (const [i, x, z] of [[0, -8.4, -.9], [1, 8.3, -.6], [2, -4.6, -5.6], [3, 4, -5.9], [4, -7.6, -3.6]]) {
     mesh(fixed, cylinder, '#b18a61', x, .67, z, .13, 1.4, .13);
@@ -399,6 +404,12 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
       if (before !== undefined && n > before && lastGame === s?.id) sound?.play('tick', undefined, .05);
       tried.set(p.id, n);
     }
+    // The arch run: the arch it wants next glows and pulses.
+    const litArch = nextArch(s?.run);
+    archPaint.forEach((paint, i) => {paint.emissiveIntensity = i === litArch ? .3 + .2 * Math.sin(time * 6) : 0;});
+    // A gold ring on the ground pulses under the arch the run wants next.
+    archRing.visible = litArch !== null && litArch !== undefined;
+    if (archRing.visible) {const goal = GOALS[litArch], k = 1 + .08 * Math.sin(time * 6); archRing.position.set(goal.x, .03, goal.z); archRing.scale.set(k, k, k);}
     renderer.render(world, camera); stats.triangles = renderer.info.render.triangles; stats.calls = renderer.info.render.calls;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(surface, 0, 0, w, h);
     if (gameplayOnly) {ctx.restore(); return;}
@@ -408,7 +419,10 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     const everyone = list.filter(p => !p.retired), allDone = everyone.length && everyone.every(p => p.complete), someDone = everyone.some(p => p.complete);
     text(ctx, 'Gamepad Demo', 30, 34, 24, 800, INK);
     const keysOnly = everyone.length && everyone.every(p => p.mode === 'keyboard');
-    const line = allDone ? 'Kick the beach ball through an arch!' : someDone ? 'Kick the ball through an arch, or keep testing.' : keysOnly ? 'Press every key. Watch your keyboard light up.' : 'Press every button. Watch your controller light up.';
+    const run = s?.run, lit = nextArch(run);
+    const line = run?.live ? `Arch run: ${run.step} of 3 done. The ${ARCH_NAMES[lit]} arch is next.`
+      : lit !== null && (someDone || run.finished) ? `Arch run: kick the ball through the glowing ${ARCH_NAMES[lit]} arch to start.`
+      : allDone ? 'Kick the beach ball through an arch!' : someDone ? 'Kick the ball through an arch, or keep testing.' : keysOnly ? 'Press every key. Watch your keyboard light up.' : 'Press every button. Watch your controller light up.';
     ctx.font = `750 19px ${FONT}`; const lw = ctx.measureText(line).width + 40;
     panel(ctx, 640 - lw / 2, 16, lw, 38, 'rgba(255,253,244,.88)', 19);
     text(ctx, line, 640, 35.5, 19, 750, INK, 'center');
@@ -428,6 +442,34 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
         ctx.restore();
       }
       panel(ctx, xx - 44, yy - 11, 88, 22, 'rgba(255,253,244,.93)', 11); text(ctx, p.name, xx, yy, 11, 750, INK, 'center', 78);
+    }
+    // The arch run's order: a numbered badge over each arch, the next one large and gold, and
+    // the clock and the best time under the top line.
+    if (lit !== null && (someDone || run.finished || run.live)) {
+      run.order.forEach((arch, k) => {
+        if (k < run.step) return;
+        const goal = GOALS[arch]; projectVector.set(goal.x, 2.9, goal.z).project(camera);
+        const gx = (projectVector.x * .5 + .5) * w / scale - (w / scale - 1280) / 2, gy = (-projectVector.y * .5 + .5) * h / scale - (h / scale - 720) / 2;
+        const next = arch === lit, r = next ? 21 : 15;
+        ctx.save(); ctx.fillStyle = next ? '#ffcf4a' : 'rgba(255,253,244,.9)'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(gx, gy, r, 0, TAU); ctx.fill(); if (next) ctx.stroke(); ctx.restore();
+        text(ctx, String(k + 1), gx, gy + 1, next ? 22 : 15, 900, INK, 'center');
+      });
+      const clock = run.live ? `${(time - run.startedAt).toFixed(1)} s` : '';
+      const best = run.best !== null ? `Best ${run.best.toFixed(1)} s` : 'No best time yet';
+      const sub = [clock, best].filter(Boolean).join('  ·  ');
+      ctx.font = `750 15px ${FONT}`; const sw = ctx.measureText(sub).width + 30;
+      panel(ctx, 640 - sw / 2, 60, sw, 28, 'rgba(255,253,244,.82)', 14);
+      text(ctx, sub, 640, 74.5, 15, 750, run.live ? INK : MUTED, 'center');
+    }
+    // A finished run gets its time over the island for a moment.
+    if (run?.last && time - run.last.at >= 0 && time - run.last.at < 2.4) {
+      const age = time - run.last.at, word = run.last.stopped ? 'Run over' : `${run.last.seconds.toFixed(1)} s`;
+      ctx.save(); ctx.globalAlpha = clamp((2.4 - age) * 2, 0, 1);
+      ctx.font = `900 ${run.last.stopped ? 40 : 64}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 10; ctx.strokeStyle = '#ffffff'; ctx.strokeText(word, 640, 210); ctx.fillStyle = run.last.stopped ? MUTED : '#d98a1c'; ctx.fillText(word, 640, 210);
+      if (run.last.record) {ctx.font = `800 22px ${FONT}`; ctx.lineWidth = 6; ctx.strokeText('New best!', 640, 256); ctx.fillStyle = INK; ctx.fillText('New best!', 640, 256);}
+      ctx.restore();
     }
     // A goal gets a big word over its arch, in the scorer's colour.
     for (const e of s?.effects || []) {

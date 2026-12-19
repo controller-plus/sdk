@@ -65,8 +65,43 @@ var _retry: int = 0
 var _instrument_pending: Dictionary = {}
 var _instrument_sent_at: Dictionary = {}
 
+## Opens a room on the hosted Controller+ relay and connects to it, so the game needs no server of
+## its own (the Room API: controller.plus/docs/protocol.html). Returns the relay's answer: room,
+## joinURL, joinCode (six characters a phone types under ENTER CODE), qrSVG (show it with
+## Image.load_svg_from_string) and expires. On failure: {"error": code, "message": text} and, when
+## the relay says, "retry_after" in seconds. Usage: var room := await ControllerPlus.open_relay_room("my-game", "My Game")
+func open_relay_room(game_id: String, game_name: String, max_players: int = 8, relay: String = "https://controller.plus", requires: Dictionary = {}) -> Dictionary:
+	if not is_inside_tree():
+		return {"error": "not_ready", "message": "Add the hub to the scene tree first (the ControllerPlus autoload is)."}
+	var request := HTTPRequest.new()
+	request.timeout = 15.0
+	add_child(request)
+	var game := {"id": game_id, "name": game_name}
+	if not requires.is_empty():
+		game["requires"] = requires
+	var body: String = JSON.stringify({"game": game, "maxPlayers": max_players})
+	if request.request(relay.trim_suffix("/") + "/relay/api/rooms", PackedStringArray(["Content-Type: application/json", "Accept: application/json"]), HTTPClient.METHOD_POST, body) != OK:
+		request.queue_free()
+		return {"error": "unreachable", "message": "Could not reach the relay."}
+	var answer: Array = await request.request_completed
+	request.queue_free()
+	if int(answer[0]) != HTTPRequest.RESULT_SUCCESS:
+		return {"error": "unreachable", "message": "Could not reach the relay."}
+	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8())
+	var value: Dictionary = parsed if parsed is Dictionary else {}
+	if int(answer[1]) != 201 or not (value.get("endpoint") is String and value.get("room") is String and value.get("hostToken") is String):
+		var refused: Dictionary = {"error": str(value.get("error", answer[1])), "message": str(value.get("message", "The relay could not open a room."))}
+		for header: String in answer[2]:
+			if header.to_lower().begins_with("retry-after:") and header.get_slice(":", 1).strip_edges().is_valid_int():
+				refused["retry_after"] = header.get_slice(":", 1).strip_edges().to_int()
+		return refused
+	if connect_host(value.endpoint, value.room, value.hostToken) != OK:
+		return {"error": "invalid_endpoint", "message": "The relay sent an address the add-on cannot open."}
+	return value
+
 func connect_host(endpoint: String, room: String, host_token: String) -> Error:
-	close()
+	# A new connection replaces the old one without ending its room (close() ends a room).
+	close(true)
 	if not (endpoint.begins_with("ws://") or endpoint.begins_with("wss://")):
 		return ERR_INVALID_PARAMETER
 	_endpoint = endpoint
@@ -207,7 +242,7 @@ func _accept_frame(frame: Dictionary) -> void:
 		"error":
 			connection_error.emit(str(frame.get("message", "Connection error")))
 			if frame.get("code", "") in ["unauthorized", "room_expired"]:
-				close()
+				close(true)
 
 func get_roster() -> Array[Player]:
 	var result: Array[Player] = []
@@ -510,7 +545,12 @@ func neutralize() -> void:
 		phones[id].axes = [0.0, 0.0, 0.0, 0.0]
 		phones[id].buttons.fill(0.0)
 
-func close() -> void:
+## Stops the connection. On a relay the room ends too, so it stops counting against the network;
+## close(true) leaves it open for the same credentials to connect again. A local ControllerHost
+## ignores the end command.
+func close(keep: bool = false) -> void:
+	if not keep and _command("end", {}) == OK and _socket != null:
+		_socket.poll()
 	_closed = true
 	_retry_at = 0
 	if _connected:

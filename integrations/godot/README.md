@@ -97,3 +97,5 @@ node integrations/godot/tests/run.mjs /absolute/path/to/scratch
 ```
 
 Set `GODOT_BIN` if needed and `CONTROLLER_PLUS_TEST_PORT` to select one port instead of the default free port in 49400–49499. The runner checks that `plugin.cfg` matches the SDK version, copies the project into scratch and runs one headless Godot at a time against SDK Session phones. It covers actions, lifecycle, readout and surface patch bursts, UTF-16 boundaries, LCD replacements/clears, negotiation with new/older hosts, local timing, motion replay, view results, compact fields and host reconnects. On macOS a write sandbox restricts Godot to the copied project; these memory-only tests do not write user data to Application Support. Linux user data and all logs stay in scratch. No editor or browser is started. Physical controllers, phone sound and vibration need separate hardware checks.
+
+The optional fifth argument to `open_relay_room` sets the minimum installed controller version, for example `{"controller": "1.19.0"}` or `{"controller": {"ios": "1.19.0", "android": "1.20.1"}}`. Existing calls allow older apps to join.

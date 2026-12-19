@@ -6,6 +6,9 @@
 // plane pulls up over rooftops on its own, and whoever is behind flies a little faster. Missing
 // a ring costs 3 seconds; popping a drone gives one back.
 //
+// The fork: every fourth ring has a small red ring beside it. Threading the red one takes 2
+// seconds off; it draws you in less, and flying between the two misses both (+3 s).
+//
 // World: x east, y altitude, z north. A pilot's yaw 0 faces +z; yaw grows toward +x. All state
 // is plain JSON; the city is derived from the course (slalom-city.mjs), never stored.
 import {base,countdown,end,inputFor,movement,press,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
@@ -13,15 +16,15 @@ import {courseOf,roofAt,block,BLOCK} from './slalom-city.mjs';
 import {renderSlalom} from './slalom-scene.mjs';
 export const definition={
  bots:true,id:'sky-slalom',name:'Sky Slalom',genre:'Flying race',
- description:'Race through 24 glowing rings above a city at dusk. Tilt to fly, slide the lever for speed and shoot drones to win back a second.',
+ description:'Race through 24 glowing rings above a city at dusk. Tilt to fly, slide the lever for speed, shoot drones to win back a second, and dare the small red rings for two more.',
  players:'1–4',minPlayers:1,maxPlayers:4,privateView:'gamepad',duration:150,renderer:'slalom-3d',
  modes:['flight','gamepad'],features:['tilt','rumble','lcd','sound','attitude'],
  controls:{roll:'stick.left.x',pitch:'stick.left.y',throttle:['stick.right.y','trigger.right'],fire:'face.south',brake:['face.east','trigger.left'],
   level:'face.west',boost:'face.north',recover:'menu.select',pause:'menu.start'},
  instructions:{
-  flight:'Tilt to fly through the rings: tilt sideways to turn, pull the top of the phone toward you to climb, push it away to dive. The lever sets your speed. FIRE shoots drones; each one popped takes a second off. BOOST gives full speed, BRAKE slows, STEADY levels the wings. Tap the small LEVEL key to centre tilt. SELECT puts you before the next ring for 3 seconds. START pauses.',
-  gamepad:'Left stick flies through the rings: up dives, down climbs. Right stick up or R2 sets your speed. FIRE shoots drones; each one popped takes a second off. BOOST or R gives full speed, BRAKE, L or L2 slows, STEADY levels the wings. SELECT puts you before the next ring for 3 seconds. START pauses.',
-  keyboard:'Arrow keys fly through the rings: up dives, down climbs. Hold E to speed up and Y to boost. Space shoots drones; each one popped takes a second off. Shift slows, X levels the wings. R puts you before the next ring for 3 seconds. Enter pauses.'
+  flight:'Tilt to fly through the rings: tilt sideways to turn, pull the top of the phone toward you to climb, push it away to dive. The lever sets your speed. FIRE shoots drones; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST gives full speed, BRAKE slows, STEADY levels the wings. Tap the small LEVEL key to centre tilt. SELECT puts you before the next ring for 3 seconds. START pauses.',
+  gamepad:'Left stick flies through the rings: up dives, down climbs. Right stick up or R2 sets your speed. FIRE shoots drones; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST or R gives full speed, BRAKE, L or L2 slows, STEADY levels the wings. SELECT puts you before the next ring for 3 seconds. START pauses.',
+  keyboard:'Arrow keys fly through the rings: up dives, down climbs. Hold E to speed up and Y to boost. Space shoots drones; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. Shift slows, X levels the wings. R puts you before the next ring for 3 seconds. Enter pauses.'
  }
 };
 
@@ -29,6 +32,8 @@ export const GATES=24;
 const SPACING=176,FIRST=280,MIN_SPEED=80,MAX_SPEED=190,BOOST=1.12,MAX_ROLL=1.05,MAX_PITCH=.74,CEILING=240,MISS_PENALTY=3,SCRAPE_PENALTY=1.5,POP_BONUS=1;
 // A ring you are heading for draws you in from this far, within this angle either side.
 const MAGNET=260,CONE=.62,FUNNEL=45,PASS_EXTRA=4;
+// The red dare rings: which gates have one, how far beside the gold ring, how small, the bonus.
+export const DARE={every:4,first:2,offset:42,r:8,bonus:2,slack:1.5};
 const r1=(v)=>Math.round(v*10)/10,r3=(v)=>Math.round(v*1000)/1000;
 
 /** The course: a smooth, gently winding centre line with gates on it and drones beside it. */
@@ -37,7 +42,11 @@ function course(rng){
  const heading=(u)=>.62*Math.sin(u/540+a)+.34*Math.sin(u/236+b);
  const gates=[],drones=[];let x=0,z=0,i=0;
  for(let u=0;i<GATES&&u<20000;u+=8){const h=heading(u);x+=Math.sin(h)*8;z+=Math.cos(h)*8;
-  if(u>=FIRST+i*SPACING){const dip=i%6===5?-26:0;gates.push({i,x:r1(x),y:r1(clamp(60+30*Math.sin(i*.82+c)+dip,24,118)),z:r1(z),h:r3(h),r:i<6?27:i<12?24:21});i++;}}
+  if(u>=FIRST+i*SPACING){const dip=i%6===5?-26:0,gate={i,x:r1(x),y:r1(clamp(60+30*Math.sin(i*.82+c)+dip,24,118)),z:r1(z),h:r3(h),r:i<6?27:i<12?24:21};
+   // A dare ring beside it, on alternate sides, at the same height. Its side comes from the ring
+   // number, not the random stream, so every seeded course keeps its rings and drones.
+   if(i%DARE.every===DARE.first&&i<GATES-1){const side=((i-DARE.first)/DARE.every)%2?1:-1;gate.dare={x:r1(gate.x+Math.cos(h)*DARE.offset*side),y:gate.y,z:r1(gate.z-Math.sin(h)*DARE.offset*side),r:DARE.r,side};}
+   gates.push(gate);i++;}}
  for(let k=1;k<gates.length-1;k++){if(k%2===0&&rng()<.25)continue;const g0=gates[k],g1=gates[k+1],side=rng()<.5?-1:1,off=18+rng()*22,lift=(rng()-.5)*30,mx=(g0.x+g1.x)/2,mz=(g0.z+g1.z)/2,h=(g0.h+g1.h)/2;
   drones.push({id:'d'+k,x:r1(mx+Math.cos(h)*off*side),y:r1(clamp((g0.y+g1.y)/2+lift,22,130)),z:r1(mz-Math.sin(h)*off*side),base:0,phase:r3(rng()*6.283),alive:true});}
  for(const d of drones)d.base=d.y;
@@ -52,7 +61,7 @@ export function create(players,seed,options={}){
  s.support={modes:definition.modes,features:definition.features,instructions:definition.instructions};s.paused=false;
  // Par is a clean run at about 85% of top speed; medals are a little slower than that.
  const par=Math.round(length/(MAX_SPEED*.85));s.medals={gold:par+4,silver:par+10,bronze:par+18};
- s.pilots=s.players.map((p,i)=>({...p,x:r1((i-(n-1)/2)*26),y:48+(i%2)*10,z:-60-Math.floor(i/2)*34,yaw:0,pitch:0,roll:0,speed:110,throttle:0,touched:false,next:0,passed:0,missed:0,popped:0,penalty:0,finished:null,total:null,cooldown:0,scrape:0,prevD:null,lastGate:null,connected:true,paused:false,retired:false,recovery:0,notice:null,assist:0,catchUp:0,input:{x:0,y:0,throttle:0,keys:[]},skill:p.bot?r3(.8+g.rng()*.1):1}));
+ s.pilots=s.players.map((p,i)=>({...p,x:r1((i-(n-1)/2)*26),y:48+(i%2)*10,z:-60-Math.floor(i/2)*34,yaw:0,pitch:0,roll:0,speed:110,throttle:0,touched:false,next:0,passed:0,missed:0,popped:0,dared:0,penalty:0,finished:null,total:null,cooldown:0,scrape:0,prevD:null,lastGate:null,connected:true,paused:false,retired:false,recovery:0,notice:null,assist:0,catchUp:0,input:{x:0,y:0,throttle:0,keys:[]},skill:p.bot?r3(.8+g.rng()*.1):1}));
  g.nextShot=1;return g;
 }
 
@@ -78,15 +87,29 @@ function controls(p,input){
  return {roll:mx,pitch:my,throttle:boost?1:clamp(Math.max(-rightY,rt),0,1),boost,fire:press(input,0),brake:press(input,1)||press(input,6)||press(input,4),level:press(input,2)};
 }
 
+/** The ring a pilot is steering for at a fork: the gold one, or its red dare ring when the
+ *  pilot's path would cross the gate nearer to the red one. */
+export function ringFor(p,gate){
+ if(!gate?.dare)return gate;
+ const lx=Math.cos(gate.h),lz=-Math.sin(gate.h),nx=Math.sin(gate.h),nz=Math.cos(gate.h);
+ const along=(p.x-gate.x)*nx+(p.z-gate.z)*nz,forward=Math.sin(p.yaw)*nx+Math.cos(p.yaw)*nz;
+ // Far from the gate the gold ring is the default; the choice is made over the last stretch.
+ if(along<-180)return gate;
+ let lateral=(p.x-gate.x)*lx+(p.z-gate.z)*lz;
+ if(along<0&&forward>.2)lateral+=Math.min(200,-along/forward)*(Math.sin(p.yaw)*lx+Math.cos(p.yaw)*lz);
+ const dare=(gate.dare.x-gate.x)*lx+(gate.dare.z-gate.z)*lz;
+ return Math.abs(lateral-dare)<Math.abs(lateral)?{...gate.dare,i:gate.i,h:gate.h,dare:true}:gate;
+}
 // The ring assist and the rooftop pull-up. They only add to what the pilot does: a pilot who
 // turns away from a ring is never pulled back to it.
 function assists(p,c,s,course){
- const gate=s.gates[p.next];let turn=0,climb=null;
+ const gate=ringFor(p,s.gates[p.next]);let turn=0,climb=null;
  if(gate&&!p.bot){
   const dx=gate.x-p.x,dz=gate.z-p.z,flat=Math.hypot(dx,dz),side=angleDiff(Math.atan2(dx,dz),p.yaw);
   const ahead=dx*Math.sin(gate.h)+dz*Math.cos(gate.h);
   if(ahead>0&&flat<MAGNET&&Math.abs(side)<CONE){
-   const w=clamp((MAGNET-flat)/(MAGNET-70),0,1)*Math.sqrt(1-Math.abs(side)/CONE);
+   // A dare ring draws you in less than half as much: threading it is the pilot's work.
+   const w=clamp((MAGNET-flat)/(MAGNET-70),0,1)*Math.sqrt(1-Math.abs(side)/CONE)*(gate.dare?.45:1);
    turn=clamp(side*1.6,-.6,.6)*w;
    if(Math.abs(c.pitch)<.5)climb={angle:Math.atan2(gate.y-p.y,Math.max(25,flat)),weight:.8*w};
    p.assist=w;
@@ -125,12 +148,12 @@ function fly(p,c,dt,s,course,catchUp=1){
  p.yaw+=(Math.sin(p.roll)*1.3*(.55+.45*p.speed/MAX_SPEED)+a.turn)*dt;p.yaw=Math.atan2(Math.sin(p.yaw),Math.cos(p.yaw));
  const cp=Math.cos(p.pitch),from={x:p.x,y:p.y,z:p.z};p.x+=Math.sin(p.yaw)*cp*p.speed*dt;p.z+=Math.cos(p.yaw)*cp*p.speed*dt;p.y+=Math.sin(p.pitch)*p.speed*dt;
  // The last stretch before a ring funnels the plane onto it.
- const gate=s?.gates[p.next];
+ const gate=s?ringFor(p,s.gates[p.next]):null;
  if(gate&&!p.bot){
   const nx=Math.sin(gate.h),nz=Math.cos(gate.h),ox=p.x-gate.x,oy=p.y-gate.y,oz=p.z-gate.z,along=ox*nx+oz*nz;
   if(along<0&&along>-FUNNEL){
    const sx=ox-nx*along,sz=oz-nz*along,off=Math.hypot(sx,oy,sz);
-   if(off>.01&&off<gate.r+PASS_EXTRA+14){const pull=Math.min(off,10*dt)/off;p.x-=sx*pull;p.y-=oy*pull;p.z-=sz*pull;}
+   if(off>.01&&off<gate.r+(gate.dare?4:PASS_EXTRA+14)){const pull=Math.min(off,(gate.dare?5:10)*dt)/off;p.x-=sx*pull;p.y-=oy*pull;p.z-=sz*pull;}
   }
  }
  p.scrape=Math.max(0,p.scrape-dt);
@@ -159,13 +182,14 @@ function gateCheck(p,s,from){
  let result=null;
  const before=(from.x-gate.x)*nx+(from.z-gate.z)*nz;
  // Test the crossing point, not the end of the frame (which can already be outside the ring).
- if(before<0&&d>=0){const t=before/(before-d),x=from.x+(p.x-from.x)*t-gate.x,y=from.y+(p.y-from.y)*t-gate.y,z=from.z+(p.z-from.z)*t-gate.z;result=Math.hypot(x,y,z)<=gate.r+PASS_EXTRA?'pass':'miss';}
+ if(before<0&&d>=0){const t=before/(before-d),x=from.x+(p.x-from.x)*t-gate.x,y=from.y+(p.y-from.y)*t-gate.y,z=from.z+(p.z-from.z)*t-gate.z,dare=gate.dare;
+  result=Math.hypot(x,y,z)<=gate.r+PASS_EXTRA?'pass':dare&&Math.hypot(x+gate.x-dare.x,y+gate.y-dare.y,z+gate.z-dare.z)<=dare.r+DARE.slack?'dare':'miss';}
  else if(d>150)result='miss';
  if(!result){p.prevD=d;return null;}
  p.prevD=null;p.lastGate={i:gate.i,result,t:s.time};
- if(result==='pass'){p.passed++;p.score+=40;}else{p.missed++;p.penalty+=MISS_PENALTY;}
+ if(result==='pass'){p.passed++;p.score+=40;}else if(result==='dare'){p.passed++;p.dared=(p.dared||0)+1;p.score+=90;}else{p.missed++;p.penalty+=MISS_PENALTY;}
  p.next++;
- if(p.next>=s.gates.length){p.finished=r3(s.time);p.total=r3(Math.max(0,s.time+p.penalty-p.popped*POP_BONUS));p.score+=Math.max(100,Math.round(1500-p.total*9));}
+ if(p.next>=s.gates.length){p.finished=r3(s.time);p.total=r3(Math.max(0,s.time+p.penalty-p.popped*POP_BONUS-(p.dared||0)*DARE.bonus));p.score+=Math.max(100,Math.round(1500-p.total*9));}
  return result;
 }
 
@@ -181,7 +205,7 @@ function finish(g,reason){
  const s=g.public,ranked=[...s.pilots].sort((a,b)=>(a.total??Infinity)-(b.total??Infinity)||b.passed-a.passed||b.popped-a.popped);
  const winner=ranked[0]?.total!=null?ranked[0]:null;
  const winners=winner?ranked.filter(p=>p.total===winner.total&&p.passed===winner.passed&&p.popped===winner.popped).map(p=>p.id):[];
- end(g,{reason:reason|| (winner?'finish':'time'),winner:winner?.id||null,winners,medals:s.medals,scores:ranked.map((p)=>({id:p.id,name:p.name,score:p.score,time:p.total,passed:p.passed,missed:p.missed,popped:p.popped,medal:medalFor(s,p.total),retired:!!p.retired}))});
+ end(g,{reason:reason|| (winner?'finish':'time'),winner:winner?.id||null,winners,medals:s.medals,scores:ranked.map((p)=>({id:p.id,name:p.name,score:p.score,time:p.total,passed:p.passed,missed:p.missed,popped:p.popped,dared:p.dared||0,medal:medalFor(s,p.total),retired:!!p.retired}))});
  for(const p of s.pilots)if(!p.bot&&p.connected!==false&&!p.retired)feedback(g,p,p.finished!==null?'game.win':'game.lose',.5,.25,240);
 }
 
@@ -228,7 +252,7 @@ export function step(g,inputs,dt){
   const c=controls(p,p.bot?botInput(p,s):inputFor(inputs,p.id));
   const from={x:p.x,y:p.y,z:p.z},hit=fly(p,c,dt,s,course,catchUp);
   if(hit){p.penalty+=SCRAPE_PENALTY;s.effects.push({kind:'scrape',id:p.id,x:r1(p.x),y:r1(p.y),z:r1(p.z),life:.6});notice(p,s,hit==='roof'?'HIT A BUILDING +1.5S':'GROUND HIT +1.5S');feedback(g,p,'game.hit',.7,.4,180);}
-  const r=gateCheck(p,s,from);if(r){const gate=s.gates[p.lastGate.i];s.effects.push({kind:r,id:p.id,gate:gate.i,x:gate.x,y:gate.y,z:gate.z,life:.8});notice(p,s,r==='pass'?'THROUGH!':'MISSED +3S');feedback(g,p,r==='pass'?'game.pickup':'game.warning',r==='pass'?.24:.45,.16,r==='pass'?85:150);}
+  const r=gateCheck(p,s,from);if(r){const gate=s.gates[p.lastGate.i],at=r==='dare'?gate.dare:gate;s.effects.push({kind:r,id:p.id,gate:gate.i,x:at.x,y:at.y,z:at.z,life:.8});notice(p,s,r==='pass'?'THROUGH!':r==='dare'?'RED RING -2S!':'MISSED +3S');feedback(g,p,r==='pass'?'game.pickup':r==='dare'?'game.unlock':'game.warning',r==='pass'?.24:r==='dare'?.4:.45,.16,r==='pass'?85:r==='dare'?160:150);}
   p.cooldown=Math.max(0,p.cooldown-dt);
   if(c.fire&&!p.cooldown&&s.shots.length<64){p.cooldown=.2;const cp=Math.cos(p.pitch),v=p.speed+430;s.shots.push({id:g.nextShot++,owner:p.id,color:p.color,x:r1(p.x),y:r1(p.y-1.5),z:r1(p.z),vx:r1(Math.sin(p.yaw)*cp*v),vy:r1(Math.sin(p.pitch)*v),vz:r1(Math.cos(p.yaw)*cp*v),life:1.1});if((p.fireCue??-1)<=s.time){feedback(g,p,'game.charge',.08,.15,35);p.fireCue=s.time+.45;}}
   // Flying straight through a drone pops it too.
@@ -260,13 +284,17 @@ export function view(g,id,options={}){
  const s=g.public,p=s.pilots.find(p=>p.id===id),alt=Math.round(p?.y||0),speed=Math.round((p?.speed||0)*1.8);
  const mode=options.mode||p?.controllerMode||'flight';
  const tilt=mode==='flight'&&p?.motion&&!(p.motion.tilt==='on'&&p.motion.receiving)?(p.motion.tilt==='denied'?'ALLOW MOTION':p.motion.tilt==='on'?'MOVE YOUR PHONE':p.motion.tilt==='unavailable'?'DRAG TO FLY':'TAP FOR TILT'):null;
- let message=p?.notice?.until>s.time?p.notice.text:tilt||(p?.lifting>.6?'PULLING UP':'FLY THROUGH THE RINGS');
+ const fork=s.gates[p?.next??0]?.dare&&Math.hypot(s.gates[p.next].x-p.x,s.gates[p.next].z-p.z)<500;
+ // A coming fork outranks the routine THROUGH! of the ring before it (at speed it would last the
+ // whole approach); misses, drones and bumps still show first.
+ const notice=p?.notice?.until>s.time&&!(fork&&p.notice.text==='THROUGH!')?p.notice.text:null;
+ let message=notice||tilt||(p?.lifting>.6?'PULLING UP':fork?'RED RING = -2S':'FLY THROUGH THE RINGS');
  if(p?.connected===false)message='RECONNECT TO FLY';
  else if(p?.paused)message='START TO RESUME';
  else if(p?.finished!==null&&p?.finished!==undefined)message=`FINISH ${p.total.toFixed(1)}S`;
  else if(s.phase==='countdown')message=`READY ${Math.max(1,Math.ceil(s.countdown))}`;
  else if(s.phase==='end')message='OUT OF TIME';
- const time=p?Math.max(0,(s.time||0)+(p.penalty||0)-(p.popped||0)):0;
+ const time=p?Math.max(0,(s.time||0)+(p.penalty||0)-(p.popped||0)-(p.dared||0)*DARE.bonus):0;
  const lcd=[`RING ${Math.min((p?.next||0)+1,s.gates.length)}/${s.gates.length}  ${clock(p?.total??time)}`,`${speed} KM/H  ${alt} M`,message].map(line=>line.slice(0,20));
  return {...gamepadView(g,id,definition.instructions[mode]||definition.instructions.flight),title:definition.name,completeControls:true,motion:'flight',modes:definition.modes,
   faceLabels:{'face.south':'FIRE','face.east':'BRAKE','face.west':'STEADY','face.north':'BOOST'},

@@ -10,7 +10,7 @@ export { trackPlayers } from "./players.js";
 export type { TrackedPlayer, TrackedPlayers, TrackPlayersOptions, TrackableRoom } from "./players.js";
 export declare const DEFAULT_RELAY: string;
 export type ControllerInput = ControlState;
-export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; [key: string]: unknown }
+export interface PlayerView { id?: string; kind: "remote" | "gamepad" | "choices" | "secret-role" | "waiting" | "surface" | string; notice?:import('./index.js').Notice; title?: string; text?: string; choices?: Array<{ id: string; label: string; event?: string }>; submitted?: boolean; instruments?: GamepadInstruments|null; /** Gamepad and Remote views: the game's name for this player ("P1 RED"), up to 16 printable ASCII characters, shown in place of the name the player typed. */ playerLabel?: string; [key: string]: unknown }
 export {remotePointer,remoteAngles,remoteSwing,createRemotePlayer} from './index.js';
 export type {RemoteView,Notice,Swing,Flick,RemoteEvent} from './index.js';
 /** The oldest Controller+ app this game works with, e.g. { controller: "0.2.0" }, or one per platform: { controller: { ios: "1.4.0", android: "1.5.0" } }. */

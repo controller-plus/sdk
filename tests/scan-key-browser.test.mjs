@@ -1,0 +1,131 @@
+// The scan screen's own key, the menu's BACK key and a game's controller choice (Kaan, 18 Dec 2026).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {ControllerHost, serveControllerAssets} from '../adapters/node-host.mjs';
+import {findChrome, withControllerTest, waitFor} from '../testing/index.mjs';
+
+async function assets(t) {
+  const server = http.createServer(async (req, res) => { if (!await serveControllerAssets(req, res)) res.writeHead(404).end(); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  return server;
+}
+const settle = p => p.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+// Where the arrow on the glass and SCAN QR are, whether the ring is lit, and the words.
+const scanScreen = `(()=>{const key=document.getElementById('open-camera'),k=key.getBoundingClientRect(),arrow=document.querySelector('.scan-pointer'),a=arrow.getBoundingClientRect(),ring=getComputedStyle(key,'::after'),title=document.getElementById('entry-title');
+  return {title:title.textContent,detail:document.getElementById('join-message').textContent,word:key.textContent,spoken:key.getAttribute('aria-label'),first:document.querySelector('.entry-actions').firstElementChild.id,
+    keyX:k.left+k.width/2,keyTop:k.top,keySize:[k.width,k.height],arrow:arrow.getClientRects().length?{x:a.left+a.width/2,bottom:a.bottom}:null,ring:ring.display!=='none'&&ring.content!=='none'?ring.animationName:null,
+    titleSize:parseFloat(getComputedStyle(title).fontSize),detailSize:parseFloat(getComputedStyle(document.getElementById('join-message')).fontSize),
+    fonts:[key,title,document.getElementById('enter-code-key'),document.getElementById('entry-help')].map(e=>getComputedStyle(e).fontFamily)};})()`;
+
+test('the scan screen says SCAN QR CODE in big letters and points at its lime key', {timeout: 60000}, async t => {
+  if (!await findChrome()) return t.skip('Install Chrome or set CHROME_PATH.');
+  const server = await assets(t);
+  await withControllerTest({}, async driver => {
+    for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
+      const p = await driver.openPhone(`http://127.0.0.1:${server.address().port}/sdk/web/controller.html`, {width, height, orientation: width > height ? 'landscape' : 'portrait', name: 'Ada'});
+      await waitFor(() => p.evaluate("typeof controllerPlusTest==='object'"));
+      await settle(p);
+      const s = await p.evaluate(scanScreen), at = `${width}x${height}`;
+      assert.equal(s.title, 'SCAN QR CODE', at); assert.equal(s.detail, 'ON YOUR GAME OR COMPUTER', at);
+      assert.equal(s.word, 'SCAN QR', at); assert.equal(s.spoken, 'Scan QR code', at); assert.equal(s.first, 'open-camera', at);
+      assert.ok(s.keySize[0] >= 120 && s.keySize[1] >= 44, at + ' SCAN QR is the big key: ' + s.keySize);
+      assert.ok(s.arrow && Math.abs(s.arrow.x - s.keyX) <= 2 && s.arrow.bottom <= s.keyTop, at + ' the arrow stands above the key: ' + JSON.stringify(s));
+      assert.equal(s.ring, 'scan-breathe', at);
+      assert.ok(s.titleSize >= 15 && s.detailSize >= 12, at + ' big LCD words: ' + [s.titleSize, s.detailSize]);
+      assert.ok(s.fonts.every(f => /^Pixel/.test(f)), at + ' no app fonts on the handheld: ' + s.fonts);
+      assert.deepEqual(p.errors(), []);
+      await p.close();
+    }
+    const p = await driver.openPhone(`http://127.0.0.1:${server.address().port}/sdk/web/controller.html`, {width: 390, height: 844, name: 'Ada'});
+    await waitFor(() => p.evaluate("typeof controllerPlusTest==='object'"));
+    // While the camera films, the key is STOP and nothing points at it.
+    await p.evaluate("(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillRect(0,0,64,64);Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>c.captureStream(5)}});document.getElementById('open-camera').click();return true})()");
+    await waitFor(() => p.evaluate("!document.getElementById('camera-area').hidden"));
+    let s = await p.evaluate(scanScreen);
+    assert.equal(s.word, 'STOP'); assert.equal(s.spoken, 'Stop camera'); assert.equal(s.arrow, null); assert.equal(s.ring, null);
+    await p.evaluate("(()=>{document.getElementById('open-camera').click();return true})()");
+    await waitFor(() => p.evaluate("document.getElementById('camera-area').hidden"));
+    s = await p.evaluate(scanScreen);
+    assert.equal(s.word, 'SCAN QR'); assert.ok(s.arrow); assert.equal(s.ring, 'scan-breathe');
+    // A status with a code takes the glass: no arrow, no ring, the code and its words.
+    await p.evaluate("(()=>{Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:undefined});document.getElementById('open-camera').click();return true})()");
+    await waitFor(async () => (await p.snapshot()).status?.code === 'S4');
+    s = await p.evaluate(scanScreen);
+    assert.equal(s.title, 'Connection'); assert.equal(s.arrow, null); assert.equal(s.ring, null);
+    assert.deepEqual(p.errors(), []);
+    await p.close();
+  });
+});
+
+test('before a game the menu starts with Scan QR code and Enter code, and its MENU key is BACK', {timeout: 60000}, async t => {
+  if (!await findChrome()) return t.skip('Install Chrome or set CHROME_PATH.');
+  const server = await assets(t);
+  await withControllerTest({}, async driver => {
+    const p = await driver.openPhone(`http://127.0.0.1:${server.address().port}/sdk/web/controller.html`, {width: 844, height: 390, orientation: 'landscape', name: 'Ada'});
+    await waitFor(() => p.evaluate("typeof controllerPlusTest==='object'"));
+    await p.evaluate("(()=>{document.getElementById('settings-button').click();return true})()");
+    await waitFor(() => p.evaluate("document.getElementById('options').open"));
+    await settle(p);
+    const rows = await p.evaluate("[...document.querySelectorAll('#console-pad .menu-spoken button')].map(b=>b.textContent)");
+    assert.deepEqual(rows.slice(0, 2), ['1. Scan QR code, Open', '2. Enter code, Open']);
+    assert.equal(rows.filter(r => /Scan QR code/.test(r)).length, 1, 'one way to scan in the list');
+    const back = "document.querySelector('#console-pad .pad-control[data-control=\"options\"]')";
+    assert.equal(await p.evaluate(back + ".getAttribute('aria-label')"), 'Back');
+    assert.equal(await p.evaluate(back + ".getAttribute('aria-description')"), 'Close the menu');
+    await p.evaluate(`(()=>{${back}.click();return true})()`);
+    await waitFor(async () => !(await p.evaluate("document.getElementById('options').open")), {message: 'BACK closes the menu'});
+    await waitFor(() => p.evaluate("!document.querySelector('#console-pad .menu-spoken')"), {message: 'the closed menu is taken down'});
+    // Enter code from the list opens the code entry on the scan screen.
+    await p.evaluate("(()=>{document.getElementById('settings-button').click();return true})()");
+    await waitFor(() => p.evaluate("document.getElementById('options').open"));
+    await p.evaluate("(()=>{const b=document.querySelectorAll('#console-pad .menu-spoken button')[1];b.click();return true})()");
+    await p.evaluate("(()=>{const b=document.querySelectorAll('#console-pad .menu-spoken button')[1];b.click();return true})()");
+    await waitFor(() => p.evaluate("!document.getElementById('entry').hidden&&document.getElementById('entry').classList.contains('entering-code')&&!document.getElementById('options').open"));
+    // Its BACK goes one step back: to the menu, on Enter code.
+    await settle(p);
+    await p.evaluate("(()=>{document.getElementById('code-back').click();return true})()");
+    await waitFor(() => p.evaluate("document.getElementById('options').open&&!document.getElementById('entry').classList.contains('entering-code')"), {message: 'BACK from Enter code reopens the menu'});
+    await waitFor(() => p.evaluate("document.querySelector('#console-pad .menu-spoken button[aria-pressed=\"true\"]')?.textContent==='2. Enter code, Open'"), {message: 'the menu opens on Enter code'});
+    // BACK from the scan key's own Enter code stays on the scan screen.
+    await p.evaluate(`(()=>{${back}.click();return true})()`);
+    await waitFor(async () => !(await p.evaluate("document.getElementById('options').open")));
+    await settle(p);
+    await p.evaluate("(()=>{document.getElementById('enter-code-key').click();return true})()");
+    await waitFor(() => p.evaluate("document.getElementById('entry').classList.contains('entering-code')"));
+    await p.evaluate("(()=>{document.getElementById('code-back').click();return true})()");
+    await waitFor(() => p.evaluate("!document.getElementById('entry').classList.contains('entering-code')"));
+    assert.equal(await p.evaluate("document.getElementById('options').open"), false, 'the key-opened entry goes back to the scan screen');
+    assert.deepEqual(p.errors(), []);
+    await p.close();
+  });
+});
+
+test("a game's controller lasts for that game; the player's own comes back after it", {timeout: 60000}, async t => {
+  if (!await findChrome()) return t.skip('Install Chrome or set CHROME_PATH.');
+  const server = await assets(t);
+  const host = new ControllerHost({server, origin: `http://127.0.0.1:${server.address().port}`});
+  t.after(() => host.close());
+  await withControllerTest({}, async driver => {
+    const p = await driver.openPhone(host.credentials().joinURL, {width: 844, height: 390, orientation: 'landscape', name: 'Ada'});
+    const seat = await p.ready();
+    await p.setSetting('mode', 'wheel');
+    const mode = async want => { await waitFor(async () => (await p.snapshot()).mode === want, {message: 'mode ' + want}); };
+    await mode('wheel');
+    host.setView(seat.playerId, {kind: 'gamepad', id: 'sky', title: 'Sky Slalom', modes: ['flight']});
+    await mode('flight');
+    assert.equal(await p.evaluate("localStorage.getItem('controller-mode')"), 'wheel', "the game's choice is never saved");
+    // The next game names no controller: the player's own comes back.
+    host.setView(seat.playerId, {kind: 'gamepad', id: 'lobby', title: 'Lobby'});
+    await mode('wheel');
+    // Leaving ends a game's choice too.
+    host.setView(seat.playerId, {kind: 'gamepad', id: 'sky-2', title: 'Sky Slalom', modes: ['flight']});
+    await mode('flight');
+    await p.evaluate("(()=>{document.getElementById('leave-room').click();return true})()");
+    await mode('wheel');
+    assert.equal(await p.evaluate("localStorage.getItem('controller-mode')"), 'wheel');
+    assert.deepEqual(p.errors(), []);
+    await p.close();
+  });
+});

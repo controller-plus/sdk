@@ -155,14 +155,25 @@ html:has(#entry:not([hidden])) #status-card { display:none; }
 .remote-menu-shell { width:min(520px,100%);height:100%;min-height:0;display:grid;grid-template-rows:16px minmax(0,1fr) 110px;gap:14px;padding:18px 18px 20px;border:2px solid #aaa39d;border-top-color:#f7f3ea;border-left-color:#e9e4db;border-radius:30px 30px 55px 30px;background:linear-gradient(145deg,#e0dcd3,#c4beb4 60%,#aaa39c);box-shadow:inset 1px 2px 1px #fff9,inset -2px -4px 6px #736e6c88; }
 .remote-menu-mark { font:400 9px/16px Pixel,monospace;color:#68616a;text-shadow:0 1px #fff8; }
 .remote-menu-lcd { min-height:0;min-width:0;display:flex;flex-direction:column;padding:8px;border:7px solid #45434a;border-radius:13px;background:repeating-linear-gradient(0deg,#0000 0 2px,#2033230c 2px 3px),#b8c6a2;color:#203323;box-shadow:inset 0 3px 6px #26301e33,0 2px #eee9df,0 -2px #8d898a; }
-.remote-menu-lcd h2 { margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid #20332366;font:400 12px/1.3 Pixel,monospace; }
+.remote-menu-lcd h2 { margin:0 0 6px;padding:0 0 6px;border-bottom:1px solid var(--menu-rule,#20332366);font:400 15px/1.3 Pixel,monospace; }
 .remote-menu-list { flex:1;position:relative; }
-.remote-menu-row { display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin:0;padding:6px;border:0;border-radius:0;background:none;color:inherit;text-align:left;font:400 11px/1.3 Pixel,monospace;overflow-wrap:anywhere; }
+.remote-menu-row { display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin:0;padding:6px;border:0;border-radius:0;background:none;color:inherit;text-align:left;font:400 14px/1.3 Pixel,monospace;overflow-wrap:anywhere; }
 .remote-menu-row[aria-selected="true"] { color:#b8c6a2;background:#203323; }
 .remote-menu-value { max-width:45%;text-align:right; }
-.remote-menu-help { flex:none;min-height:1.4em;margin:6px 0 0;padding-top:6px;border-top:1px solid #20332366;font:400 10px/1.4 Pixel,monospace; }
+.remote-menu-help { flex:none;min-height:1.4em;margin:6px 0 0;padding-top:6px;border-top:1px solid var(--menu-rule,#20332366);font:400 12px/1.4 Pixel,monospace; }
 .remote-menu-deck { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:4px;align-content:center; }
 .remote-menu-deck .console-key { min-height:44px;border-radius:12px;padding:5px; }
+/* OK and BACK: the green key with a check and the red key with a back arrow, as on the console. */
+.remote-menu-deck .menu-key { grid-auto-flow:column;justify-content:center;gap:.45em; }
+.remote-menu-deck .menu-key .menu-icon { width:1.6em;height:1.6em; }
+/* The hint draws the keys it names, each colour printed under the glass (console-menu.mjs paints them). */
+.remote-menu-hint .menu-hint-group { white-space:nowrap; }
+.remote-menu-hint .menu-hint-group + .menu-hint-group { margin-left:1.25em; }
+/* Centred on the capitals' middle: vertical-align:middle sets it half an x-height above the baseline, the capitals' middle is half a cap height up. */
+.remote-menu-hint .menu-hint-key { display:inline-grid;place-items:center;width:1.3em;height:1.3em;margin-right:.35em;border-radius:50%;vertical-align:middle;position:relative;top:calc((1ex - 1cap) / 2); }
+.remote-menu-hint .menu-hint-key .menu-icon { width:52%;height:52%; }
+/* Two arrows side by side stand a thin space apart (HINT_ARROW_GAP in console-menu.mjs): touching, ◀▶ reads as one diamond. */
+.remote-menu-hint .menu-hint-arrow { margin-right:.15em; }
 html.playing-remote .panel-display { background:repeating-linear-gradient(0deg,#0000 0 2px,#2033230c 2px 3px),#b8c6a2;color:#203323; }
 html.playing-remote .panel-route,html.playing-remote #copy-note { font-size:10px; }
 @media(orientation:landscape) {
@@ -178,7 +189,7 @@ html.playing-remote .panel-route,html.playing-remote #copy-note { font-size:10px
 
 .remote-name{padding-left:0}
 @media(min-width:900px){.remote-menu-row{font-size:18px;min-height:56px}.remote-menu-help,.remote-menu-deck .console-key{font-size:15px}.remote-menu-lcd h2{font-size:18px}.menu-section{font-size:14px}}
-@media(max-height:500px){.remote-menu-list{min-height:128px}.remote-menu-row{min-height:32px;font-size:12px}.remote-menu-help{font-size:10px}}
+@media(max-height:500px){.remote-menu-list{min-height:128px}.remote-menu-row{min-height:32px;font-size:13px}.remote-menu-help{font-size:11px}}
 
 .remote-look{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}.remote:has(.remote-look) .remote-shell{z-index:-2}
 /* The glow behind the body lies under every other layer; remote.mjs sizes it to the room the screen has. */

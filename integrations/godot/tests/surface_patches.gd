@@ -151,6 +151,9 @@ func replacement_and_cancellation() -> void:
 				hub._accept_frame({"v": 1, "type": "state", "room": {"players": []}})
 			"close":
 				hub.close()
+				# close() ends a relay room: the end command is the only thing it sends.
+				check(hub.sent.size() == 1 and hub.sent[0].command == "end", "close did not end the room")
+				hub.sent.clear()
 			"loss":
 				hub._connection_lost()
 		check(hub._surface_pending.is_empty(), action + " retained pending packets")

@@ -6,7 +6,7 @@ import {
 } from "../web/gamepad-layout.mjs";
 
 import {samplePath,inside as polygonInside,edgeDistance,pillPoints,circlePoints,rectPoints,boundedScreens,boundedInsets,screenInsets} from './layout-geometry.mjs';
-import { padCaptionBoxes, padDisconnectLabelBox } from '../web/gamepad-layout.mjs';
+import { padCaptionBoxes, padDisconnectLabelBox, centreNameSize, keyNameGap, menuNameGap, nameClearance, MIN_NAME_GAP } from '../web/gamepad-layout.mjs';
 
 test('the full DISCONNECT label box clears every neighbouring key, well and LCD',()=>{
   for(const [width,height]of [[320,568],[390,844],[430,932],[768,1024]])for(const [w,h]of [[width,height],[height,width]])for(const complete of [true,false])for(const insets of [{},{left:47,right:47,bottom:21}]){
@@ -155,17 +155,37 @@ test("SELECT and START names stay clear of the D-pad and the right stick, also o
   const a = PILL_ANGLE * Math.PI / 180;
   for (const [w, h, insets] of screens) {
     const l = padLayout({ complete: true, screen: screenFit(w, h, insets) });
-    for (const [word, key, well, radius] of [["SELECT", l.select, l.dpad, l.recess], ["START", l.start, l.rightStick, l.well]]) {
-      // The printed name's ink: about 32 x 7.5 units at size 10, along the key's lean.
-      const at = labelCenter(l, key, 9);
+    for (const [word, key, well, radius, half] of [["SELECT", l.select, l.dpad, l.recess, 21], ["START", l.start, l.rightStick, l.well, 17.1]]) {
+      // The printed name's ink as measured at size 10 (bold rounded, 0.5 tracking): SELECT 41.9 x
+      // 7.7 units, START 34.1 x 7.7, along the key's lean, at the gap the layout prints it at.
+      const at = labelCenter(l, key, keyNameGap(l));
       let closest = Infinity;
-      for (let i = -16; i <= 16; i += .5) for (const j of [-3.75, 3.75]) {
+      for (let i = -half; i <= half; i += .5) for (const j of [-3.9, 3.9]) {
         const p = [at[0] + i * Math.cos(a) - j * Math.sin(a), at[1] + i * Math.sin(a) + j * Math.cos(a)];
         closest = Math.min(closest, Math.hypot(p[0] - well[0], p[1] - well[1]));
       }
       assert.ok(closest - radius >= 4, `${word} clears its neighbour by ${(closest - radius).toFixed(1)} at ${w}x${h}`);
     }
   }
+});
+
+test("the centre keys' names keep the new gap wherever the keys have room, and close it only as far as a notched phone needs", () => {
+  // Kaan, 18 Dec 2026: flat printed names, size 11 (Two sticks: 10), 14 units below a pill's edge
+  // (Two sticks: 12) and MENU's 13 (11), clear of the keys' new wells.
+  for (const kind of [{}, { console: true }]) {
+    const l = padLayout({ ...kind, screen: screenFit(874, 402) });
+    assert.deepEqual([centreNameSize(l), keyNameGap(l), menuNameGap(l)], [11, 14, 13]);
+  }
+  for (const [w, h, insets] of [[915, 412, {}], [667, 375, {}], [800, 360, {}], [932, 430, { left: 59, right: 59, bottom: 21 }], [844, 390, { left: 47, right: 47, bottom: 21 }]]) {
+    const l = padLayout({ complete: true, screen: screenFit(w, h, insets) });
+    assert.deepEqual([centreNameSize(l), keyNameGap(l), menuNameGap(l)], [10, 12, 11], `${w}x${h}`);
+  }
+  // On a 6.3-inch notched phone the keys already stand at their closest spot and START's name would
+  // meet the right stick's well 12 units down: it comes up only as far as keeps 4 units clear.
+  const tight = padLayout({ complete: true, screen: screenFit(874, 402, { left: 62, right: 62, bottom: 21 }) });
+  assert.ok(keyNameGap(tight) >= MIN_NAME_GAP && keyNameGap(tight) < 12, `gap ${keyNameGap(tight)}`);
+  assert.ok(nameClearance(tight, tight.start, tight.rightStick, tight.well) >= 4);
+  assert.ok(nameClearance({ ...tight, nameGap: keyNameGap(tight) + .5 }, tight.start, tight.rightStick, tight.well) < 4, "no more than it needs");
 });
 
 test("SELECT and START names sit straight below their keys, along the lean", () => {
