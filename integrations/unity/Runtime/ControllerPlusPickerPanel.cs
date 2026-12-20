@@ -69,11 +69,12 @@ namespace ControllerPlus
             Block(x,0,342,252,color,25);
             Block(x+20,18,73,34,Ink,17);
             Text(new Rect(x+20,17,73,34),i==0?"P1":"P2",color,23,true);
-            Text(new Rect(x+118,16,201,37),i==0?"LEFT":"RIGHT",Ink,18,true,TextAnchor.MiddleRight);
+            bool open = IsOpen(i);
+            Text(new Rect(x+104,16,215,37),(i==0?"LEFT":"RIGHT")+(open?"   /   OPEN":""),Ink,18,true,TextAnchor.MiddleRight);
             if (lit) Block(x+99,57,144,84,Paper,42);
             DeviceIcon(device,x+171,99,color);
-            string deviceName = device == null ? "Join here" : !device.Online ? "Reconnect" : device.Name;
-            string kind = device == null || !device.Online ? "Press a button" : device.IsKeyboard ? "KEYBOARD" :
+            string deviceName = open ? "Join here" : device.Name;
+            string kind = device == null || !device.Online ? "Press a button" : device.IsKeyboard ? (open ? "Or use " + (device.Id==LeftKeys ? "WASD" : "arrow keys") : "KEYBOARD") :
                 device.PhoneId != null ? "PHONE" : "GAMEPAD  " + (device.Pad.deviceId);
             Text(new Rect(x+16,138,310,45),deviceName,Ink,32,true);
             Block(x+17,190,308,46,Ink,15);
@@ -97,11 +98,16 @@ namespace ControllerPlus
                 Block(334,89,82,86,Ink,41); Block(338,89,74,74,swap.Contains(Event.current.mousePosition)?Lime:Paper,37);
                 Arrow(392,118,true,Ink,34); Arrow(358,135,false,Ink,34);
                 if (Click(swap)) Swap();
-                Text(new Rect(0,267,750,35),"Tilt a stick to pick a side, or click a card to change controllers.",Paper,20);
+                string hint = IsOpen(0) && IsOpen(1) ? (lobby != null && lobby.IsReady
+                    ? "Scan to join a side, press a gamepad button or share the keyboard."
+                    : "Press a gamepad button or use WASD and the arrow keys.")
+                    : IsOpen(0) || IsOpen(1) ? "The next controller joins the open side. Tilt the stick to swap."
+                    : "Move the stick left or right to switch sides, or click a card to change devices.";
+                Text(new Rect(0,267,750,35),hint,Paper,20);
                 Rect play = new Rect(0,317,750,85);
                 Block(0,325,750,85,new Color32(88,114,50,255),22);
                 Block(0,317,750,85,!Ready ? Color.gray : play.Contains(Event.current.mousePosition) ? Color.white : Lime,22);
-                Text(new Rect(24,315,704,84),Ready ? action : "Connect two controls",Ink,38,true);
+                Text(new Rect(24,315,704,84),Ready ? action : "Waiting for players",Ink,38,true);
                 if (Click(play) && Ready) return true;
                 Block(782,6,278,404,Ink,24); Block(782,0,278,404,Paper,24);
                 Text(new Rect(794,8,254,50),"Join by phone",Ink,29,true);

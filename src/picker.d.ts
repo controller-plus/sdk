@@ -15,6 +15,7 @@ export declare class SidePicker {
   readonly playing: boolean;
   get(side: Side): PickerDevice | null;
   input(side: Side): ControlState;
+  isOpen(side: Side): boolean;
   join(device: { id: string; name: string; source?: "phone" | "gamepad" }): void;
   leave(id: string): void;
   choose(side: Side, id: string): boolean;

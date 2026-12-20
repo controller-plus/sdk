@@ -14,7 +14,13 @@ The Mac player was built with Unity 6000.7.0f1 and Input System 6.7.0. The packa
 
 ## Choose sides
 
-The game starts with **WASD** on the left and **arrow keys** on the right. Plug in a gamepad, or scan the game's QR with your phone. A new controller takes a free place or replaces an unpinned keyboard choice. Move a stick to see your card light up.
+![An arriving player has taken the open left side during a match](images/puck-duel-join.png)
+
+The two cards start open. Scan the QR with a phone or connect a gamepad. Pick left or right with the stick. A second controller takes the remaining open side automatically, even after a swap or the start of play. The game names the new player, keeps the score and gives both sides time to get ready before the next serve.
+
+**WASD** and **arrow keys** are available from the start. Each half becomes occupied when someone uses or explicitly selects it. An active player stays on their side when a new controller arrives. To add a phone from the rink, click the open side above the goal or press **C** for the QR.
+
+The game requests a compact phone pad with an analog joystick on the left and an action button on the right. Keep **Menu → Layout → Auto** to use that layout. The game respects a manual layout override. Choose **Sides** on the phone to change players during play.
 
 | Action | What to do |
 | --- | --- |
@@ -26,7 +32,7 @@ The game starts with **WASD** on the left and **arrow keys** on the right. Plug 
 | Change during play | Press C, Escape or Start. Pick again and choose Resume. The score stays. |
 | Sound or rematch | M toggles sound. After five goals, press Space or the bottom face button. |
 
-A dropped selected controller returns the match to the picker. Reconnect or choose a replacement. A device arriving in the middle of a rally cannot take over a paddle. The sample opens a Controller+ room for up to two phones. Local gamepads and the keyboard work without the network. Start the standalone player with `--offline` to skip the room entirely.
+A dropped selected controller returns the match to the picker. Reconnect or choose a replacement. A late controller can take an open side without taking an occupied paddle. The sample opens a Controller+ room for up to two phones. Local gamepads and the keyboard work without the network. Start the standalone player with `--offline` to skip the room entirely.
 
 ## Reuse the picker
 
@@ -70,7 +76,7 @@ public sealed class ChooseSides : MonoBehaviour
 }
 ```
 
-Call `Poll` once per frame. `Left` and `Right` expose each choice's ID, name, gamepad and optional phone ID. Use `Pick(side, id)`, `Cycle(side)` and `Swap()` for custom controls. Handle `Changed` to update player labels and `RetryRequested` to retry a failed phone room. See the [complete match](../integrations/unity/Samples~/PuckDuel/PuckDuel.cs) for both.
+Call `Poll` once per frame. `Left` and `Right` expose each choice's ID, name, gamepad and optional phone ID. Check `IsOpen(side)` before showing a vacancy. Use `Pick(side, id)`, `Cycle(side)` and `Swap()` for custom controls. Handle `Changed` to update player labels and `RetryRequested` to retry a failed phone room. See the [complete match](../integrations/unity/Samples~/PuckDuel/PuckDuel.cs) for both.
 
 The SDK creates a Unity gamepad for each phone. The picker matches those devices to their phone IDs so they appear only once. It does not change system input settings. Keep the game's own controller assignment code off for these two players if it would read the same devices twice.
 

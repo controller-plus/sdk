@@ -31,3 +31,29 @@ test("bottom face button starts once, release required before a second start",()
   p.reopen();p.update("p1",a);assert.equal(p.playing,false);
   p.update("p1",NEUTRAL());p.update("p1",a);assert.equal(p.playing,true);
 });
+
+test("the second phone takes an open keyboard side after swap, even during play",()=>{
+  const p = new SidePicker();
+  p.join(phone);
+  p.swap();
+  assert.equal(p.get(1).id,phone.id);
+  assert.equal(p.isOpen(0),true);
+  assert.equal(p.start(),true);
+  p.join({id:"p2",source:"phone",name:"Drew"});
+  assert.deepEqual(p.sides,["p2","p1"]);
+  assert.equal(p.playing,true);
+  assert.equal(p.isOpen(0),false);
+});
+test("steering into the other seat leaves the keyboard open for another pad",()=>{
+  const p=new SidePicker();p.join(phone);p.update(phone.id,axis(1));
+  p.join(pad);assert.deepEqual(p.sides,["pad1","p1"]);
+});
+test("using the keyboard claims just its own half, including through swaps",()=>{
+  const p=new SidePicker();p.update("keys:wasd",axis(1));p.update("keys:wasd",NEUTRAL());
+  p.swap();p.start();p.join(phone);p.join(pad);
+  assert.deepEqual(p.sides,["p1","keys:wasd"]);assert.equal(p.isOpen(1),false);
+});
+test("an explicitly selected keyboard keeps the side during play",()=>{
+  const p=new SidePicker();p.choose(1,"keys:arrows");p.start();
+  p.join(phone);p.join(pad);assert.deepEqual(p.sides,["p1","keys:arrows"]);
+});

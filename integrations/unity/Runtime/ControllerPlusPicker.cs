@@ -34,6 +34,19 @@ namespace ControllerPlus
         public IReadOnlyList<Choice> Choices { get { return devices; } }
         public Choice Left { get { return seats[0]; } }
         public Choice Right { get { return seats[1]; } }
+        /// An unused keyboard is a fallback, not a reservation. The first press claims it.
+        public bool IsOpen(int side)
+        {
+            var seat = seats[side];
+            return seat == null || !seat.Online || (seat.IsKeyboard && !pinned[side]);
+        }
+
+        private bool Down(Choice d, Keyboard k)
+        {
+            return d.Id == LeftKeys
+                ? k.wKey.isPressed || k.aKey.isPressed || k.sKey.isPressed || k.dKey.isPressed
+                : k.upArrowKey.isPressed || k.leftArrowKey.isPressed || k.downArrowKey.isPressed || k.rightArrowKey.isPressed;
+        }
         public bool Ready { get { return Left != null && Right != null && Left != Right && Left.Online && Right.Online; } }
 
         public ControllerPlusPicker(ControllerPlusInput phones = null, bool sharedKeyboard = true)
@@ -62,7 +75,7 @@ namespace ControllerPlus
             }
             foreach (var p in hub.Roster) if (p.Id == id) { choice.Name = p.Name; break; }
             if (choice.Pad != null) pads.Remove(choice.Pad);
-            choice.Pad = pad;
+            choice.Pad = pad; choice.sideHeld = false; choice.litUntil = Time.unscaledTime + 1.3f;
             pads[pad] = choice;
             changed = true;
         }
@@ -97,10 +110,20 @@ namespace ControllerPlus
                 var device = new Choice { Id = "pad:" + pad.deviceId, Name = pad.displayName, Pad = pad };
                 pads[pad] = device; devices.Add(device); changed = true;
             }
-            if (!canFill) return;
+            // A late phone can join a running match without taking over an active keyboard.
+            // Claim keys before matching devices, including when both happen in the same frame.
+            var keyboard = Keyboard.current;
+            for (int side = 0; side < 2; side++) {
+                if (keyboard != null && seats[side] != null && seats[side].IsKeyboard &&
+                    !pinned[side] && Down(seats[side], keyboard)) {
+                    pinned[side] = true; changed = true;
+                }
+            }
             for (int i = 0; i < 2; i++) {
-                if (pinned[i] && seats[i] != null && seats[i].Online) continue;
-                if (seats[i] != null && seats[i].Online && !seats[i].IsKeyboard) continue;
+                if (!IsOpen(i)) continue;
+                // Loss of an actual controller pauses the match first. Never substitute a new
+                // device for someone who was playing without returning to the picker.
+                if (!canFill && (seats[i] == null || !seats[i].Online)) continue;
                 Choice pick = null;
                 foreach (var d in devices) {
                     if (!d.Online || d == seats[1-i] || d.IsKeyboard) continue;
@@ -127,13 +150,14 @@ namespace ControllerPlus
             if (side < 0 || side > 1 || disposed) return false;
             var d = devices.Find(x => x.Id == id && x.Online);
             if (d == null) return false;
-            if (seats[1-side] == d) { seats[1-side] = seats[side]; pinned[1-side] = true; }
+            if (seats[1-side] == d) { seats[1-side] = seats[side]; pinned[1-side] = pinned[side]; }
             seats[side] = d; pinned[side] = true; changed = true; Publish(); return true;
         }
         public void Swap()
         {
             var old = seats[0]; seats[0] = seats[1]; seats[1] = old;
-            pinned[0] = pinned[1] = true; changed = true; Publish();
+            bool claimed = pinned[0]; pinned[0] = pinned[1]; pinned[1] = claimed;
+            changed = true; Publish();
         }
         public void Cycle(int side, int direction = 1)
         {
@@ -177,7 +201,10 @@ namespace ControllerPlus
                         k.upArrowKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame;
                     if (hit) {
                         d.litUntil = Time.unscaledTime + .45f;
-                        if (d != Left && d != Right) Pick(d.Id == LeftKeys ? 0 : 1, d.Id);
+                        if (d != Left && d != Right) {
+                            int wanted = d.Id == LeftKeys ? 0 : 1;
+                            Pick(!IsOpen(wanted) && IsOpen(1-wanted) ? 1-wanted : wanted, d.Id);
+                        }
                     }
                     continue;
                 }
@@ -190,7 +217,7 @@ namespace ControllerPlus
                     if (side != -1 && !d.sideHeld) Pick(side, d.Id);
                     if (confirm) {
                         if (d == Left || d == Right) go = true;
-                        else Pick(Left == null || Left.IsKeyboard ? 0 : 1, d.Id);
+                        else Pick(IsOpen(0) ? 0 : 1, d.Id);
                     }
                 } else if ((d == Left || d == Right) && pad.startButton.wasPressedThisFrame) go = true;
                 d.sideHeld = side != -1;
@@ -208,7 +235,7 @@ namespace ControllerPlus
                 hub.ControllerRemoved -= Removed;
             }
             pads.Clear(); devices.Clear(); seats[0] = seats[1] = null;
-            Changed = null;
+            Changed = null; RetryRequested = null;
         }
     }
 }

@@ -18,12 +18,16 @@ export class SidePicker {
   get ready() { return this.sides.every(id => this.devices.has(id)) && this.sides[0] !== this.sides[1]; }
   get(side) { return this.devices.get(this.sides[side]) ?? null; }
   input(side) { return this.get(side)?.input ?? NEUTRAL(); }
+  isOpen(side) {
+    const player = this.get(side);
+    return !player || (player.source === "keyboard" && !this.fixed[side]);
+  }
   join({id, name, source = "phone"}) {
     if (!id || !["phone","gamepad"].includes(source) || id === "keys:wasd" || id === "keys:arrows") return;
     const previous = this.devices.get(id);
     if (previous) { previous.name = name; return; }
     this.devices.set(id, { id, name, source, input: NEUTRAL() });
-    if (!this.playing) this.fill();
+    this.fill();
     this.change(this);
   }
   fill() {
@@ -44,12 +48,12 @@ export class SidePicker {
   }
   choose(side, id) {
     if (this.playing || (side !== 0 && side !== 1) || !this.devices.has(id)) return false;
-    if (this.sides[1-side] === id) { this.sides[1-side] = this.sides[side]; this.fixed[1-side] = true; }
+    if (this.sides[1-side] === id) { this.sides[1-side] = this.sides[side]; this.fixed[1-side] = this.fixed[side]; }
     this.sides[side] = id; this.fixed[side] = true; this.change(this); return true;
   }
   swap() {
     if (this.playing) return;
-    this.sides.reverse(); this.fixed = this.sides.map(Boolean); this.change(this);
+    this.sides.reverse(); this.fixed.reverse(); this.change(this);
   }
   cycle(side, step = 1) {
     const list = [...this.devices.keys()], n = list.length;
@@ -59,14 +63,22 @@ export class SidePicker {
     const player = this.devices.get(id);
     if (!player) return;
     const was = player.input; player.input = input;
-    if (this.playing || player.source === "keyboard") return;
+    if (player.source === "keyboard") {
+      const seat = this.sides.indexOf(id);
+      if (seat !== -1 && !this.fixed[seat] && input.axes.some(v=>v!==0)) {
+        this.fixed[seat] = true;
+        this.change(this);
+      }
+      return;
+    }
+    if (this.playing) return;
     const direction = state => state.axes[0] < -.7 || state.buttons[14] > .5 ? 0 :
       state.axes[0] > .7 || state.buttons[15] > .5 ? 1 : -1;
     const side = direction(input);
     if (side !== -1 && direction(was) !== side) this.choose(side,id);
     if ((input.buttons[0] > .5 && was.buttons[0] <= .5) || (input.buttons[9] > .5 && was.buttons[9] <= .5)) {
       if (this.sides.includes(id)) this.start();
-      else this.choose(this.get(0)?.source === "keyboard" ? 0 : 1, id);
+      else this.choose(this.isOpen(0) ? 0 : 1, id);
     }
   }
   start() {
@@ -138,8 +150,10 @@ export function mountPicker(element, { room, keyboard=true, onPlay=()=>{}, onPau
       "Move a stick left or right, or click a card to change controllers.";
     cards.forEach((card,i)=>{
       const d=picker.get(i), kind=d?.source;
-      card.querySelector("b").textContent=d?.name || "Join here";
-      card.querySelector("footer small").textContent=kind==="gamepad" && /^pad[0-9]+$/.test(d.id) ? "Pad "+d.id.slice(3) : kind || "Join";
+      const open = picker.isOpen(i);
+      card.querySelector("header small").textContent = (i?"Right":"Left") + (open?" / Open":"");
+      card.querySelector("b").textContent=open?"Join here":d.name;
+      card.querySelector("footer small").textContent=open && kind==="keyboard" ? (d.id==="keys:wasd"?"Use WASD":"Use arrows") : kind==="gamepad" && /^pad[0-9]+$/.test(d.id) ? "Pad "+d.id.slice(3) : kind || "Join";
       card.querySelector("button").setAttribute("aria-label",`Change ${i?"right":"left"} control, ${d?.name || "unassigned"}`);
       card.querySelector("svg").innerHTML=icons[kind] || icons.gamepad;
     });
@@ -147,7 +161,7 @@ export function mountPicker(element, { room, keyboard=true, onPlay=()=>{}, onPau
     if (playing!==wasPlaying) { wasPlaying=playing; (playing?onPlay:onPause)(picker); }
   }
   function refreshInvite() {
-    $("aside").hidden=picker.playing || !room?.qrSVG || !!room?.closed;
+    $("aside").hidden=(picker.playing && !picker.isOpen(0) && !picker.isOpen(1)) || !room?.qrSVG || !!room?.closed;
     if ($("aside").hidden) return;
     if (lastQR!==room.qrSVG) {
       lastQR=room.qrSVG;
@@ -179,7 +193,8 @@ export function mountPicker(element, { room, keyboard=true, onPlay=()=>{}, onPau
     const id=index?"keys:arrows":"keys:wasd", input=NEUTRAL();
     const [l,r,u,d]=index?["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]:["KeyA","KeyD","KeyW","KeyS"];
     input.axes[0]=Number(keys.has(r))-Number(keys.has(l));input.axes[1]=Number(keys.has(d))-Number(keys.has(u));
-    if(!picker.playing && down && !e.repeat && !picker.sides.includes(id))picker.choose(index,id);
+    if(!picker.playing && down && !e.repeat && !picker.sides.includes(id))
+      picker.choose(!picker.isOpen(index)&&picker.isOpen(1-index)?1-index:index,id);
     picker.update(id,input);
   }
   listen(win,"keydown",key); if (keyboard) listen(win,"keyup",key);

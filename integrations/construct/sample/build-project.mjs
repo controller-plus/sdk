@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ADDON = { type: "plugin", id: "ControllerPlus_Phones", name: "Controller+ phones", author: "All Blue LLC",
-  bundled: false, version: "0.23.0.0", sdkVersion: 2 };
+  bundled: false, version: "0.24.0.0", sdkVersion: 2 };
 const PHONES = "Phones", STATUS = "Status", DOT = "Dot";
 
 // Stable 15 digit ids from a name, the way the editor's own ids look.

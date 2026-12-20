@@ -18,6 +18,8 @@ This page takes you from an empty project to phones controlling a Unity game, th
 
 ## Install the package
 
+**For Puck Duel 1.1.0 and automatic side selection**, open [the complete Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel) or clone this SDK and install `integrations/unity/package.json` from disk. The older 0.23.0 tarball below is for Phone Dots and the original integration.
+
 Download [controller-plus-unity-0.23.0.tgz](https://controller.plus/downloads/controller-plus-unity-0.23.0.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:
 
 1. **Package Manager window (Unity 6000.7).** **Window → Package Management → Package Manager**, open the install (**+**) menu, choose **Install package from tarball…** and pick the file ([Unity's steps](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/managing-packages-window/upm-ui-actions/upm-ui-tarball)). Unity notes that the package has no signature. That is expected for a local tarball. (Unity 2021.3 labels these **Window → Package Manager** and **Add package from tarball…**. We did not run that Editor.)

@@ -2,7 +2,11 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
-## Unreleased
+## 0.24.0 (21 December 2026)
+
+**Unity and web.** Keyboard halves stay open until someone uses or selects them. A second phone or gamepad can join the free side after a swap or during play. An active player keeps their controls.
+
+**Puck Duel 1.1.0.** Both phones request a left joystick. Open sides say where to join. A late arrival gets a fresh serve with the score intact. Tap Sides to change the pairing. The [complete Unity project and screenshots](https://github.com/controller-plus/examples) are available separately.
 
 **Controller selection.** The [browser picker](docs/choose-sides.md) and [Unity picker](docs/puck-duel.md) can put a phone, a connected gamepad or half a shared keyboard on either side. Use the stick or D-pad to pick a side. Swap without changing the devices connected to the game. Existing games can continue to handle player assignment themselves.
 

@@ -247,7 +247,7 @@ The [GameMaker package](../integrations/gamemaker/README.md) has a Desktop exten
 
 ## Construct 3
 
-The [Construct 3 add-on](../integrations/construct/README.md) exposes each player's buttons and sticks as event-sheet conditions and expressions, and sends a private view, sound or rumble to one phone. `scripts/build.mjs` builds the `.c3addon` from source and bundles the SDK modules an export needs into one runtime file. The add-on version is the SDK version plus a revision digit (0.23.0.0): its build refuses a version that does not start with the SDK's. Run the host beside the game; the host token stays out of the project and the page.
+The [Construct 3 add-on](../integrations/construct/README.md) exposes each player's buttons and sticks as event-sheet conditions and expressions, and sends a private view, sound or rumble to one phone. `scripts/build.mjs` builds the `.c3addon` from source and bundles the SDK modules an export needs into one runtime file. The add-on version is the SDK version plus a revision digit (0.24.0.0): its build refuses a version that does not start with the SDK's. Run the host beside the game; the host token stays out of the project and the page.
 
 ## Validation and packages
 
