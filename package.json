@@ -79,6 +79,11 @@
       "types": "./testing/index.d.ts",
       "import": "./testing/index.mjs",
       "default": "./testing/index.mjs"
+    },
+    "./picker": {
+      "types": "./src/picker.d.ts",
+      "import": "./src/picker.mjs",
+      "default": "./src/picker.mjs"
     }
   },
   "types": "./src/index.d.ts",
@@ -184,7 +189,8 @@
     "!**/*.obj",
     "!**/*.pdb",
     "!**/__pycache__/**",
-    "!**/*.pyc"
+    "!**/*.pyc",
+    "CONTRIBUTING.md"
   ],
   "bundleDependencies": [
     "js-sha256",

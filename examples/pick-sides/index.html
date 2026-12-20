@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Choose sides · Controller+</title>
+<style>
+@font-face{font-family:Display;src:url(/assets/bricolage-800.ttf)}
+@font-face{font-family:Body;src:url(/assets/dm-sans-600.ttf)}
+*{box-sizing:border-box}
+body{color:#fcf8df;background:#101e34;margin:0;font:17px Body,system-ui,sans-serif;min-height:100vh;border-top:8px solid #5ce5d3}
+main{width:min(900px,100%);margin:2vh auto;padding:10px 20px}
+header{display:flex;justify-content:space-between;gap:1em;align-items:center;padding:0 3.2%}
+h1{color:#d5fb63;font:24px Display,sans-serif;margin:0}
+button{border:1px solid #91a7bb;padding:12px 19px;border-radius:30px;color:#fcf8df;background:#1c3351;font:16px Body,system-ui;cursor:pointer}
+button:focus-visible{outline:3px solid #d5fb63}
+#surface{margin:16px 3%;background:#162b41;border-radius:24px}
+canvas{display:block;width:100%;height:auto}
+p{text-align:center;margin:14px auto}#message:empty{display:none}
+</style>
+<main>
+<header><h1>Controller+</h1><button id="invite">Add phones</button></header>
+<p id="message" role="status"></p>
+<div id="lobby"></div>
+<div id="surface" hidden><canvas width="824" height="230" aria-label="Two input indicators"></canvas></div>
+<p id="hint">Plug in a gamepad and press a button, or share this keyboard.</p>
+</main>
+<script type="module">
+import { createRoom } from "/src/relay-host.mjs";
+import { mountPicker } from "/src/picker.mjs";
+import { movement } from "/src/controls.mjs";
+const $=id=>document.getElementById(id), ctx=document.querySelector('canvas').getContext('2d');
+let room=null, picker, frame;
+function draw(){
+  ctx.clearRect(0,0,824,230);
+  for(const i of [0,1]){
+    const x=206+i*412, y=108, input=picker.input(i), delta=movement(input);
+    const circle=(x,y,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();};
+    circle(x,y,91,'#102039');circle(x,y,86,'#203c57');
+    circle(x+delta[0]*61,y+delta[1]*61,23,input.buttons[0]>.5?'#d5fb63':i?'#ff8560':'#5ce5d3');
+  }
+  frame=requestAnimationFrame(draw);
+}
+function mount(){
+  picker=mountPicker($('lobby'),{room,
+    onPlay:()=>{$('surface').hidden=false;$('invite').hidden=true;$('hint').textContent="Move both dots. Press Escape to change sides.";frame=requestAnimationFrame(draw);},
+    onPause:()=>{cancelAnimationFrame(frame);$('surface').hidden=true;$('invite').hidden=!!room;$('hint').textContent="Pick again, then press Play.";}
+  });
+}
+mount();
+$('invite').onclick=async()=>{
+  $('invite').disabled=true;$('message').textContent="Opening a room…";
+  try{
+    const next=await createRoom({game:{id:"pick-sides",name:"Choose sides"},maxPlayers:2});
+    if(picker.playing)picker.reopen();
+    picker.destroy();room=next;mount();
+    $('invite').hidden=true;$('message').textContent="";
+    $('hint').textContent="Scan the code to add a phone. Press a controller button to join.";
+  }catch{
+    $('message').textContent="Could not open a phone room. You can still use the keyboard and gamepads.";
+    $('invite').disabled=false;
+  }
+};
+window.addEventListener('pagehide',()=>{ cancelAnimationFrame(frame);picker.destroy();room?.close(); },{once:true});
+</script>
+</html>

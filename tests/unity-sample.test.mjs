@@ -15,7 +15,7 @@ test('the Unity start page shows exactly the scripts of the existing-game sample
 
 test('every sample in package.json exists and has stable .meta files', async () => {
   const manifest = JSON.parse(await read(unity + 'package.json'));
-  assert.deepEqual(manifest.samples.map(s => s.path), ['Samples~/PhoneDots', 'Samples~/ExistingGame']);
+  assert.deepEqual(manifest.samples.map(s => s.path), ['Samples~/PhoneDots', 'Samples~/ExistingGame', 'Samples~/PuckDuel']);
   const guids = new Set();
   for (const sample of manifest.samples) {
     const dir = new URL(unity + sample.path + '/', import.meta.url);

@@ -1,5 +1,7 @@
 # SDK guides
 
+**Phones and regular gamepads** · [Unity air hockey and side picker](puck-duel.md) · [Browser picker](choose-sides.md) · [Custom input mapping](sdk-actions.md)
+
 Start with [the guide for your engine or host](index.md). Use [search](search.md) to find an API or topic.
 
 - [Node host](quickstart.md) and [hosted browser rooms](web-games.md).

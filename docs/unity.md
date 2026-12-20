@@ -1,5 +1,7 @@
 # Start a Unity game
 
+**Phones and regular gamepads** · [Unity air hockey and side picker](puck-duel.md) · [Browser picker](choose-sides.md) · [Custom input mapping](sdk-actions.md)
+
 Making a game in Unity Spark? Spark games can't load this package. They take phones as keyboard keys through the Controller+ desktop app: see [Any game, no code](https://controller.plus/docs/no-code.html).
 
 This page takes you from an empty project to phones controlling a Unity game, then shows how to add them to a game you already have. Each phone becomes a regular Input System `Gamepad`. You do not need the desktop companion, a Node process or a Controller+ account for the first run.

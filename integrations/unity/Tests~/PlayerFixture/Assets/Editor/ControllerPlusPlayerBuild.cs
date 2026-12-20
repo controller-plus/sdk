@@ -9,7 +9,7 @@ using UnityEditor.PackageManager.UI;
 using UnityEngine;
 
 // Batchmode entry points for scripts/unity-player-acceptance.mjs. Not shipped to developers.
-// ImportSamples: imports both samples of plus.controller.input through Package Manager's own sample API.
+// ImportSamples: imports all samples of plus.controller.input through Package Manager's own sample API.
 // Build: builds the imported Phone Dots scene as a standalone player (CONTROLLER_PLUS_PLAYER_TARGET = mac | win | linux).
 public static class ControllerPlusPlayerBuild
 {
@@ -22,7 +22,7 @@ public static class ControllerPlusPlayerBuild
         foreach (var sample in samples)
             Debug.Log("[player-build] import " + sample.displayName + " -> " + (sample.Import(Sample.ImportOptions.OverridePreviousImports) ? "ok" : "failed"));
         AssetDatabase.Refresh();
-        if (samples.Count != 2) EditorApplication.Exit(3);
+        if (samples.Count != 3) EditorApplication.Exit(3);
     }
 
     // The Editor defaults to the host architecture (arm64 on Apple silicon). Ask for x64 through the module's own setting, by

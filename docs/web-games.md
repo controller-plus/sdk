@@ -1,5 +1,7 @@
 # Add phone controllers to a web game
 
+**Phones and regular gamepads** · [Unity air hockey and side picker](puck-duel.md) · [Browser picker](choose-sides.md) · [Custom input mapping](sdk-actions.md)
+
 Create a room, show its QR and keep input for each player. Players join in their phone's browser. You need no server of your own and no key: the page imports the SDK from controller.plus, and the Controller+ service introduces the phones to your page. Input moves to a direct peer link when one is available and falls back to the relay.
 
 The example below uses that hosted service. Read [Ship a game](shipping.md) before you release a game on it. To run without our service, use [your own Node server](quickstart.md) or start from [Phaser arena](phaser-arena.md).

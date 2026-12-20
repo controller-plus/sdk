@@ -4,6 +4,10 @@ Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry li
 
 ## Unreleased
 
+**Controller selection.** The [browser picker](docs/choose-sides.md) and [Unity picker](docs/puck-duel.md) can put a phone, a connected gamepad or half a shared keyboard on either side. Use the stick or D-pad to pick a side. Swap without changing the devices connected to the game. Existing games can continue to handle player assignment themselves.
+
+**Unity.** Import Puck Duel from Package Manager for two-player air hockey with the picker, QR setup and a keyboard fallback. The first side to score five goals wins.
+
 **Browser controller.**
 
 - **Pairing on the controller itself.** Before a game the LCD says SCAN QR CODE in large letters, with an arrow to the green SCAN QR key (its ring pulses; it holds still with reduced motion). ENTER CODE is the key beside it, and the small help key reads HELP.

@@ -115,6 +115,32 @@ test('R3: a narrow LCD must keep its timer and meter label apart',{timeout:15000
   assert.equal(overlaps,false,'0:45 and ENERGY must not paint over one another');
 }));
 
+test('R3b: a strip LCD keeps its meter row clear of the timer bar',{timeout:15000},async t=>fixture(t,async({phone})=>{
+  // Ink Heist's drawing screen: a short, wide LCD with a timer and an ink meter in its side column (phone height about 58).
+  const out=await phone.evaluate(`(async()=>{
+    const {paintSurfaceLCD,lcdGeometry}=await import('/sdk/web/surface-paint.mjs');const {padTheme}=await import('/sdk/web/gamepad-paint.mjs');
+    await document.fonts.load('800 20px Pixel');
+    const c=document.createElement('canvas');c.width=900;c.height=120;const ctx=c.getContext('2d'),text=ctx.fillText.bind(ctx),fill=ctx.fillRect.bind(ctx),labels=[],rects=[];
+    ctx.fillText=function(word,x,y,...rest){const m=this.measureText(word),t=this.getTransform();const a=t.transformPoint({x:x-m.actualBoundingBoxLeft,y:y-m.actualBoundingBoxAscent}),b=t.transformPoint({x:x+m.actualBoundingBoxRight,y:y+m.actualBoundingBoxDescent});labels.push({word,bounds:[Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y)]});return text(word,x,y,...rest);};
+    ctx.fillRect=function(x,y,w,h){const t=this.getTransform(),a=t.transformPoint({x,y}),b=t.transformPoint({x:x+w,y:y+h});rects.push([Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y)]);return fill(x,y,w,h);};
+    const rect=[10,10,800,82];
+    paintSurfaceLCD(ctx,rect,padTheme('classic'),{title:'Your turn · draw · round 4/4',text:'Octopus',sub:'Draw without letters or numbers',timer:{left:58,total:60},meter:{label:'Ink',value:600,max:600}},{menu:true,blink:true,timerLeft:58});
+    return {labels,rects,glass:lcdGeometry(rect,true).glass};
+  })()`);
+  // The bars are runs of equal cells on one line: the timer's 14, the meter's 10.
+  const runs=[];for(const r of out.rects){const last=runs.at(-1);if(last&&Math.abs(last[0][1]-r[1])<.01&&Math.abs((last[0][3]-last[0][1])-(r[3]-r[1]))<.01)last.push(r);else runs.push([r]);}
+  const timer=runs.find(run=>run.length===14),meter=runs.find(run=>run.length===10),label=out.labels.find(x=>x.word==='INK')?.bounds;
+  assert.ok(timer&&meter&&label,'the timer bar, the meter cells and the INK label are painted');
+  const box=run=>[Math.min(...run.map(r=>r[0])),Math.min(...run.map(r=>r[1])),Math.max(...run.map(r=>r[2])),Math.max(...run.map(r=>r[3]))];
+  const meets=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+  const bar=box(timer),cells=box(meter),[gx,gy,gw,gh]=out.glass;
+  console.log('R3b evidence',JSON.stringify({bar,cells,label,glass:out.glass}));
+  assert.equal(meets(bar,cells),false,'the meter cells stay off the timer bar');
+  assert.equal(meets(bar,label),false,'the INK label stays off the timer bar');
+  assert.ok(cells[1]>=bar[3]&&label[1]>=bar[3],'the meter row sits under the timer bar');
+  assert.ok(cells[3]<=gy+gh&&label[3]<=gy+gh+1,'the meter row stays on the glass');
+}));
+
 test('R4: the legacy keypad HOLD input must retain its touch timestamp',{timeout:15000},async t=>fixture(t,async({phone,show})=>{
   await show({kind:'keypad',phase:'sync'});
   assert.ok((await phone.features()).includes('input-time'));
