@@ -22,6 +22,8 @@ The two cards start open. Scan the QR with a phone or connect a gamepad. Pick le
 
 The game requests a compact phone pad with an analog joystick on the left and an action button on the right. Keep **Menu → Layout → Auto** to use that layout. The game respects a manual layout override. Choose **Sides** on the phone to change players during play.
 
+![The phone has a left joystick and a Sides key on the right](images/puck-duel-phone.png)
+
 | Action | What to do |
 | --- | --- |
 | Pick left or right | Push the stick or D-pad toward that side. If another player has it, you exchange places. |

@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.24.1 (21 December 2026)
+
+**Unity.** Puck Duel keeps the side and action on separate lines so the phone’s LCD can show the entire instruction.
+
 ## 0.24.0 (21 December 2026)
 
 **Unity and web.** Keyboard halves stay open until someone uses or selects them. A second phone or gamepad can join the free side after a swap or during play. An active player keeps their controls.

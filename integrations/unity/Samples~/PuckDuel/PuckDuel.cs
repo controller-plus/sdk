@@ -41,7 +41,7 @@ public sealed class PuckDuel : MonoBehaviour
             layout = "compact", move = "stick", start = true,
             buttons = new[] { new ControllerPlusInput.CompactButton { id = "face.south", label = action } },
             captions = new System.Collections.Generic.Dictionary<string, string> { {"stick.left","Move"}, {"face.south",action} },
-            hint = selecting ? side + " / Tilt to choose your side" : side + " / Move with the stick"
+            hint = selecting ? "Pick a side" : over ? "Rematch" : "Move paddle"
         };
     }
     bool Won { get { return LeftScore == 5 || RightScore == 5; } }
