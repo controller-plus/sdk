@@ -55,7 +55,7 @@ The picker is optional. [ControllerManager](docs/sdk-actions.md#controllermanage
 
 Run `npm run typecheck` to check the TypeScript examples. Run `npm pack` to make a local archive. The [shipping guide](docs/shipping.md) covers using a fixed copy in a game.
 
-We welcome bug reports and proposals. Include the engine, version, input devices and a small example. We’re holding off on merging external code while the [contributor terms](CONTRIBUTING.md) are under review. [Report security issues privately](SECURITY.md).
+We welcome bug reports and proposals. Include the engine, version, input devices and a small example. By submitting a pull request, you agree to the [contributor license](CONTRIBUTING.md). You keep ownership and allow All Blue LLC to use and relicense your contribution commercially. [Report security issues privately](SECURITY.md).
 
 ## License
 
