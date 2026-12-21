@@ -20,7 +20,7 @@ Validate JSON messages, invite links and input at a trust boundary. Import from 
 | Export | Value |
 | --- | --- |
 | `VERSION` | 1, the JSON protocol version. |
-| `SDK_VERSION` | `'0.26.0'`, the SDK and browser controller version. App versions are separate. The Godot, Unity, Unreal, Python, JVM, .NET, Haxe and Lua packages declare the same number, the Construct add-on adds a revision digit (`0.26.0.0`), and the GameMaker extension keeps its own version (`0.1.0`) because it is a separate GameMaker package. None of this changes protocol version 1. |
+| `SDK_VERSION` | `'0.26.1'`, the SDK and browser controller version. App versions are separate. The Godot, Unity, Unreal, Python, JVM, .NET, Haxe and Lua packages declare the same number, the Construct add-on adds a revision digit (`0.26.1.0`), and the GameMaker extension keeps its own version (`0.1.0`) because it is a separate GameMaker package. None of this changes protocol version 1. |
 | `MAX_FRAME_BYTES` | 16,384, UTF-8 bytes per client JSON frame. |
 | `CONTROL_INPUT_LIMITS` | Frozen `{ axisCount: 4, buttonCount: 16, motionMagnitude: 100 }`. |
 | `APP_PLATFORMS` | Frozen `['ios', 'android', 'web', 'desktop']`. |

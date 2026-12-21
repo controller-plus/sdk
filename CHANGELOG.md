@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.26.1 (21 December 2026)
+
+**Docs.** The Unity guide and the package README link this release's Unity package, which includes the Puck Duel sample and the side picker, instead of the 0.23.0 file. The guide now says the recorded Unity runs used the 0.23.0 package. The compatibility page names 0.26.1, on which its tests pass.
+
 ## 0.26.0 (21 December 2026)
 
 **Demo games.** The five remade party games join the SDK, each keeping the action it gained in 0.24.0. No breaking changes; protocol version 1 is unchanged.

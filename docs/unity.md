@@ -6,7 +6,7 @@ Making a game in Unity Spark? Spark games can't load this package. They take pho
 
 This page takes you from an empty project to phones controlling a Unity game, then shows how to add them to a game you already have. Each phone becomes a regular Input System `Gamepad`. You do not need the desktop companion, a Node process or a Controller+ account for the first run.
 
-**Beta.** The package asks for Unity 2021.3 or newer and Input System 1.7.0 or newer. Those are requirements, not tested versions. What has run: a blank **Unity 6000.7.0f1** project on macOS (Apple silicon), with the package installed from its `.tgz` through Package Manager, both samples imported, and Play mode against a local host and simulated phones. A real macOS arm64 Mono player window ran the imported scene: the QR in its screenshot decoded to the room's invitation, two simulated phones and a separate normal Gamepad played independently, a phone paused and resumed, and rumble and a sound cue reached only the phone they targeted. A WebGL player from that Editor ran in headless Chrome, also with High managed stripping. Windows x64 and Linux x86_64 players were cross-built from the Mac and were not run. Not tested: other Editor versions, Intel Macs, Safari, Firefox, mobile browsers, `wss://` pages, the production relay, real phones and physical controllers. Budget time to test your own target.
+**Beta.** The package asks for Unity 2021.3 or newer and Input System 1.7.0 or newer. Those are requirements, not tested versions. What has run: a blank **Unity 6000.7.0f1** project on macOS (Apple silicon), with the package installed from its `.tgz` through Package Manager, both samples imported, and Play mode against a local host and simulated phones. A real macOS arm64 Mono player window ran the imported scene: the QR in its screenshot decoded to the room's invitation, two simulated phones and a separate normal Gamepad played independently, a phone paused and resumed, and rumble and a sound cue reached only the phone they targeted. A WebGL player from that Editor ran in headless Chrome, also with High managed stripping. Windows x64 and Linux x86_64 players were cross-built from the Mac and were not run. Not tested: other Editor versions, Intel Macs, Safari, Firefox, mobile browsers, `wss://` pages, the production relay, real phones and physical controllers. These runs used the 0.23.0 package. The newer package linked below has not been through them. Budget time to test your own target.
 
 ## Contents
 
@@ -18,22 +18,22 @@ This page takes you from an empty project to phones controlling a Unity game, th
 
 ## Install the package
 
-**For Puck Duel 1.1.0 and automatic side selection**, open [the complete Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel) or clone this SDK and install `integrations/unity/package.json` from disk. The older 0.23.0 tarball below is for Phone Dots and the original integration.
+**Prefer to start from a finished game?** Open [the complete Puck Duel Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel). The package below includes it as the Puck Duel sample, along with the side picker (`ControllerPlusPicker`).
 
-Download [controller-plus-unity-0.23.0.tgz](https://controller.plus/downloads/controller-plus-unity-0.23.0.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:
+Download [controller-plus-unity-0.26.1.tgz](https://controller.plus/downloads/controller-plus-unity-0.26.1.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:
 
 1. **Package Manager window (Unity 6000.7).** **Window → Package Management → Package Manager**, open the install (**+**) menu, choose **Install package from tarball…** and pick the file ([Unity's steps](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/managing-packages-window/upm-ui-actions/upm-ui-tarball)). Unity notes that the package has no signature. That is expected for a local tarball. (Unity 2021.3 labels these **Window → Package Manager** and **Add package from tarball…**. We did not run that Editor.)
-2. **The manifest.** Add one line to `Packages/manifest.json`. The path is relative to the `Packages` folder: for a tarball beside the `Assets` folder it is `file:../controller-plus-unity-0.23.0.tgz`.
+2. **The manifest.** Add one line to `Packages/manifest.json`. The path is relative to the `Packages` folder: for a tarball beside the `Assets` folder it is `file:../controller-plus-unity-0.26.1.tgz`.
 
    ```json
-   "plus.controller.input": "file:../controller-plus-unity-0.23.0.tgz"
+   "plus.controller.input": "file:../controller-plus-unity-0.26.1.tgz"
    ```
 
    Unity accepts a local file only. A web address is not valid there.
 3. **The installer script**, if you have the SDK archive or a checkout and prefer a command. It edits only that one manifest line, keeps the rest of the file, works with spaces in paths and can be run again:
 
    ```sh
-   node scripts/unity-install.mjs --project "/path/to/MyGame" --tarball "/path/to/controller-plus-unity-0.23.0.tgz"
+   node scripts/unity-install.mjs --project "/path/to/MyGame" --tarball "/path/to/controller-plus-unity-0.26.1.tgz"
    ```
 
    Add `--dry-run` to see the change without writing it and `--remove` to take the line out. It also prints warnings about your Input System pin and Active Input Handling. It never changes Active Input Handling, and it leaves your Input System pin alone unless you pass `--unpin-input-system`, which removes only an old 1.x line. Close the Editor first or let it reload the manifest when it regains focus.
