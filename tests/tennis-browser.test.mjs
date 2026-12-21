@@ -41,7 +41,7 @@ test('Rally Court plays full singles and doubles matches through Remote phones a
           const phone = await driver.openPhone(app.joinURL, {name: ['Kaan', 'Mina', 'Luca', 'Tess'][i], mode: 'remote'});
           phones.push(phone); const seat = await phone.ready(); seats.push(seat.playerId);
           await phone.setSetting('tilt', true);
-          await phone.evaluate('(() => {window.spin=0;window.rally=setInterval(()=>{controllerPlusTest.orientation({alpha:0,beta:90,gamma:0});controllerPlusTest.motion({rotationRate:{alpha:0,beta:0,gamma:window.spin},acceleration:{x:0,y:0,z:0},interval:30});},30);})()');
+          await phone.evaluate('(() => {window.spin=0;window.rally=setInterval(()=>{controllerPlusTest.orientation({alpha:0,beta:90,gamma:0});controllerPlusTest.motion({rotationRate:{alpha:window.spin,beta:0,gamma:0},acceleration:{x:0,y:0,z:0},interval:30});},30);})()');
         }
         for (const id of seats) await waitFor(() => !!app.inputs.get(id)?.motion);
         if (count === 2) await page.screenshot(path.join(artifacts, 'lobby.png'));

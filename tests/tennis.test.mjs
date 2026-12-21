@@ -119,7 +119,8 @@ test('a phone stroke inside the window hits; its timing names Perfect, Early or 
     const shot = s.effects.find(e => e.type === 'hit' && e.playerId === 'p0' && e.shotType !== 'serve');
     labels[start] = shot ? shot.quality : 'miss';
   }
-  assert.deepEqual(labels, {'-0.4': 'miss', '-0.22': 'Early', '-0.1': 'Early', '0': 'Perfect', '0.12': 'Late', '0.25': 'Late', '0.4': 'miss'});
+  // Outside the window the swing does not count; the racket held in the ball's way blocks it back (Racket Demo).
+  assert.deepEqual(labels, {'-0.4': 'Block', '-0.22': 'Early', '-0.1': 'Early', '0': 'Perfect', '0.12': 'Late', '0.25': 'Late', '0.4': 'Block'});
 });
 
 test('the racket face picks the spot: turn right goes right, tip back lobs, far players aim from their own side', () => {
@@ -201,10 +202,10 @@ test('a person who is behind gets a wider timing window', () => {
     const g = solo(), s = g.public, meet = rallyToHuman(g, () => phone());
     if (trail) s.games = [0, 1];
     run(g, 2, () => ({p0: phone({spin: s.time >= meet.at + .36 && s.time < meet.at + .5 ? 10 : 0})}));
-    return s.effects.some(e => e.type === 'hit' && e.playerId === 'p0' && e.shotType !== 'serve');
+    return s.effects.find(e => e.type === 'hit' && e.playerId === 'p0' && e.shotType !== 'serve')?.shotType;
   };
-  assert.equal(late(false), false, 'level: a stroke starting 0.36 s late misses');
-  assert.equal(late(true), true, 'a game behind: the same stroke hits');
+  assert.equal(late(false), 'block', 'level: a stroke starting 0.36 s late is too late; the still racket only blocks');
+  assert.equal(late(true), 'drive', 'a game behind: the same stroke is a real swing');
   assert.equal(tennis.catchUp({games: [1, 0], points: [0, 0]}, 0), 0);
 });
 
@@ -352,4 +353,52 @@ test('between snapshots the ball follows the game physics through its bounce, an
     if (k === 5) assert.notDeepEqual(v.players[0].racket, A.players[0].racket);
   }
   assert.ok(lowest < .2, `the drawn ball touches the court (lowest ${lowest.toFixed(3)} m)`);
+});
+
+/** A real forehand, sampled at 120 Hz: the phone turns about its screen axis and the head speeds up
+ *  to a peak and slows down again, with the face turned the way the player aimed before swinging. */
+function stroke(at, turn, peakSpin, length = .22) {
+  return time => {
+    const k = (time - at) / length;
+    const spin = k < 0 || k > 1 ? 0 : peakSpin * Math.sin(Math.PI * k);
+    return phone({turn: k < 0 ? turn : turn + spin * .004, spin});
+  };
+}
+test('scripted swing: the assisted forehand lands where the face aimed, with power from the head speed', () => {
+  const results = [];
+  for (const [turn, peak] of [[16 * DEG, 14], [-16 * DEG, 14], [0, 6], [0, 22]]) {
+    const g = solo(), s = g.public, meet = rallyToHuman(g, () => phone({turn}));
+    // Start the swing so its middle meets the ball as the TV shows it.
+    const swing = stroke(meet.at + tennis.SEEN - .11, turn, peak);
+    let landed = null, bounce = null;
+    for (let i = 0; i < 480 && !landed; i++) {
+      tennis.step(g, {p0: swing(s.time)}, 1 / 120);
+      const shot = s.lastShot;
+      if (shot?.playerId === 'p0' && shot.type !== 'serve') {
+        bounce ||= s.effects.find(e => e.type === 'bounce' && e.at > shot.at);
+        if (bounce) landed = {shot, bounce};
+      }
+    }
+    assert.ok(landed, `turn ${turn}: the swing hit and the ball landed`);
+    const {shot, bounce: at} = landed;
+    assert.equal(shot.source, 'motion'); assert.equal(shot.fault, null);
+    assert.ok(['Perfect', 'Good'].includes(shot.quality), `a swing through the ball is on time: ${shot.quality}`);
+    assert.ok(at.z < 0 && at.z > -tennis.COURT.baseline && Math.abs(at.x) < s.court.halfWidth, `lands in: ${JSON.stringify(at)}`);
+    if (turn > 0) assert.ok(at.x > 1, 'turned right lands right'); if (turn < 0) assert.ok(at.x < -1, 'turned left lands left');
+    results.push(shot.power);
+  }
+  assert.ok(results[3] > results[2] + .4, `a faster swing hits harder: ${results}`);
+});
+
+test('a still racket blocks one ball back softly; the next one needs a swing', () => {
+  const g = solo(), s = g.public, meet = rallyToHuman(g, () => phone());
+  let first = null;
+  for (let i = 0; i < 1200 && s.rallyPhase === 'rally'; i++) {
+    tennis.step(g, {p0: phone()}, 1 / 120);
+    first ||= s.effects.find(e => e.type === 'hit' && e.playerId === 'p0' && e.shotType === 'block');
+  }
+  assert.ok(first && first.at >= meet.at, 'the held racket blocked the first ball');
+  assert.ok(first.power < .2, 'a block is soft');
+  assert.equal(s.rallyPhase, 'point', 'the next still ball was not blocked: the point ended');
+  if (s.point.team === 1) assert.ok(['none', 'face', null].includes(s.point.detail), JSON.stringify(s.point));
 });

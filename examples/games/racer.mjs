@@ -1,5 +1,5 @@
 import {base,countdown,end,inputFor,movement,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
-import {renderGame,racerTrack,racerApexes,APEX_INSIDE,RACER_CIRCUIT} from './render.mjs';
+import {renderGame,racerTrack,racerApexes,APEX_INSIDE,racingLine,RACER_CIRCUIT} from './render.mjs';
 import {bindConnections} from './connections.mjs';
 // The seamless-network recipe: an away car waits in place (see connections.mjs).
 export function connections(g,room,inputs){return bindConnections(g,room,inputs,'cars');}
@@ -7,15 +7,15 @@ const away=c=>c.connected===false||c.connection?.state==='reconnecting';
 
 export const definition={
  bots:true,id:'bumper-circuit',name:'Bumper Circuit',genre:'Arcade racing',
- description:'Three laps of a twisty kart track. Clip the yellow apex of each bend at speed to build a streak that fills your boost; drift and slipstream past the others.',
+ description:'Three laps of a funfair circuit at night in electric bumper cars. Tilt to steer, clip the yellow apex of each bend at speed or drift through it for a boost, and bump and slipstream your way past the others.',
  players:'1–8',minPlayers:1,maxPlayers:8,privateView:'gamepad',duration:120,
  modes:['wheel','gamepad'],features:['tilt','rumble','lcd','sound','rpm','shift lights'],
  controls:{move:['stick.left','dpad'],gas:['trigger.right','dpad.up'],brake:['trigger.left','face.east','dpad.down'],primary:'boost',boost:'face.south',
   drift:'face.west',reset:['face.north','menu.select'],gearDown:'shoulder.left',gearUp:'shoulder.right',pause:'menu.start'},
  instructions:{
-  wheel:'Tap “TAP FOR TILT”, then tilt the phone to steer, or drag the wheel. GAS drives; BRAKE slows down. Hold GAS as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a kart fills it. RESET puts you back on the track and adds 2 seconds. Gears change by themselves; − and + shift by hand. Tap CENTER to straighten the wheel. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
-  gamepad:'Left stick steers. R2 drives; L2 or BRAKE slows down. Hold R2 as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a kart fills it. RESET or SELECT puts you back on the track and adds 2 seconds. L and R shift gears by hand; START pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
-  keyboard:'Arrow keys: left and right steer, up drives, down slows down. Hold up as the lights turn green for a rocket start. Hold X through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. Space fires your stored boost; slipstreaming behind a kart fills it. Y or R puts you back on the track and adds 2 seconds. Enter pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).'
+  wheel:'Tap “TAP FOR TILT”, then tilt the phone to steer, or drag the wheel. GAS drives; BRAKE slows down. Hold GAS as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a car fills it. RESET puts you back on the track and adds 2 seconds. Gears change by themselves; − and + shift by hand. Tap CENTER to straighten the wheel. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
+  gamepad:'Left stick steers. R2 drives; L2 or BRAKE slows down. Hold R2 as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a car fills it. RESET or SELECT puts you back on the track and adds 2 seconds. L and R shift gears by hand; START pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
+  keyboard:'Arrow keys: left and right steer, up drives, down slows down. Hold up as the lights turn green for a rocket start. Hold X through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. Space fires your stored boost; slipstreaming behind a car fills it. Y or R puts you back on the track and adds 2 seconds. Enter pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).'
  }
 };
 /** Key names as each player's own controller shows them. */
@@ -35,14 +35,18 @@ export function create(players,seed,options={}){
  s.laps=options.laps||3;s.limit=options.limit||120;s.bestLap=null;s.paused=false;s.effects=[];
  s.finishWindow=30;s.firstFinisher=null;s.finishDeadline=null;
  s.support={modes:definition.modes,features:definition.features,instructions:definition.instructions};
- s.cars=s.players.map((p,i)=>{
+ // CPUs line up in front and people behind them, so the race starts with cars to catch.
+ const grid=[...s.players.filter(p=>p.bot),...s.players.filter(p=>!p.bot)];
+ s.cars=s.players.map(p=>{
   // Two by two behind the line, the first row closest to it.
-  const back=Math.round((34+Math.floor(i/2)*40)/T.step),k=T.n-back,side=i%2?-19:19;
+  const i=grid.indexOf(p),back=Math.round((34+Math.floor(i/2)*54)/T.step),k=T.n-back,side=i%2?-19:19;
   return {...p,x:round(T.x[k]+T.nx[k]*side),y:round(T.y[k]+T.ny[k]*side),angle:round(Math.atan2(T.ty[k],T.tx[k])),s:k,speed:0,lap:0,nextGate:1,
    boost:0,charge:.4,drift:false,driftTime:0,driftLevel:0,slip:0,steer:0,finished:null,offroad:false,pedals:true,gas:0,brake:0,lapStart:0,lastLap:null,bestLap:null,
    gear:1,rpm:0,manual:0,firing:false,connected:true,paused:false,retired:false,penalty:0,recovery:0,bumpCooldown:0,notice:null,draft:0,place:i+1,startGas:null,apex:0,apexBest:0,apexHits:0,apexMiss:null,
    mode:p.source==='keyboard'||p.id==='keyboard'?'keyboard':p.source==='gamepad'||p.controllerMode==='gamepad'?'gamepad':'wheel',motion:null,
-   skill:p.bot?Math.round((.9+g.rng()*.08)*1000)/1000:1};
+   skill:p.bot?Math.round((.95+g.rng()*.07)*1000)/1000:1,
+   // CPU temperament: how readily it leans on a rival alongside.
+   ...(p.bot?{aggression:round(g.rng()),lane:0,passFor:0,stuck:0}:{})};
  });
  return g;
 }
@@ -56,34 +60,85 @@ function locate(T,c){
  return {k:best,distance:Math.sqrt(bd)};
 }
 function lateral(T,k,x,y){return (x-T.x[k])*T.nx[k]+(y-T.y[k])*T.ny[k];}
-/** The line the CPU drivers take: toward the inside of each bend. */
-function lineOffset(T,k){return clamp(-T.curve[(k+8)%T.n]*2600,-1,1)*T.half*.45;}
+const STEER=2.75;
+/** How fast a car can turn (rad/s) on full lock at speed v, as step() turns it. */
+const yawLimit=v=>STEER*clamp(v/90,.25,1)/(1+v/700);
+/** The fastest speed at which a car on 86% lock still follows a bend of this curvature. */
+function cornerSpeed(kappa){const a=.86*STEER/Math.max(Math.abs(kappa),1e-5);return (-1+Math.sqrt(1+4*a/700))*350;}
+let PLAN=null;
+/** The racing line and, for each sample, the speed to carry there: each bend's own limit, and
+ *  the braking before it worked backward from the next one. */
+function plan(T){
+ if(PLAN?.T===T)return PLAN;
+ const L=racingLine(T),n=T.n,v=new Float64Array(n);
+ for(let k=0;k<n;k++)v[k]=Math.min(BOOST_TOP,cornerSpeed(L.curve[k]));
+ for(let r=0;r<2;r++)for(let k=n-1;k>=0;k--)v[k]=Math.min(v[k],Math.sqrt(v[(k+1)%n]**2+2*560*T.step));
+ return PLAN={T,off:L.off,curve:L.curve,v};
+}
+/** Steering (a fraction of full lock) that carries the car through (tx,ty): pure pursuit. */
+function pursue(c,tx,ty,drift){
+ const dx=tx-c.x,dy=ty-c.y,d=Math.hypot(dx,dy)||1,alpha=angleDiff(Math.atan2(dy,dx),c.angle);
+ return clamp(2*Math.sin(alpha)/d*Math.max(c.speed,30)/(yawLimit(c.speed)*(drift?1.45:1)),-1,1);
+}
 
-// CPU drivers follow the line in their own lane, pull out to pass a kart ahead, slow for bends
-// they cannot take flat out and use their boost on straights.
-function botInput(T,c,cars,index){
- const k=c.s|0,ahead=(k+16+Math.round(c.speed*.05))%T.n,mine=lateral(T,k,c.x,c.y);
- let off=lineOffset(T,ahead)+((index%3)-1)*11;
- for(const o of cars){
-  if(o===c||o.finished!==null)continue;
-  const dx=o.x-c.x,dy=o.y-c.y,along=dx*Math.cos(c.angle)+dy*Math.sin(c.angle),side=-dx*Math.sin(c.angle)+dy*Math.cos(c.angle);
-  if(along>0&&along<90&&Math.abs(side)<30){off+=lateral(T,k,o.x,o.y)>mine?-30:30;break;}
+// CPU drivers: they follow the racing line at the speed each bend allows and brake in time for
+// the next one. A car ahead in their path is passed on the side with more room, and the move is
+// held long enough to see. Rough drivers lean on whoever is alongside. Hairpins are drifted for
+// a boost, stored boost is fired on the straights, and a car stuck in the sawdust resets.
+function botInput(g,T,c,index,dt,push=1){
+ const s=g.public,P=plan(T),n=T.n,k=c.s|0,lim=T.half-14,mine=lateral(T,k,c.x,c.y),buttons=Array(16).fill(0);
+ let lean=0,blocked=null,target=null;
+ const near=[];
+ c.passFor=round(Math.max(0,(c.passFor||0)-dt));
+ for(const o of s.cars){
+  if(o===c||o.finished!==null||o.retired||away(o))continue;
+  let along=((o.s-k)%n+n)%n;if(along>n/2)along-=n;
+  if(along<-10||along>30)continue;
+  const theirs=lateral(T,o.s|0,o.x,o.y),side=theirs-mine;near.push({o,along,theirs});
+  if(along>2&&along<16&&Math.abs(side)<32&&o.speed<c.speed+5&&(!blocked||o.speed<blocked.speed))blocked=o;
+  if(along>2&&along<30&&Math.abs(side)<34&&c.speed>o.speed-25&&(!target||along<target.along))target={o,along,theirs};
+  if(Math.abs(along)<=6&&Math.abs(side)>16&&Math.abs(side)<48&&c.aggression>.5&&s.time>4)lean=Math.sign(side)*.3*c.aggression;
  }
- off=clamp(off,-(T.half-12),T.half-12);
- const tx=T.x[ahead]+T.nx[ahead]*off,ty=T.y[ahead]+T.ny[ahead]*off;
- const err=angleDiff(Math.atan2(ty-c.y,tx-c.x),c.angle),buttons=Array(16).fill(0);
- let bend=0;for(let i=4;i<70;i+=3)bend=Math.max(bend,Math.abs(T.curve[(k+i)%T.n]));
- const safe=Math.sqrt(720/Math.max(bend,1e-4));
- buttons[7]=c.speed<safe?1:0;buttons[6]=c.speed>safe*1.18?.7:0;
- if(c.charge>.35&&bend<.0025&&Math.abs(err)<.12)buttons[0]=1;
- return {axes:[clamp(err*2.4,-1,1),0,0,0],buttons};
+ // Pass on the side with more room, unless someone is already there; hold the move a moment.
+ if(target&&!c.passFor){
+  const room=dir=>{const lane=target.theirs+dir*36;return Math.abs(lane)<=lim+6&&!near.some(x=>x!==target&&x.o!==target.o&&x.along>-8&&x.along<20&&Math.abs(x.theirs-lane)<26);};
+  const first=target.theirs>P.off[(k+20)%n]?-1:1;
+  const dir=room(first)?first:room(-first)?-first:0;
+  if(dir){c.lane=dir;c.passFor=1.2;}
+ }
+ if(!c.passFor)c.lane=0;
+ const ahead=(k+Math.round(8+c.speed*.075))%n;
+ const habit=Math.sin(s.time*.6+index*1.7)*60*(1-c.skill);
+ const off=clamp(P.off[ahead]+c.lane*36+habit,-lim,lim);
+ let steer=clamp(pursue(c,T.x[ahead]+T.nx[ahead]*off,T.y[ahead]+T.ny[ahead]*off,c.drift)+lean,-1,1);
+ // Pace: the planned speed, a touch under it for the less skilled; a CPU trailing the people
+ // carries more of it through the bends as well (the catch-up push).
+ let vt=P.v[(k+4)%n]*(.96+(c.skill-.95)*.8)*Math.max(1,push);
+ // Boxed in behind a slower car: ease off rather than run into its back.
+ if(blocked&&!c.passFor)vt=Math.min(vt,blocked.speed*.97);
+ if(c.speed<vt)buttons[7]=1;else if(c.speed<vt*1.05)buttons[7]=.35;
+ if(c.speed>vt*1.08)buttons[6]=clamp((c.speed-vt)/80,.3,1);
+ else if(blocked&&!c.passFor&&c.speed>blocked.speed+10)buttons[6]=.4;
+ // Drift the tight bends; let go as the bend opens for the boost.
+ let bend=0;for(let i=4;i<26;i+=2)bend=Math.max(bend,Math.abs(P.curve[(k+i)%n]));
+ if(c.speed>110&&(c.drift?bend>1/150:bend>1/100&&Math.abs(steer)>.35))buttons[2]=1;
+ // Boost on a clear straight: at once to attack a car ahead, otherwise when the meter is as full
+ // as this driver likes it (calm drivers save up), and then the whole charge in one go.
+ let open=true;for(let i=0;i<70&&open;i+=5)open=P.v[(k+i)%n]>=TOP*.98;
+ if(open&&Math.abs(steer)<.3&&!buttons[6]&&(c.firing||c.charge>(target?.3:.45+.5*(1-c.aggression))))buttons[0]=1;
+ // A car that cannot get going (wedged, or deep in the sawdust facing the wrong way) resets.
+ c.stuck=round(s.time>2&&(c.speed<30||c.offroad&&c.speed<70)?(c.stuck||0)+dt:Math.max(0,(c.stuck||0)-dt));
+ if(c.stuck>2){c.stuck=0;recover(g,c);}
+ return {axes:[steer,0,0,0],buttons};
 }
 function notice(car,s,text,seconds=1.6){car.notice={text,until:s.time+seconds};}
 // Apex streak: crossing a bend's apex on its inside, still carrying speed, adds to a streak. Each
 // apex in a row stores more boost and the third fires it; running wide or lifting breaks the
 // streak. The inside of each bend is also where the grass begins, so cutting it close is the risk.
+// CPU drivers earn the same streak, charge and boost, silently: no words, buzz, bursts or tags, and
+// nothing in the results, so the apexes never make the people faster than the field.
 function apexCheck(g,c,T,prev,k){
- const s=g.public,n=T.n,moved=((k-prev)%n+n)%n;
+ const s=g.public,n=T.n,moved=((k-prev)%n+n)%n,quiet=!!c.bot;
  if(!moved||moved>n/4)return;
  c.apex??=0;c.apexBest??=0;c.apexHits??=0;
  for(const [index,a] of racerApexes(T).entries()){
@@ -94,11 +149,13 @@ function apexCheck(g,c,T,prev,k){
    c.apex++;c.apexHits++;c.apexBest=Math.max(c.apexBest,c.apex);c.apexMiss=null;
    c.charge=Math.min(1,c.charge+(c.apex>=3?.2:c.apex===2?.15:.1));
    if(c.apex>=3)c.boost=Math.max(c.boost,.55);
+   if(quiet)continue;
    notice(c,s,c.apex>=3?`APEX x${c.apex} BOOST!`:c.apex===2?'APEX x2 +BOOST':'APEX! +BOOST',1.3);
    feedback(g,c,c.apex>=3?'game.boost':'game.pickup',.22+Math.min(c.apex,5)*.05,.25,c.apex>=3?140:90);
    s.effects.push({kind:'apex',id:c.id,apex:index,x:ax,y:ay,streak:c.apex,color:c.color,life:.9});
   }else{
    const lost=c.apex;c.apex=0;c.apexMiss={apex:index,why:wide?'wide':'slow',at:round(s.time),lost};
+   if(quiet)continue;
    // Say why on the first lap, and whenever a streak breaks; later misses stay quiet.
    if(lost>=1||c.lap===0)notice(c,s,lost>=2?`STREAK x${lost} LOST`:wide?'APEX: CUT CLOSER':'APEX: KEEP SPEED',1.3);
    s.effects.push({kind:'apex-miss',id:c.id,apex:index,x:ax,y:ay,why:wide?'wide':'slow',life:.6});
@@ -170,7 +227,13 @@ export function step(g,inputs,dt){
  const people=order.filter(c=>!c.bot&&!c.retired),lead=people.length?progress(T,people[0]):0,last=people.length?progress(T,people.at(-1)):0;
  for(const c of s.cars){
   if(c.finished!==null||away(c)||c.paused||c.retired)continue;
-  const input=c.bot?botInput(T,c,s.cars,s.cars.indexOf(c)):inputFor(inputs,c.id),steerIn=movement(input)[0],{gas:pedal,brake}=pedalsOf(input);
+  // Catch-up: people behind the leading person get up to 10% more pace; CPUs ease off when they
+  // pull away from the best person and push when they fall behind the last one, harder the
+  // further back and through the bends too, since a person on an apex streak is quick.
+  const behind=c.bot?0:Math.min(4,c.place-1),me=progress(T,c);
+  let push=1;
+  if(c.bot&&people.length){if(me-lead>.2)push=.86;else if(me-lead>.08)push=.93;else if(me<last-.15)push=1.16;else if(me<last-.05)push=1.10;}
+  const input=c.bot?botInput(g,T,c,s.cars.indexOf(c),dt,push):inputFor(inputs,c.id),steerIn=movement(input)[0],{gas:pedal,brake}=pedalsOf(input);
   c.gas=round(pedal);c.brake=round(brake);
   c.boost=Math.max(0,c.boost-dt);c.recovery=Math.max(0,c.recovery-dt);c.bumpCooldown=Math.max(0,c.bumpCooldown-dt);c.manual=Math.max(0,c.manual-dt);
   // BOOST spends the stored boost while held; pressing it kicks in at once.
@@ -180,11 +243,7 @@ export function step(g,inputs,dt){
   const here=locate(T,c),k=here.k,wasOff=c.offroad;
   c.offroad=here.distance>T.half+4;
   if(c.offroad&&!wasOff&&c.speed>80){notice(c,s,'OFF TRACK');feedback(g,c,'game.hit',.35,.2,110);}
-  // Catch-up: people behind the leading person get up to 10% more pace; CPUs ease off when they
-  // pull away from the best person and push when they fall behind the last one.
-  const behind=c.bot?0:Math.min(4,c.place-1),me=progress(T,c);
-  let pace=c.skill*(1+.025*behind);
-  if(c.bot&&people.length){if(me-lead>.2)pace*=.86;else if(me-lead>.08)pace*=.93;else if(me<last-.05)pace*=1.06;}
+  const pace=c.skill*(1+.025*behind)*push;
   if(!c.bot)c.charge=Math.min(1,c.charge+dt*.012*behind);
   const top=(c.boost>0?BOOST_TOP:c.offroad?GRASS_TOP:TOP)*pace;
   const gas=c.boost>0?1:pedal;
@@ -207,13 +266,17 @@ export function step(g,inputs,dt){
   }
   c.steer=round(steerIn);
   let turn=steerIn*2.75*clamp(c.speed/90,.25,1)/(1+c.speed/700)*(c.drift?1.45:1);
-  // Hands near the centre: the kart keeps to the track. A firm steer is never overruled.
+  // Hands near the centre: the car follows its lane round the bends and eases off before one it
+  // would not make. A firm steer is never overruled.
   if(!c.bot&&c.speed>40){
    const hands=1-clamp(Math.abs(steerIn)/.45,0,1);
    if(hands>0){
-    const side=lateral(T,k,c.x,c.y),aimK=(k+14+Math.round(c.speed*.04))%T.n,keep=clamp(side,-(T.half-14),T.half-14);
-    const ax=T.x[aimK]+T.nx[aimK]*keep,ay=T.y[aimK]+T.ny[aimK]*keep;
-    turn+=clamp(angleDiff(Math.atan2(ay-c.y,ax-c.x),c.angle)*2.2,-1.1,1.1)*hands;
+    const P=plan(T),aimK=(k+10+Math.round(c.speed*.06))%T.n,side=lateral(T,k,c.x,c.y);
+    const keep=clamp((side+P.off[aimK])/2,-(T.half-14),T.half-14),ax=T.x[aimK]+T.nx[aimK]*keep,ay=T.y[aimK]+T.ny[aimK]*keep;
+    const assist=pursue(c,ax,ay,c.drift)*yawLimit(c.speed)*(c.drift?1.45:1);
+    turn+=(assist-turn)*hands;
+    const safe=P.v[(k+6)%T.n]*.94;
+    if(c.speed>safe&&c.boost<=0)c.speed-=(c.speed-safe)*Math.min(1,dt*3)*hands;
    }
   }
   c.slip=round(c.drift?clamp(c.slip+(c.driftDir*.42-c.slip)*Math.min(1,dt*6),-.5,.5):c.slip*Math.max(0,1-dt*8));
@@ -239,7 +302,7 @@ export function step(g,inputs,dt){
   if(c.draft>.8){c.draft=0;c.charge=Math.min(1,c.charge+.35);notice(c,s,'SLIPSTREAM +BOOST',1.3);feedback(g,c,'game.pickup',.2,.25,90);}
   // Gates at each quarter; the last one is the finish line.
   const prev=c.s;c.s=k;
-  if(!c.bot&&s.phase==='play')apexCheck(g,c,T,prev,k);
+  if(s.phase==='play')apexCheck(g,c,T,prev,k);
   const crossed=(gate,a,b)=>gate===4?a>T.n*.75&&b<T.n*.25:a<gate*T.n/4&&b>=gate*T.n/4&&b-a<T.n/4;
   if(crossed(c.nextGate,prev,k)){
    c.nextGate++;
@@ -257,10 +320,10 @@ export function step(g,inputs,dt){
   const a=s.cars[i],b=s.cars[j];
   if([a,b].some(c=>c.finished!==null||away(c)||c.paused||c.retired))continue;
   let dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
-  if(d>=32)continue;
+  if(d>=36)continue;
   // Two cars can occupy exactly the same point after a recovery. Give them a stable normal.
   if(d<1e-8){dx=1;dy=0;d=1;}
-  const push=(32-d)/2,fresh=!a.bumpCooldown||!b.bumpCooldown;
+  const push=(36-d)/2,fresh=!a.bumpCooldown||!b.bumpCooldown;
   a.x+=dx/d*push;a.y+=dy/d*push;b.x-=dx/d*push;b.y-=dy/d*push;
   // A knock costs speed once; staying side by side only rubs.
   a.speed*=fresh?.93:.997;b.speed*=fresh?.93:.997;

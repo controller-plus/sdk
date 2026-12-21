@@ -1,38 +1,40 @@
-// SKY SLALOM: a race through 24 rings above a city at dusk, for 1 to 4 pilots (CPU pilots fill
+// SKY SLALOM: an air race through 24 rings down a red-rock canyon, for 1 to 4 pilots (CPU pilots fill
 // the sky when you race alone). Made for the flight mode of the Controller+ apps (tilt to fly,
 // lever for speed, FIRE) and fully playable on a gamepad or keyboard.
 //
 // Assisted, so a first race is a good one: a ring you are heading for draws your plane in, the
 // plane pulls up over rooftops on its own, and whoever is behind flies a little faster. Missing
-// a ring costs 3 seconds; popping a drone gives one back.
+// a ring costs 3 seconds; popping a balloon gives one back. Each ring you thread slings you on a
+// little faster, so a clean line flows from ring to ring.
 //
 // The fork: every fourth ring has a small red ring beside it. Threading the red one takes 2
 // seconds off; it draws you in less, and flying between the two misses both (+3 s).
 //
 // World: x east, y altitude, z north. A pilot's yaw 0 faces +z; yaw grows toward +x. All state
-// is plain JSON; the city is derived from the course (slalom-city.mjs), never stored.
+// is plain JSON; the canyon is derived from the course (slalom-city.mjs), never stored. The state keeps the
+// balloons under their old name, `drones`, so saved games and hosts keep working.
 import {base,countdown,end,inputFor,movement,press,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
 import {courseOf,roofAt,block,BLOCK} from './slalom-city.mjs';
 import {renderSlalom} from './slalom-scene.mjs';
 export const definition={
  bots:true,id:'sky-slalom',name:'Sky Slalom',genre:'Flying race',
- description:'Race through 24 glowing rings above a city at dusk. Tilt to fly, slide the lever for speed, shoot drones to win back a second, and dare the small red rings for two more.',
+ description:'Race a plane through 24 striped rings down a red-rock canyon. Tilt to fly, slide the lever for speed, pop balloons to win back a second, and dare the small red rings for two more.',
  players:'1–4',minPlayers:1,maxPlayers:4,privateView:'gamepad',duration:150,renderer:'slalom-3d',
  modes:['flight','gamepad'],features:['tilt','rumble','lcd','sound','attitude'],
  controls:{roll:'stick.left.x',pitch:'stick.left.y',throttle:['stick.right.y','trigger.right'],fire:'face.south',brake:['face.east','trigger.left'],
   level:'face.west',boost:'face.north',recover:'menu.select',pause:'menu.start'},
  instructions:{
-  flight:'Tilt to fly through the rings: tilt sideways to turn, pull the top of the phone toward you to climb, push it away to dive. The lever sets your speed. FIRE shoots drones; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST gives full speed, BRAKE slows, STEADY levels the wings. Tap the small LEVEL key to centre tilt. SELECT puts you before the next ring for 3 seconds. START pauses.',
-  gamepad:'Left stick flies through the rings: up dives, down climbs. Right stick up or R2 sets your speed. FIRE shoots drones; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST or R gives full speed, BRAKE, L or L2 slows, STEADY levels the wings. SELECT puts you before the next ring for 3 seconds. START pauses.',
-  keyboard:'Arrow keys fly through the rings: up dives, down climbs. Hold E to speed up and Y to boost. Space shoots drones; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. Shift slows, X levels the wings. R puts you before the next ring for 3 seconds. Enter pauses.'
+  flight:'Tilt to fly through the rings: tilt sideways to turn, pull the top of the phone toward you to climb, push it away to dive. The lever sets your speed. FIRE shoots balloons; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST gives full speed, BRAKE slows, STEADY levels the wings. Tap the small LEVEL key to centre tilt. SELECT puts you before the next ring for 3 seconds. START pauses.',
+  gamepad:'Left stick flies through the rings: up dives, down climbs. Right stick up or R2 sets your speed. FIRE shoots balloons; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST or R gives full speed, BRAKE, L or L2 slows, STEADY levels the wings. SELECT puts you before the next ring for 3 seconds. START pauses.',
+  keyboard:'Arrow keys fly through the rings: up dives, down climbs. Hold E to speed up and Y to boost. Space shoots balloons; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. Shift slows, X levels the wings. R puts you before the next ring for 3 seconds. Enter pauses.'
  }
 };
 
 export const GATES=24;
 const SPACING=176,FIRST=280,MIN_SPEED=80,MAX_SPEED=190,BOOST=1.12,MAX_ROLL=1.05,MAX_PITCH=.74,CEILING=240,MISS_PENALTY=3,SCRAPE_PENALTY=1.5,POP_BONUS=1;
 // A ring you are heading for draws you in from this far, within this angle either side.
-const MAGNET=260,CONE=.62,FUNNEL=45,PASS_EXTRA=4;
-// The red dare rings: which gates have one, how far beside the gold ring, how small, the bonus.
+const RING_SLING=16,MAGNET=260,CONE=.62,FUNNEL=45,PASS_EXTRA=4;
+// The red dare rings: which gates have one, how far beside the hoop, how small, the bonus.
 export const DARE={every:4,first:2,offset:42,r:8,bonus:2,slack:1.5};
 const r1=(v)=>Math.round(v*10)/10,r3=(v)=>Math.round(v*1000)/1000;
 
@@ -251,15 +253,15 @@ export function step(g,inputs,dt){
   p.catchUp=r3(catchUp-1);
   const c=controls(p,p.bot?botInput(p,s):inputFor(inputs,p.id));
   const from={x:p.x,y:p.y,z:p.z},hit=fly(p,c,dt,s,course,catchUp);
-  if(hit){p.penalty+=SCRAPE_PENALTY;s.effects.push({kind:'scrape',id:p.id,x:r1(p.x),y:r1(p.y),z:r1(p.z),life:.6});notice(p,s,hit==='roof'?'HIT A BUILDING +1.5S':'GROUND HIT +1.5S');feedback(g,p,'game.hit',.7,.4,180);}
-  const r=gateCheck(p,s,from);if(r){const gate=s.gates[p.lastGate.i],at=r==='dare'?gate.dare:gate;s.effects.push({kind:r,id:p.id,gate:gate.i,x:at.x,y:at.y,z:at.z,life:.8});notice(p,s,r==='pass'?'THROUGH!':r==='dare'?'RED RING -2S!':'MISSED +3S');feedback(g,p,r==='pass'?'game.pickup':r==='dare'?'game.unlock':'game.warning',r==='pass'?.24:r==='dare'?.4:.45,.16,r==='pass'?85:r==='dare'?160:150);}
+  if(hit){p.penalty+=SCRAPE_PENALTY;s.effects.push({kind:'scrape',id:p.id,x:r1(p.x),y:r1(p.y),z:r1(p.z),life:.6});notice(p,s,hit==='roof'?'HIT A ROCK +1.5S':'GROUND HIT +1.5S');feedback(g,p,'game.hit',.7,.4,180);}
+  const r=gateCheck(p,s,from);if(r==='pass'||r==='dare')p.speed=Math.min(240,p.speed+RING_SLING);if(r){const gate=s.gates[p.lastGate.i],at=r==='dare'?gate.dare:gate;s.effects.push({kind:r,id:p.id,gate:gate.i,x:at.x,y:at.y,z:at.z,life:.8});notice(p,s,r==='pass'?'THROUGH!':r==='dare'?'RED RING -2S!':'MISSED +3S');feedback(g,p,r==='pass'?'game.pickup':r==='dare'?'game.unlock':'game.warning',r==='pass'?.24:r==='dare'?.4:.45,.16,r==='pass'?85:r==='dare'?160:150);}
   p.cooldown=Math.max(0,p.cooldown-dt);
   if(c.fire&&!p.cooldown&&s.shots.length<64){p.cooldown=.2;const cp=Math.cos(p.pitch),v=p.speed+430;s.shots.push({id:g.nextShot++,owner:p.id,color:p.color,x:r1(p.x),y:r1(p.y-1.5),z:r1(p.z),vx:r1(Math.sin(p.yaw)*cp*v),vy:r1(Math.sin(p.pitch)*v),vz:r1(Math.cos(p.yaw)*cp*v),life:1.1});if((p.fireCue??-1)<=s.time){feedback(g,p,'game.charge',.08,.15,35);p.fireCue=s.time+.45;}}
   // Flying straight through a drone pops it too.
-  for(const d of s.drones)if(d.alive&&Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z)<8){d.alive=false;p.popped++;p.score+=25;s.effects.push({kind:'pop',id:p.id,x:d.x,y:d.y,z:d.z,life:.7});notice(p,s,'DRONE POPPED -1S');feedback(g,p,'game.explosion',.4,.25,120);}
+  for(const d of s.drones)if(d.alive&&Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z)<8){d.alive=false;p.popped++;p.score+=25;s.effects.push({kind:'pop',id:p.id,x:d.x,y:d.y,z:d.z,life:.7});notice(p,s,'BALLOON POPPED -1S');feedback(g,p,'game.explosion',.4,.25,120);}
  }
  for(const b of s.shots){const from={x:b.x,y:b.y,z:b.z};b.life-=dt;b.x=r1(b.x+b.vx*dt);b.y=r1(b.y+b.vy*dt);b.z=r1(b.z+b.vz*dt);
-  for(const d of s.drones)if(d.alive&&segmentDistance(from,b,d)<9){d.alive=false;b.life=0;const owner=s.pilots.find((p)=>p.id===b.owner);if(owner){owner.popped++;owner.score+=25;notice(owner,s,'DRONE POPPED -1S');feedback(g,owner,'game.explosion',.4,.25,120);}s.effects.push({kind:'pop',id:b.owner,x:d.x,y:d.y,z:d.z,life:.7});break;}}
+  for(const d of s.drones)if(d.alive&&segmentDistance(from,b,d)<9){d.alive=false;b.life=0;const owner=s.pilots.find((p)=>p.id===b.owner);if(owner){owner.popped++;owner.score+=25;notice(owner,s,'BALLOON POPPED -1S');feedback(g,owner,'game.explosion',.4,.25,120);}s.effects.push({kind:'pop',id:b.owner,x:d.x,y:d.y,z:d.z,life:.7});break;}}
  s.shots=s.shots.filter((b)=>b.life>0);
  // The race ends when everyone has landed. CPU pilots still on the course get up to 8 seconds
  // after the last person lands; any still flying then are ranked after the finishers.

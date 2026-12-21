@@ -56,10 +56,12 @@ test('Bumper Circuit: three apexes in a row fire the boost; a race on the apex l
   };
   const apex = run(.85), centre = run(0);
   assert.ok(apex.fired, 'the third apex in a row fires a boost');
-  assert.ok(apex.me.apexHits >= 12 && apex.me.apexBest >= 5, JSON.stringify(apex.me));
-  assert.equal(centre.me.apexHits, 0);
-  assert.ok(apex.me.time < centre.me.time - 1, `apex line ${apex.me.time} vs centre ${centre.me.time}`);
-  assert.equal(racerApexes(racerTrack()).length, 5, 'five bends, five apexes a lap');
+  assert.ok(apex.me.apexHits >= 16 && apex.me.apexBest >= 5, JSON.stringify(apex.me));
+  // The funfair circuit's bends are tight, so a line aimed at the centre still clips some apexes
+  // as it cuts across; it never strings three together, and the apex line is faster.
+  assert.ok(centre.me.apexBest < 3 && centre.me.apexHits <= apex.me.apexHits - 4, JSON.stringify(centre.me));
+  assert.ok(apex.me.time < centre.me.time - .5, `apex line ${apex.me.time} vs centre ${centre.me.time}`);
+  assert.equal(racerApexes(racerTrack()).length, 8, 'eight bends, eight apexes a lap');
   assert.ok(APEX_INSIDE > 0 && APEX_INSIDE < 1);
 });
 

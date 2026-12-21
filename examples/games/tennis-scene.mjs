@@ -1,18 +1,27 @@
-// Rally Court's shared screen: a stadium court in three.js, drawn into the host's 2D canvas with a
-// quiet HUD on top. Local geometry, shaders and canvas text only; no network assets or fonts.
+// Rally Court's shared screen: a red-clay club court at the end of a summer afternoon, drawn as a
+// printed poster. Flat toon light in three tones, ink outlines on the players and the ball, cream
+// chalk lines on brushed clay, bottle-green windscreens, cypresses and a striped clubhouse awning.
+// The HUD is the club's painted scoreboard: green boards, cream cards, serif numbers.
+// Local geometry, shaders and canvas text only; no network assets or fonts.
 //
-// Cost: the whole static stadium is one merged mesh, every player part is an instanced primitive
-// shared by all players (six draws for four players), only moving things cast shadows into one
-// 1024 map that covers the court, the crowd moves in its vertex shader, and nothing is allocated
-// per frame in the update loop. Players on both teams get a split screen, each from behind their own side.
+// Cost: the whole static club is one merged mesh plus one shadow-casting fence, every player part is
+// an instanced primitive shared by all players (and one outline pass per part), only moving things
+// and the fences cast shadows into one 1024 map that covers the court, and nothing is allocated per
+// frame in the update loop. Players on both teams get a split screen, each from behind their own side.
 import * as T from '../../vendor/three/three.module.min.js';
 import {COURT, STAR, scoreLabels, promptFor, decidingPoint} from './tennis.mjs';
 
-const FONT = '"Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif';
-const PAPER = '#fffdf3', LIME = '#e6f86d', GLASS = 'rgba(10,30,36,.84)', SOFT = '#bfd5d1', INK = '#0f2a2e';
-const PALETTE = ['#f0663f', '#33b1cc', '#f2c94c', '#a98be8'];
-const SKINS = ['#e8b28a', '#9f6a4a', '#f3cda9', '#77503a'];
-const HAIR = ['#2b2522', '#6d452a', '#d8b679', '#1d2933'];
+const FONT = 'Futura, "Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif';
+const SERIF = 'Rockwell, "Roboto Slab", Georgia, "Times New Roman", serif';
+// The poster's inks. Clay, chalk, bottle green, cream paper, mustard and one optic ball.
+const CLAY = '#c4623b', CLAY_DEEP = '#a94f2c', CHALK = '#f3e8cf', BOTTLE = '#1f4636', BOTTLE_DEEP = '#15342a';
+const CREAM = '#f6ecd3', INK = '#231f1b', MUSTARD = '#e9a72f', BALL = '#e4f04a', SOFT = '#cfc4a6';
+const BOARD = 'rgba(24,58,45,.94)';
+const PALETTE = ['#2d5b8c', '#b73a2b', '#d9952a', '#3d7a58'];
+const SKINS = ['#e3ad85', '#9a6648', '#f1c9a3', '#73503a'];
+const HAIR = ['#2b2522', '#6d452a', '#d3ae6f', '#1d2933'];
+/** People keep the colour their phone shows; the club's bots wear the poster's own inks. */
+const colorOf = (p, index) => p.bot ? PALETTE[index % 4] : p.color || PALETTE[index % 4];
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const smooth = x => x * x * (3 - 2 * x);
 const signFor = team => team === 0 ? 1 : -1;
@@ -24,7 +33,7 @@ const controllerOf = p => {
   return mode === 'keyboard' || p?.source === 'keyboard' ? 'keyboard' : mode === 'gamepad' || p?.source === 'gamepad' ? 'gamepad' : 'remote';
 };
 
-/** Static geometry merged by vertex colour into one buffer: one draw for a whole stadium. */
+/** Static geometry merged by vertex colour into one buffer: one draw for a whole club. */
 class Batch {
   constructor() {this.pos = []; this.nor = []; this.col = []; this.uv = []; this.idx = []; this.count = 0;}
   add(geometry, matrix, color, uvScale = null) {
@@ -62,111 +71,171 @@ function canvasTexture(width, height, paint, repeat = false) {
   if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
   return t;
 }
+/** A seeded random stream, so the brushed clay and the trees are the same on every screen. */
+function seeded(seed) {return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);}
 
 export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
   const surface = document.createElement('canvas');
   const renderer = new T.WebGLRenderer({canvas: surface, antialias: true, alpha: false, powerPreference: 'high-performance'});
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+  // No filmic curve: poster inks stay the colours they were mixed as.
+  renderer.toneMapping = T.NoToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.setScissorTest(true);
   const world = new T.Scene();
-  world.fog = new T.Fog('#cfe3e4', 70, 190);
+  world.fog = new T.Fog('#efd9b0', 60, 170);
   const owned = {geometries: new Set(), materials: new Set(), textures: new Set()};
   const geo = g => {owned.geometries.add(g); return g;};
   const mat = m => {owned.materials.add(m); return m;};
   const tex = t => {owned.textures.add(t); return t;};
   const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
-  // Light: a warm low sun from behind the near left corner, a sky fill and a bounce from the court.
-  world.add(new T.HemisphereLight('#dcefff', '#5a7d5c', 1.55));
-  const sun = new T.DirectionalLight('#fff0d4', 2.7);
-  sun.position.set(-14, 26, 10); sun.target.position.set(0, 0, 0); world.add(sun, sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, {left: -18, right: 18, top: 18, bottom: -18, near: 8, far: 60});
-  sun.shadow.bias = -.0008; sun.shadow.normalBias = .03; sun.shadow.radius = 2.5;
+  // Three flat tones of light, like a screen print: shadow, mid and sunlit.
+  const tones = tex(new T.DataTexture(new Uint8Array([120, 120, 120, 255, 196, 196, 196, 255, 255, 255, 255, 255]), 3, 1));
+  tones.minFilter = tones.magFilter = T.NearestFilter; tones.generateMipmaps = false; tones.colorSpace = T.NoColorSpace; tones.needsUpdate = true;
+  const toon = options => mat(new T.MeshToonMaterial({gradientMap: tones, ...options}));
 
-  // Sky: a gradient with a sun glow. Cheap per pixel; no textures.
+  // Light: a low, warm sun from the left of the near baseline; a cool sky fills the shadows.
+  world.add(new T.HemisphereLight('#bcd6d6', '#8a5a3c', 1.05));
+  const sun = new T.DirectionalLight('#ffe2b0', 2.35);
+  sun.position.set(-24, 15, 9); sun.target.position.set(0, 0, 0); world.add(sun, sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, {left: -22, right: 22, top: 22, bottom: -22, near: 4, far: 70});
+  sun.shadow.bias = -.0008; sun.shadow.normalBias = .03;
+
+  // Sky: late-afternoon cream at the horizon into dusty blue, the sun low on the left.
   const skyMaterial = mat(new T.ShaderMaterial({side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
     vertexShader: 'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 v;void main(){vec3 d=normalize(v);float h=max(d.y,0.);
-      vec3 c=mix(vec3(.87,.93,.90),vec3(.30,.60,.86),pow(h,.62));
-      float s=max(dot(d,normalize(vec3(-.5,.62,.35))),0.);c+=vec3(.55,.42,.22)*pow(s,40.)+vec3(.9,.8,.6)*pow(s,900.);
+      vec3 c=mix(vec3(.96,.86,.68),vec3(.52,.70,.74),smoothstep(0.,.5,h));
+      float s=max(dot(d,normalize(vec3(-.85,.18,.3))),0.);c=mix(c,vec3(1.,.93,.74),smoothstep(.985,.995,s));c+=vec3(.25,.12,.02)*pow(s,12.);
       gl_FragColor=vec4(c,1.);}`}));
   world.add(new T.Mesh(geo(new T.SphereGeometry(300, 24, 12)), skyMaterial));
 
-  // ---- The court: a blue hard court inside a green run-off, crisp white lines. ----
-  const grain = tex(canvasTexture(256, 256, (c, w, h) => {
-    const image = c.createImageData(w, h); let seed = 7;
-    for (let i = 0; i < image.data.length; i += 4) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const n = 228 + (seed >>> 24) / 255 * 27;
-      image.data[i] = image.data[i + 1] = image.data[i + 2] = n; image.data[i + 3] = 255;
+  // ---- The court: brushed red clay with drag-mat sweeps, worn pale behind the baselines. ----
+  // One texture covers the whole fenced clay (22 x 41 m); the chalk lines are crisp geometry on top.
+  const CLAY_W = 22, CLAY_D = 41;
+  const clayTexture = tex(canvasTexture(1024, 1904, (c, w, h) => {
+    const random = seeded(17), px = w / CLAY_W;
+    c.fillStyle = CLAY; c.fillRect(0, 0, w, h);
+    // Drag-mat sweeps: long, faint arcs across the court.
+    for (let i = 0; i < 70; i++) {
+      const y = random() * h, bend = (random() - .5) * 160;
+      c.strokeStyle = random() < .5 ? 'rgba(232,140,96,.10)' : 'rgba(140,58,30,.10)'; c.lineWidth = 6 + random() * 18;
+      c.beginPath(); c.moveTo(-20, y); c.quadraticCurveTo(w / 2, y + bend, w + 20, y + bend * .3); c.stroke();
     }
-    c.putImageData(image, 0, 0);
-  }, true));
-  grain.colorSpace = T.NoColorSpace;
+    // Grain: clay is never one colour.
+    for (let i = 0; i < 26000; i++) {
+      const tone = random();
+      c.fillStyle = tone < .5 ? 'rgba(122,48,22,.16)' : 'rgba(240,168,120,.14)';
+      c.fillRect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 2);
+    }
+    // Where players stand and slide: lighter, scuffed patches behind both baselines.
+    for (const z of [-COURT.baseline - .8, COURT.baseline + .8]) {
+      const y = (z + CLAY_D / 2) * px, g = c.createRadialGradient(w / 2, y, 10, w / 2, y, 5.5 * px);
+      g.addColorStop(0, 'rgba(236,170,124,.55)'); g.addColorStop(1, 'rgba(236,170,124,0)');
+      c.save(); c.translate(w / 2, y); c.scale(1.5, .55); c.translate(-w / 2, -y); c.fillStyle = g; c.fillRect(0, y - 6 * px, w, 12 * px); c.restore();
+      for (let i = 0; i < 18; i++) {
+        const sx = w / 2 + (random() - .5) * 9 * px, sy = y + (random() - .5) * 2.2 * px, len = (.6 + random()) * px;
+        c.strokeStyle = 'rgba(150,64,34,.28)'; c.lineWidth = 2 + random() * 3; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + len, sy + (random() - .5) * 8); c.stroke();
+      }
+    }
+  }));
   const floor = new Batch(), flat = geo(new T.PlaneGeometry(1, 1));
-  floor.add(flat, place(0, 0, 0, 25, 44, 1, -Math.PI / 2), '#2f6f55', [10, 18]);
-  floor.add(flat, place(0, .004, 0, 20.1, 38.6, 1, -Math.PI / 2), '#3b8a66', [8, 16]);
-  floor.add(flat, place(0, .008, 0, 10.97, 23.77, 1, -Math.PI / 2), '#2e66a3', [5, 11]);
-  const line = (x, z, w, d) => floor.add(flat, place(x, .012, z, w, d, 1, -Math.PI / 2), '#f4f8f2');
-  for (const x of [-COURT.doubles, -COURT.singles, COURT.singles, COURT.doubles]) line(x, 0, .05, 23.82);
-  for (const z of [-COURT.baseline, COURT.baseline]) {line(0, z, 11.02, .05); line(0, z - Math.sign(z) * .07, .05, .14);}
-  for (const z of [-COURT.service, COURT.service]) line(0, z, 8.28, .05);
-  line(0, 0, .05, 12.8);
-  const court = new T.Mesh(geo(floor.build()), mat(new T.MeshStandardMaterial({vertexColors: true, map: grain, roughness: .88, metalness: 0})));
+  floor.add(flat, place(0, 0, 0, CLAY_W, CLAY_D, 1, -Math.PI / 2), '#ffffff');
+  const court = new T.Mesh(geo(floor.build()), toon({vertexColors: true, map: clayTexture}));
   court.receiveShadow = true; world.add(court);
+  // Chalk: slightly dusty cream tape, a touch wider than real lines so they read from the stands.
+  const lines = new Batch();
+  const line = (x, z, w, d) => lines.add(flat, place(x, .006, z, w, d, 1, -Math.PI / 2), CHALK);
+  for (const x of [-COURT.doubles, -COURT.singles, COURT.singles, COURT.doubles]) line(x, 0, .07, 23.84);
+  for (const z of [-COURT.baseline, COURT.baseline]) {line(0, z, 11.04, .08); line(0, z - Math.sign(z) * .08, .06, .16);}
+  for (const z of [-COURT.service, COURT.service]) line(0, z, 8.3, .07);
+  line(0, 0, .07, 12.8);
+  const chalk = new T.Mesh(geo(lines.build()), toon({vertexColors: true}));
+  chalk.receiveShadow = true; world.add(chalk);
 
-  // ---- The stadium: one merged, vertex-coloured mesh. ----
-  const stadium = new Batch(), box = geo(new T.BoxGeometry(1, 1, 1)), cylinder = geo(new T.CylinderGeometry(1, 1, 1, 10));
-  const cube = (color, x, y, z, w, h, d, ry = 0) => stadium.add(box, place(x, y, z, w, h, d, 0, ry), color);
-  // Net posts, tape and centre strap. The net cloth is a separate textured strip.
-  for (const x of [-6.4, 6.4]) {stadium.add(cylinder, place(x, .54, 0, .05, 1.08, .05), '#1f3b40'); stadium.add(cylinder, place(x, 1.09, 0, .065, .04, .065), '#dde4e0');}
+  // ---- The club: one merged, vertex-coloured mesh. ----
+  const club = new Batch(), box = geo(new T.BoxGeometry(1, 1, 1)), cylinder = geo(new T.CylinderGeometry(1, 1, 1, 10));
+  const cube = (color, x, y, z, w, h, d, ry = 0) => club.add(box, place(x, y, z, w, h, d, 0, ry), color);
+  // Net posts, the cream tape and centre strap. The net cloth is a separate woven strip.
+  for (const x of [-6.4, 6.4]) {club.add(cylinder, place(x, .54, 0, .06, 1.08, .06), BOTTLE_DEEP); club.add(cylinder, place(x, 1.09, 0, .075, .05, .075), CREAM);}
   const netTop = x => .914 + .156 * (x / 6.4) ** 2;
   for (let i = 0; i < 32; i++) {
     const a = -6.4 + i * 12.8 / 32, b = a + 12.8 / 32, y0 = netTop(a), y1 = netTop(b);
-    stadium.add(box, place((a + b) / 2, (y0 + y1) / 2 - .025, 0, b - a + .01, .055, .03, 0, 0, Math.atan2(y1 - y0, b - a)), '#f7f6ee');
+    club.add(box, place((a + b) / 2, (y0 + y1) / 2 - .03, 0, b - a + .01, .065, .035, 0, 0, Math.atan2(y1 - y0, b - a)), CREAM);
   }
-  cube('#f7f6ee', 0, .45, 0, .05, .9, .035);
-  // Stands: tiers of seats on both sides and behind both baselines, with a low wall in front.
-  const riser = ['#3a5566', '#344d5d'], seatColors = ['#1f6fa8', '#185d8f'];
-  for (const side of [-1, 1]) {
-    for (let r = 0; r < 6; r++) {
-      cube(riser[r % 2], side * (10.9 + r * .95), .3 + r * .45, 0, .95, .6 + r * .9, 35.5);
-      cube(seatColors[r % 2], side * (10.75 + r * .95), .7 + r * .45, 0, .55, .14, 35.5);
-    }
-    cube('#26394a', side * 16.6, 2.9, 0, .6, 5.8, 36);
-    cube('#f1f4f2', side * 16.6, 5.85, 0, .7, .12, 36.2);
-    for (let r = 0; r < 4; r++) {
-      cube(riser[r % 2], 0, .3 + r * .45, side * (22.4 + r * .95), 26, .6 + r * .9, .95);
-      cube(seatColors[r % 2], 0, .7 + r * .45, side * (22.25 + r * .95), 26, .14, .55);
-    }
-    cube('#26394a', 0, 1.8, side * 26.4, 27, 3.6, .6);
-    cube('#f1f4f2', 0, 3.65, side * 26.4, 27.2, .12, .7);
-    // Corner blocks close the bowl.
-    for (const end of [-1, 1]) cube('#2e4555', side * 13.9, 1.4, end * 20.6, 6.5, 2.8, 3.6);
+  cube(CREAM, 0, .45, 0, .06, .9, .04);
+  // The umpire's tall wooden chair and two green benches, each under a striped parasol.
+  const wood = '#7a4e30';
+  for (const [dx, dz] of [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3]]) club.add(cylinder, place(-7.6 + dx, 1.05, dz, .04, 2.1, .04), wood);
+  cube(wood, -7.6, 2.1, 0, .8, .08, .8); cube(wood, -7.95, 2.5, 0, .08, .8, .8); cube(wood, -7.6, 1.1, 0, .7, .05, .7);
+  const parasol = geo(new T.ConeGeometry(1, .5, 2, 1, true, 0, Math.PI / 6)); // one of twelve panels
+  for (const z of [-3, 3]) {
+    cube(BOTTLE, 8.1, .45, z, .6, .08, 2.4); cube(BOTTLE, 8.38, .75, z, .08, .55, 2.4);
+    for (const dz of [-1, 1]) cube(BOTTLE_DEEP, 8.1, .22, z + dz * 1.05, .5, .44, .08);
+    club.add(cylinder, place(8.1, 1.25, z, .035, 2.5, .035), CREAM);
+    for (let k = 0; k < 12; k++) club.add(parasol, place(8.1, 2.55, z, 1.5, 1, 1.5, 0, k * Math.PI / 6), k % 2 ? CREAM : CLAY_DEEP);
   }
-  // Umpire's chair and players' benches beside the net.
-  cube('#1f4f61', -7.4, .9, 0, .7, .1, .7); cube('#1f4f61', -7.4, 1.25, -.3, .7, .7, .08);
-  for (const [dx, dz] of [[-.28, -.28], [.28, -.28], [-.28, .28], [.28, .28]]) stadium.add(cylinder, place(-7.4 + dx, .45, dz, .035, .9, .035), '#e9eef0');
-  for (const z of [-2.8, 2.8]) {cube('#1f4f61', 8.2, .45, z, .55, .08, 2.6); cube('#e9eef0', 8.2, .22, z - 1.1, .5, .44, .06); cube('#e9eef0', 8.2, .22, z + 1.1, .5, .44, .06);}
-  // A landscape beyond the bowl: rounded hills and a ring of trees.
+  // The clubhouse behind the far baseline: stucco, a tiled roof and a striped awning over a terrace.
+  cube('#efe0bf', 0, 2.2, -30.5, 26, 4.4, 5);
+  const roof = geo(new T.CylinderGeometry(1, 1, 1, 3));
+  club.add(roof, place(0, 5.05, -30.5, 3.2, 27, 1.6, 0, 0, Math.PI / 2), '#a6472b');
+  for (let i = 0; i < 9; i++) cube(i % 2 ? '#3a3027' : '#c9b48c', -10 + i * 2.5, 1.6, -27.99, 1.1, 2.2, .05);
+  for (let i = 0; i < 26; i++) club.add(box, place(-12.5 + i + .5, 3.35, -27.2, 1, .06, 1.9, -.32), i % 2 ? CREAM : CLAY);
+  // Cypresses and umbrella pines in rows behind the fences; low blue hills far away.
+  const random = seeded(29), cone = geo(new T.SphereGeometry(1, 10, 8));
+  const tree = (x, z, kind) => {
+    if (kind) {
+      const h = 7 + random() * 3;
+      club.add(cone, place(x, h / 2 + .4, z, .9 + random() * .3, h / 2, .9 + random() * .3), random() < .5 ? '#29452f' : '#2f4e33');
+    } else {
+      club.add(cylinder, place(x, 2.2, z, .18, 4.4, .18), '#5b4230');
+      club.add(cone, place(x, 4.9, z, 2.8 + random(), .9, 2.8 + random()), random() < .5 ? '#3d5a36' : '#46643b');
+    }
+  };
+  // None near the cameras: the near baseline's view stays open.
+  for (let z = -24; z <= 12; z += 2.6) for (const side of [-1, 1]) tree(side * (14 + random() * 2.5), z + random(), Math.abs(z) % 3 < 2 ? 1 : 0);
+  for (let x = -26; x <= 26; x += 3.3) {if (Math.abs(x) > 13.5) tree(x, -30 + random() * 2, 1); if (Math.abs(x) > 15) tree(x + 1.2, 25 + random() * 3, random() < .6 ? 1 : 0);}
   const hill = geo(new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2));
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2, r = 92 + (i % 3) * 14;
-    stadium.add(hill, place(Math.cos(a) * r, -1, Math.sin(a) * r, 26 + (i % 4) * 7, 9 + (i % 5) * 3.2, 22), i % 2 ? '#6f9a6b' : '#5f8a62');
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, r = 110 + (i % 3) * 12;
+    club.add(hill, place(Math.cos(a) * r, -1, Math.sin(a) * r, 34 + (i % 4) * 8, 13 + (i % 5) * 4, 26), i % 2 ? '#8fa7a4' : '#9db3ad');
   }
-  const cone = geo(new T.ConeGeometry(1, 1, 7));
-  for (let i = 0; i < 36; i++) {
-    const a = i / 36 * Math.PI * 2 + .05, r = 40 + (i * 7 % 5) * 3, x = Math.cos(a) * r, z = Math.sin(a) * r * 1.15, h = 6 + (i * 5 % 4) * 1.4;
-    stadium.add(cylinder, place(x, 1, z, .25, 2, .25), '#6d5a43');
-    stadium.add(cone, place(x, 2 + h / 2, z, 1.6 + (i % 3) * .3, h, 1.6 + (i % 3) * .3), i % 3 ? '#3f7653' : '#4f8a5c');
+  // Dry summer grass outside the fences and a gravel path.
+  club.add(flat, place(0, -.03, 0, 400, 400, 1, -Math.PI / 2), '#a7a466');
+  club.add(flat, place(0, -.015, 0, 30, 52, 1, -Math.PI / 2), '#d9c49a');
+  const clubMesh = new T.Mesh(geo(club.build()), toon({vertexColors: true}));
+  clubMesh.receiveShadow = true; world.add(clubMesh);
+
+  // Windscreens: bottle-green canvas on the fences, with a cream band and the club's name painted on
+  // the two ends. They cast the long late-afternoon shadow across the left of the court.
+  const screenText = tex(canvasTexture(1024, 128, (c, w, h) => {
+    c.fillStyle = BOTTLE; c.fillRect(0, 0, w, h);
+    c.fillStyle = CREAM; c.fillRect(0, 10, w, 6); c.fillRect(0, h - 16, w, 6);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 36px ${SERIF}`;
+    if ('letterSpacing' in c) c.letterSpacing = '10px';
+    c.fillText('RALLY COURT', w / 4, h / 2 + 2); c.fillText('RALLY COURT', w * 3 / 4, h / 2 + 2);
+    // Between the names, the club's mark: two crossed rackets.
+    c.strokeStyle = CREAM; c.lineWidth = 5;
+    for (const a of [-.6, .6]) {c.save(); c.translate(w / 2, h / 2 + 2); c.rotate(a); c.beginPath(); c.ellipse(0, -16, 13, 17, 0, 0, Math.PI * 2); c.moveTo(0, 1); c.lineTo(0, 34); c.stroke(); c.restore();}
+  }, true));
+  const plain = tex(canvasTexture(64, 128, (c, w, h) => {c.fillStyle = BOTTLE; c.fillRect(0, 0, w, h); c.fillStyle = CREAM; c.fillRect(0, 10, w, 6); c.fillRect(0, h - 16, w, 6);}, true));
+  const screens = new Batch(), named = new Batch();
+  for (const side of [-1, 1]) {
+    screens.add(flat, place(side * CLAY_W / 2, 1.1, 0, CLAY_D, 2.2, 1, 0, -side * Math.PI / 2), '#ffffff', [20, 1]);
+    named.add(flat, place(0, 1.1, side * CLAY_D / 2, CLAY_W, 2.2, 1, 0, side > 0 ? Math.PI : 0), '#ffffff');
   }
-  stadium.add(flat, place(0, -.02, 0, 400, 400, 1, -Math.PI / 2), '#78a25f');
-  const stadiumMesh = new T.Mesh(geo(stadium.build()), mat(new T.MeshLambertMaterial({vertexColors: true})));
-  world.add(stadiumMesh);
+  const posts = new Batch();
+  for (const side of [-1, 1]) {
+    for (let z = -CLAY_D / 2; z <= CLAY_D / 2 + .01; z += 4.1) posts.add(cylinder, place(side * (CLAY_W / 2 + .04), 1.5, z, .05, 3, .05), BOTTLE_DEEP);
+    for (let x = -CLAY_W / 2; x <= CLAY_W / 2 + .01; x += 3.67) posts.add(cylinder, place(x, 1.5, side * (CLAY_D / 2 + .04), .05, 3, .05), BOTTLE_DEEP);
+  }
+  const fenceSide = new T.Mesh(geo(screens.build()), toon({map: plain, side: T.DoubleSide}));
+  const fenceEnd = new T.Mesh(geo(named.build()), toon({map: screenText, side: T.DoubleSide}));
+  const fencePosts = new T.Mesh(geo(posts.build()), toon({vertexColors: true}));
+  for (const mesh of [fenceSide, fenceEnd, fencePosts]) {mesh.castShadow = true; world.add(mesh);}
 
   // Net cloth: one strip with a woven alpha texture.
   const netCloth = tex(canvasTexture(64, 64, (c) => {c.clearRect(0, 0, 64, 64); c.strokeStyle = '#ffffff'; c.lineWidth = 6; c.strokeRect(0, 0, 64, 64);}, true));
@@ -178,61 +247,29 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
   }
   netShape.setAttribute('position', new T.Float32BufferAttribute(netPos, 3));
   netShape.setAttribute('uv', new T.Float32BufferAttribute(netUv, 2)); netShape.setIndex(netIdx);
-  world.add(new T.Mesh(geo(netShape), mat(new T.MeshBasicMaterial({color: '#16282c', map: netCloth, alphaTest: .5, side: T.DoubleSide, transparent: false}))));
+  world.add(new T.Mesh(geo(netShape), mat(new T.MeshBasicMaterial({color: INK, map: netCloth, alphaTest: .5, side: T.DoubleSide, transparent: false}))));
 
-  // Lettered boards around the court: one textured mesh.
-  const boardText = tex(canvasTexture(1024, 128, (c, w, h) => {
-    c.fillStyle = '#123a63'; c.fillRect(0, 0, w, h); c.fillStyle = '#0e2f52'; c.fillRect(0, h - 14, w, 14);
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    const word = (value, x, fill, max) => {let size = 64; c.font = `800 ${size}px ${FONT}`; while (c.measureText(value).width > max) c.font = `800 ${--size}px ${FONT}`; c.fillStyle = fill; c.fillText(value, x, h / 2);};
-    word('RALLY COURT', w * .25, '#eef6ff', w * .42); word('CONTROLLER+', w * .75, LIME, w * .42);
-  }, true));
-  const boards = new Batch();
-  for (const side of [-1, 1]) {
-    boards.add(flat, place(side * 9.8, .5, 0, 39.2, 1, 1, 0, -side * Math.PI / 2), '#ffffff', [5, 1]);
-    boards.add(flat, place(0, .5, side * 19.6, 19.6, 1, 1, 0, side > 0 ? Math.PI : 0), '#ffffff', [2.5, 1]);
-  }
-  world.add(new T.Mesh(geo(boards.build()), mat(new T.MeshLambertMaterial({map: boardText}))));
-  // ---- The crowd: two instanced meshes that bob in their vertex shader when a point ends. ----
-  const crowdUniforms = {uTime: {value: 0}, uCheer: {value: 0}};
-  const crowdMaterial = mat(new T.MeshLambertMaterial({color: '#ffffff'}));
-  crowdMaterial.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, crowdUniforms);
-    shader.vertexShader = 'uniform float uTime;uniform float uCheer;attribute float aPhase;\n' + shader.vertexShader.replace('#include <project_vertex>',
-      `vec4 mvPosition=vec4(transformed,1.);
+  // Ink outlines: the back faces of a part, pushed out a fixed number of pixels in screen space.
+  const outlineUniforms = {uWidth: {value: 1.6}, uRes: {value: new T.Vector2(1280, 720)}};
+  const outlineMaterial = mat(new T.ShaderMaterial({side: T.BackSide, uniforms: outlineUniforms, fog: false,
+    vertexShader: `uniform float uWidth;uniform vec2 uRes;void main(){vec4 p=vec4(position,1.);vec3 n=normal;
       #ifdef USE_INSTANCING
-      mvPosition=instanceMatrix*mvPosition;
+      p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
       #endif
-      mvPosition.y+=(.025*sin(uTime*1.7+aPhase*3.)+uCheer*max(0.,sin(uTime*9.+aPhase*6.283))*.22);
-      mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
-  };
-  const seats = [];
-  let crowdSeed = 11;
-  const random = () => ((crowdSeed = (Math.imul(crowdSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  for (const side of [-1, 1]) {
-    for (let r = 0; r < 6; r++) for (let z = -16.6; z <= 16.6; z += .78) if (random() < .78) seats.push([side * (10.95 + r * .95), .77 + r * .45, z + (random() - .5) * .1, side > 0 ? -Math.PI / 2 : Math.PI / 2]);
-    for (let r = 0; r < 4; r++) for (let x = -12; x <= 12; x += .78) if (random() < .78) seats.push([x + (random() - .5) * .1, .77 + r * .45, side * (22.45 + r * .95), side > 0 ? Math.PI : 0]);
-  }
-  const shirts = ['#e4573b', '#f2c94c', '#3fa7d6', '#ffffff', '#7bc47f', '#ef8db6', '#2d4b73', '#f39c4a', '#b896ed', '#e8e2d0'];
-  const crowdBody = new T.InstancedMesh(geo(new T.CapsuleGeometry(.2, .36, 2, 8)), crowdMaterial, seats.length);
-  const crowdHead = new T.InstancedMesh(geo(new T.IcosahedronGeometry(.15, 1)), crowdMaterial, seats.length);
-  const phases = new Float32Array(seats.length), color = new T.Color();
-  seats.forEach(([x, y, z, ry], i) => {
-    crowdBody.setMatrixAt(i, place(x, y + .38, z, 1.25, 1, .9, 0, ry)); crowdHead.setMatrixAt(i, place(x, y + .86, z));
-    crowdBody.setColorAt(i, color.set(shirts[Math.floor(random() * shirts.length)])); crowdHead.setColorAt(i, color.set(SKINS[Math.floor(random() * 4)]));
-    phases[i] = random();
-  });
-  for (const mesh of [crowdBody, crowdHead]) {mesh.geometry.setAttribute('aPhase', new T.InstancedBufferAttribute(phases, 1)); mesh.frustumCulled = false; world.add(mesh);}
+      vec4 clip=projectionMatrix*modelViewMatrix*p;vec3 vn=mat3(modelViewMatrix)*n;vec2 d=vn.xy;float l=length(d);d=l>1e-4?d/l:vec2(0.);
+      clip.xy+=d*uWidth*2.*clip.w/uRes;gl_Position=clip;}`,
+    fragmentShader: 'void main(){gl_FragColor=vec4(.137,.122,.106,1.);}'}));
+  const color = new T.Color();
 
-  // ---- Players: every part of every player is an instance of one of six meshes. ----
+  // ---- Players: every part of every player is an instance of one of five meshes, each inked. ----
   const PARTS = 8; // players drawn at most (four seats, plus a preview)
-  const partMaterial = mat(new T.MeshStandardMaterial({color: '#ffffff', roughness: .62, metalness: 0}));
+  const partMaterial = toon({color: '#ffffff'});
   const lathe = points => geo(new T.LatheGeometry(points.map(([r, y]) => new T.Vector2(r, y)), 14));
   const kinds = {
-    limb: {geometry: geo(new T.CapsuleGeometry(.5, 1, 3, 8)), per: 15},
+    limb: {geometry: geo(new T.CapsuleGeometry(.5, 1, 3, 8)), per: 16},
     ball: {geometry: geo(new T.SphereGeometry(1, 14, 10)), per: 10},
     shirt: {geometry: lathe([[.0, -.30], [.17, -.29], [.19, -.1], [.235, .12], [.23, .2], [.19, .26], [.09, .3], [0, .3]]), per: 1},
-    shorts: {geometry: lathe([[0, .08], [.175, .08], [.195, -.06], [.2, -.2], [0, -.2]]), per: 1},
+    shorts: {geometry: lathe([[0, -.2], [.21, -.2], [.2, -.06], [.175, .08], [0, .08]]), per: 1}, // bottom to top: normals face out
     frame: {geometry: geo(new T.TorusGeometry(.5, .045, 6, 28)), per: 1},
   };
   for (const [name, kind] of Object.entries(kinds)) {
@@ -240,25 +277,40 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     kind.mesh.castShadow = true; kind.mesh.receiveShadow = name !== 'frame'; kind.mesh.frustumCulled = false; kind.mesh.count = 0;
     kind.mesh.setColorAt(0, color.set('#ffffff'));
     world.add(kind.mesh);
+    // The outline shares the part's instance matrices: no second upload.
+    kind.ink = new T.InstancedMesh(kind.geometry, outlineMaterial, PARTS * kind.per);
+    kind.ink.instanceMatrix = kind.mesh.instanceMatrix; kind.ink.frustumCulled = false; kind.ink.count = 0;
+    world.add(kind.ink);
   }
   const stringsTexture = tex(canvasTexture(128, 128, c => {
-    c.clearRect(0, 0, 128, 128); c.strokeStyle = 'rgba(246,250,236,.95)'; c.lineWidth = 3;
+    c.clearRect(0, 0, 128, 128); c.strokeStyle = 'rgba(246,236,211,.95)'; c.lineWidth = 3;
     for (let i = 8; i < 128; i += 13) {c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.moveTo(0, i); c.lineTo(128, i); c.stroke();}
   }));
   const strings = new T.InstancedMesh(geo(new T.CircleGeometry(.5, 24)), mat(new T.MeshBasicMaterial({map: stringsTexture, transparent: true, depthWrite: false, side: T.DoubleSide})), PARTS);
   strings.frustumCulled = false; strings.count = 0; world.add(strings);
 
-  // The ball: bright, outlined and always readable, with a short pace trail and a landing ring.
-  const ballMaterial = mat(new T.MeshBasicMaterial({color: '#e8ff47', toneMapped: false}));
-  const ballMesh = new T.Mesh(geo(new T.SphereGeometry(.11, 18, 12)), ballMaterial); ballMesh.castShadow = true;
-  const outline = new T.Mesh(ballMesh.geometry, mat(new T.MeshBasicMaterial({color: '#1f3214', side: T.BackSide})));
-  outline.scale.setScalar(1.28); ballMesh.add(outline); world.add(ballMesh);
-  const trailMaterial = mat(new T.MeshBasicMaterial({color: '#f3ffb4', transparent: true, opacity: .32, depthWrite: false}));
-  const trail = new T.InstancedMesh(ballMesh.geometry, trailMaterial, 10); trail.frustumCulled = false; trail.count = 0; world.add(trail);
-  const ringMaterial = mat(new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .85, depthWrite: false, toneMapped: false}));
-  const rings = new T.InstancedMesh(geo(new T.RingGeometry(.82, 1, 40).rotateX(-Math.PI / 2)), ringMaterial, 16);
+  // The ball: optic yellow with an ink rim, always readable on the clay.
+  const ballMaterial = mat(new T.MeshBasicMaterial({color: BALL, toneMapped: false}));
+  const ballMesh = new T.Mesh(geo(new T.SphereGeometry(.12, 18, 12)), ballMaterial); ballMesh.castShadow = true;
+  const outline = new T.Mesh(ballMesh.geometry, mat(new T.MeshBasicMaterial({color: INK, side: T.BackSide})));
+  outline.scale.setScalar(1.3); ballMesh.add(outline); world.add(ballMesh);
+  // The trail: a tapering ribbon of chalk, turned to the camera, mustard after a hard shot.
+  const TRAIL = 14, trailPositions = new Float32Array(TRAIL * 2 * 3), trailColors = new Float32Array(TRAIL * 2 * 4);
+  const trailGeometry = geo(new T.BufferGeometry()), trailIndex = [];
+  for (let i = 0; i < TRAIL - 1; i++) {const k = i * 2; trailIndex.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);}
+  trailGeometry.setAttribute('position', new T.BufferAttribute(trailPositions, 3).setUsage(T.DynamicDrawUsage));
+  trailGeometry.setAttribute('color', new T.BufferAttribute(trailColors, 4).setUsage(T.DynamicDrawUsage));
+  trailGeometry.setIndex(trailIndex);
+  const trail = new T.Mesh(trailGeometry, mat(new T.MeshBasicMaterial({vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false})));
+  trail.frustumCulled = false; trail.count = 0; world.add(trail);
+  // Chalk rings on the clay: each player's aim and where the incoming ball will land.
+  const ringMaterial = mat(new T.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: .92, depthWrite: false, toneMapped: false}));
+  const rings = new T.InstancedMesh(geo(new T.RingGeometry(.78, 1, 40).rotateX(-Math.PI / 2)), ringMaterial, 16);
   rings.frustumCulled = false; rings.count = 0; rings.setColorAt(0, color.set('#ffffff')); world.add(rings);
-  const blobMaterial = mat(new T.MeshBasicMaterial({color: '#0d2420', transparent: true, opacity: .28, depthWrite: false}));
+  // Ball marks: clay keeps every bounce of the point as a dark oval.
+  const marks = new T.InstancedMesh(geo(new T.CircleGeometry(1, 18).rotateX(-Math.PI / 2)), mat(new T.MeshBasicMaterial({color: '#8e3f22', transparent: true, opacity: .6, depthWrite: false, toneMapped: false})), 12);
+  marks.frustumCulled = false; marks.count = 0; world.add(marks);
+  const blobMaterial = mat(new T.MeshBasicMaterial({color: '#5d2a16', transparent: true, opacity: .3, depthWrite: false}));
   const blob = new T.Mesh(geo(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2)), blobMaterial); world.add(blob);
 
   const cameras = [new T.PerspectiveCamera(40, 16 / 9, .1, 420), new T.PerspectiveCamera(40, 16 / 9, .1, 420)];
@@ -338,7 +390,7 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     const runAmount = clamp((p.moving || 0) / 6, 0, 1);
     st.phase += step * 3.1 + dtime * runAmount * 2;
     ox = p.x; oz = p.z; rightX = sign; forwardZ = -sign; scale = views.length === 2 ? 1.08 : team === view.team ? 1.04 : 1.3;
-    const colorValue = p.color || PALETTE[index % 4], skin = SKINS[(index * 3 + 1) % 4], hair = HAIR[(index * 2 + 1) % 4], dark = '#203a4a';
+    const colorValue = colorOf(p, index), skin = SKINS[(index * 3 + 1) % 4], hair = HAIR[(index * 2 + 1) % 4], dark = '#efe3c6'; // club whites: cream shorts and shoes, the shirt in the player's colour
     // Swing timing from the game: contact at swingAt for bots and keys; motion players are drawn 1:1.
     const now = s ? s.time : 0, shot = s?.lastShot?.playerId === p.id ? s.lastShot : null;
     const age = now - (p.swingAt ?? -10);
@@ -371,7 +423,7 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
       v5.lerpVectors(hip, knee, .42); bone(hip, v5, .088 * scale, dark); bone(v5, knee, .07 * scale, skin); bone(knee, foot, .062 * scale, skin);
       v1.set(foot.x, .05 * scale, foot.z + forwardZ * .07 * scale);
       q2.setFromAxisAngle(vUp, team === 0 ? 0 : Math.PI);
-      orb(v1, .065 * scale, .055 * scale, .13 * scale, '#f6f7f2', q2);
+      orb(v1, .065 * scale, .055 * scale, .13 * scale, CREAM, q2);
     }
     // Torso, shorts, head and hair.
     local(joints.pelvis, 0, hipY, 0, false);
@@ -383,6 +435,8 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     bone(joints.neck, local(v5, 0, hipY + .74, 0), .055 * scale, skin);
     orb(joints.head, .135 * scale, .15 * scale, .135 * scale, skin);
     local(v1, 0, hipY + .9, -.015); orb(v1, .142 * scale, .1 * scale, .145 * scale, hair);
+    // A headband in the player's colour: the one mark that reads at the far baseline.
+    local(v1, 0, hipY + .885, 0); orb(v1, .147 * scale, .03 * scale, .15 * scale, colorValue);
     for (const side of [-1, 1]) {local(v1, side * .05, hipY + .855, .125); orb(v1, .018 * scale, .024 * scale, .012 * scale, '#1d2326');}
     // Shoulders and the racket arm.
     local(joints.shoulderR, .21 * lefty, hipY + .55, 0); local(joints.shoulderL, -.21 * lefty, hipY + .55, 0);
@@ -462,23 +516,54 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     st.top = st.top || new T.Vector3(); st.top.set(p.x, (hipY + 1.02) * scale, p.z);
   }
 
-  // ---- HUD helpers ----
+  // ---- HUD helpers: the club's painted boards, cream cards and paper tags ----
   function round(ctx, x, y, w, h, r, fill) {ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();}
-  function text(ctx, value, x, y, size, weight, fill, align = 'left') {
-    ctx.fillStyle = fill; ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(String(value), x, y);
+  function text(ctx, value, x, y, size, weight, fill, align = 'left', font = FONT, spacing = 0) {
+    ctx.fillStyle = fill; ctx.font = `${weight} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+    if (spacing) ctx.letterSpacing = `${spacing}px`;
+    ctx.fillText(String(value), x, y);
+    if (spacing) ctx.letterSpacing = '0px';
   }
-  function fit(ctx, value, max, size, weight) {
-    ctx.font = `${weight} ${size}px ${FONT}`;
+  function fit(ctx, value, max, size, weight, font = FONT) {
+    ctx.font = `${weight} ${size}px ${font}`;
     let v = String(value);
     while (v.length > 3 && ctx.measureText(v).width > max) v = v.slice(0, -2) + '…';
     return v;
   }
-  function pill(ctx, value, cx, y, size, fill, ink, pad = 22) {
-    ctx.font = `700 ${size}px ${FONT}`;
-    const w = ctx.measureText(value).width + pad * 2, h = size * 2.05;
-    round(ctx, cx - w / 2, y - h / 2, w, h, h / 2, fill); text(ctx, value, cx, y + 1, size, 700, ink, 'center');
+  /** A painted green board: a soft ink drop, the board, and a cream hairline set in from its edge. */
+  function board(ctx, x, y, w, h, notch = 0) {
+    const shape = (dx, dy) => {
+      ctx.beginPath();
+      if (notch) {
+        ctx.moveTo(x + dx, y + dy); ctx.lineTo(x + w + dx, y + dy); ctx.lineTo(x + w - notch + dx, y + h / 2 + dy); ctx.lineTo(x + w + dx, y + h + dy);
+        ctx.lineTo(x + dx, y + h + dy); ctx.lineTo(x + notch + dx, y + h / 2 + dy); ctx.closePath();
+      } else ctx.roundRect(x + dx, y + dy, w, h, 6);
+    };
+    ctx.fillStyle = 'rgba(35,31,27,.35)'; shape(4, 5); ctx.fill();
+    ctx.fillStyle = BOARD; shape(0, 0); ctx.fill();
+    ctx.strokeStyle = 'rgba(246,236,211,.75)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (notch) {const i = 6; ctx.moveTo(x + notch + i, y + i); ctx.lineTo(x + w - notch - i, y + i); ctx.moveTo(x + notch + i, y + h - i); ctx.lineTo(x + w - notch - i, y + h - i);}
+    else ctx.roundRect(x + 6, y + 6, w - 12, h - 12, 3);
+    ctx.stroke();
+  }
+  /** A paper tag: cream (or a given ink) with a dark rule around it. */
+  function pill(ctx, value, cx, y, size, fill = CREAM, ink = INK, pad = 18, font = FONT) {
+    ctx.font = `600 ${size}px ${font}`;
+    const w = ctx.measureText(value).width + pad * 2, h = size * 1.95;
+    round(ctx, cx - w / 2 + 3, y - h / 2 + 4, w, h, 4, 'rgba(35,31,27,.3)');
+    round(ctx, cx - w / 2, y - h / 2, w, h, 4, fill);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(cx - w / 2 + 1, y - h / 2 + 1, w - 2, h - 2, 4); ctx.stroke();
+    text(ctx, value, cx, y + 1, size, 600, ink, 'center', font);
     return w;
   }
+  /** A hand-turned scoreboard card: a cream plate with a hairline fold across it. */
+  function card(ctx, value, cx, cy, w, h, fill = CREAM) {
+    round(ctx, cx - w / 2, cy - h / 2, w, h, 3, fill);
+    ctx.fillStyle = 'rgba(35,31,27,.18)'; ctx.fillRect(cx - w / 2, cy - .5, w, 1);
+    text(ctx, value, cx, cy + 1, Math.round(h * .74), 700, INK, 'center', SERIF);
+  }
+
   let viewport = {width: 1280, height: 720, scale: 1, ox: 0, oy: 0};
   const projected = new T.Vector3();
   /** World → HUD units (1280 × 720 per canvas, letterboxed). */
@@ -511,8 +596,9 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
 
   let lastEffect = 0, lastState = null, prevGame = -1, prevFrame = -1, historyPoint = -1;
   let views = [], lastViews = '', drawnPlayers = [], reducedMotion = false, frameBall = null, statsCache = null;
-  const ballHistory = Array.from({length: 12}, () => ({x: 0, y: 0, z: 0, at: -10}));
-  let historyCount = 0;
+  const ballHistory = Array.from({length: TRAIL}, () => ({x: 0, y: 0, z: 0, at: -10}));
+  let historyCount = 0, markPoint = -1, markSeen = 0;
+  const trailCool = new T.Color(CREAM), trailHot = new T.Color(MUSTARD);
 
   function chooseViews(players, s) {
     const teams = [0, 1].filter(team => players.some(p => p.team === team && !p.bot));
@@ -545,14 +631,14 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     drawnPlayers = players;
     const viewTeams = chooseViews(players, s);
     views = viewTeams.map((team, i) => ({team, index: i, x0: viewTeams.length === 2 ? i * w0 / 2 : 0, w: viewTeams.length === 2 ? w0 / 2 : w0}));
-    for (const kind of Object.values(kinds)) kind.mesh.count = 0;
+    for (const kind of Object.values(kinds)) kind.mesh.count = kind.ink.count = 0;
     for (const key of Object.keys(counts)) counts[key] = 0;
     // A rewind or a long gap places the cameras at once instead of gliding there.
     const jump = prevFrame < 0 || time < prevFrame || time - prevFrame > .5 || (s && s.time < prevGame);
     if (jump) cameraReady[0] = cameraReady[1] = false;
     const frameDt = jump ? 1 / 60 : clamp(time - prevFrame, 0, .1);
     players.forEach((p, i) => poseActor(p, i, s, time, views[0]));
-    for (const [name, kind] of Object.entries(kinds)) {kind.mesh.count = counts[name]; kind.mesh.instanceMatrix.needsUpdate = true; if (kind.mesh.instanceColor) kind.mesh.instanceColor.needsUpdate = true;}
+    for (const [name, kind] of Object.entries(kinds)) {kind.mesh.count = kind.ink.count = counts[name]; kind.mesh.instanceMatrix.needsUpdate = true; if (kind.mesh.instanceColor) kind.mesh.instanceColor.needsUpdate = true;}
     strings.count = counts.strings; strings.instanceMatrix.needsUpdate = true;
     for (const [id] of states) if (!players.some(p => p.id === id)) states.delete(id);
 
@@ -574,15 +660,36 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
         const slot = ballHistory[historyCount % ballHistory.length]; slot.x = bx; slot.y = by; slot.z = bz; slot.at = time; historyCount++;
       }
     }
+    // The ribbon: newest sample at the ball, tapering to nothing, turned toward the first camera.
     trail.count = 0;
-    if (s && s.rallyPhase === 'rally' && !reducedMotion) {
-      for (let i = 1; i < Math.min(historyCount, 10); i++) {
-        const sample = ballHistory[(historyCount - 1 - i) % ballHistory.length];
-        if (time - sample.at > .2) break;
-        m1.compose(v1.set(sample.x, sample.y, sample.z), q3.identity(), S.setScalar(1 - i / 10)); trail.setMatrixAt(trail.count++, m1);
+    if (s && s.rallyPhase === 'rally' && !reducedMotion && historyCount > 1) {
+      const eye = follow[0], power = s.lastShot?.power ?? .4, tone = power > .7 ? trailHot : trailCool;
+      let n = 0;
+      for (let i = 0; i < Math.min(historyCount, TRAIL); i++) {
+        const sample = i === 0 ? null : ballHistory[(historyCount - i) % ballHistory.length];
+        if (sample && time - sample.at > .26) break;
+        v1.set(sample ? sample.x : bx, sample ? sample.y : by, sample ? sample.z : bz);
+        if (n) v2.subVectors(v3, v1); else v2.set(b?.vx || 0, b?.vy || 0, b?.vz || 0).negate();
+        v4.subVectors(eye, v1); v5.crossVectors(v2, v4).normalize();
+        const k = n / (TRAIL - 1), half = (.11 + power * .07) * (1 - k * .9);
+        trailPositions.set([v1.x + v5.x * half, v1.y + v5.y * half, v1.z + v5.z * half, v1.x - v5.x * half, v1.y - v5.y * half, v1.z - v5.z * half], n * 6);
+        const alpha = .85 * (1 - k) ** 1.3;
+        trailColors.set([tone.r, tone.g, tone.b, alpha, tone.r, tone.g, tone.b, alpha], n * 8);
+        v3.copy(v1); n++;
       }
+      trail.count = Math.max(0, n - 1);
+      trailGeometry.setDrawRange(0, trail.count * 6);
     }
-    trail.instanceMatrix.needsUpdate = true;
+    trail.visible = trail.count > 0;
+    trailGeometry.attributes.position.needsUpdate = trailGeometry.attributes.color.needsUpdate = true;
+    // Ball marks on the clay: every bounce of this point, kept until the next serve.
+    // They stay through the point's result and are swept for the next serve.
+    if (!s || jump || s.rallyPhase === 'serve' && s.pointId !== markPoint) {marks.count = 0; markPoint = s?.pointId ?? -1; markSeen = s ? s.effectId : 0;}
+    if (s) for (const e of s.effects) if (e.id > markSeen && e.type === 'bounce') {
+      markSeen = e.id; const heading = Math.atan2(s.ball.vx || 0, s.ball.vz || 1);
+      m1.compose(v1.set(e.x, .004, e.z), q3.setFromAxisAngle(vUp, heading), S.set(.07, 1, .16)); marks.setMatrixAt(marks.count % 12, m1); marks.count = Math.min(12, marks.count + 1);
+    }
+    marks.instanceMatrix.needsUpdate = true;
     // Ground rings: each player's aim on the far court, and where the incoming ball will land.
     rings.count = 0;
     const ring = (x, z, radius, colorValue) => {m1.compose(v1.set(x, .02, z), q3.identity(), S.set(radius, 1, radius)); rings.setMatrixAt(rings.count, m1); rings.setColorAt(rings.count++, tint(colorValue));};
@@ -592,9 +699,9 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
         // Your next shot: the serve's spot in its box, or where your racket faces on the far court.
         const next = s.rallyPhase === 'serve' ? s.server === p.id : s.meet?.playerId === p.id && !s.meet.missed;
         if (!next && s.phase !== 'countdown') continue;
-        ring(p.aim[0], p.aim[1], .55, p.aimFault ? '#ff8a6b' : p.color || PALETTE[0]);
+        ring(p.aim[0], p.aim[1], .55, p.aimFault ? INK : p.color || PALETTE[0]);
       }
-      if (s.rallyPhase === 'rally' && s.meet?.landing && !s.meet.missed) ring(s.meet.landing[0], s.meet.landing[1], .3, '#ffffff');
+      if (s.rallyPhase === 'rally' && s.meet?.landing && !s.meet.missed) ring(s.meet.landing[0], s.meet.landing[1], .3, BALL);
       // Each person's side's gold star ring, while it is lit: a wide band and a small bullseye.
       if (s.starTargets && s.phase === 'play') for (const team of [0, 1]) {
         if (!players.some(p => !p.bot && p.team === team) || s.starRest?.[team] > 0) continue;
@@ -603,10 +710,6 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
       }
     } else if (!s) for (const p of players) if (!p.bot && p.aim) ring(p.aim[0], p.aim[1], .55, p.color || PALETTE[0]);
     rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
-    // Crowd: a constant small sway, and a cheer after each point.
-    const cheering = !!s && !reducedMotion && (s.rallyPhase === 'point' || s.phase === 'end');
-    crowdUniforms.uTime.value = time;
-    crowdUniforms.uCheer.value += ((cheering ? 1 : 0) - crowdUniforms.uCheer.value) * (1 - Math.exp(-frameDt * 6));
     // Sounds for new game events, once each.
     if (s) {
       if (s.time < prevGame || !lastState) lastEffect = s.effectId;
@@ -637,6 +740,7 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
       follow[view.index].lerp(v1, blend); lookAt[view.index].lerp(v2, blend);
       camera.position.copy(follow[view.index]); camera.lookAt(lookAt[view.index]); camera.updateMatrixWorld();
       renderer.setViewport(vx, 0, vw, h); renderer.setScissor(vx, 0, vw, h);
+      outlineUniforms.uRes.value.set(vw, h); outlineUniforms.uWidth.value = Math.max(1, h / 720 * 1.7);
       renderer.render(world, camera);
       view.camera = camera;
     }
@@ -652,12 +756,12 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
 
   function hud(ctx, s, players, lobby, time) {
     const split = views.length === 2;
-    if (split) {ctx.fillStyle = 'rgba(8,24,28,.9)'; ctx.fillRect(638, 0, 4, 720);}
+    if (split) {ctx.fillStyle = INK; ctx.fillRect(637, 0, 6, 720); ctx.fillStyle = CREAM; ctx.fillRect(639, 0, 2, 720);}
     for (const view of views) {
       const cx = split ? (view.index ? 960 : 320) : 640, width = split ? 600 : 1180;
       const humans = players.filter(p => p.team === view.team && !p.bot);
       const human = (s && humans.find(p => p.id === s.meet?.playerId)) || (s && humans.find(p => p.id === s.server)) || humans[0];
-      // The meeting ring closes on the ball as it arrives: swing when it lands on the ball.
+      // The meeting ring: a chalk ring that closes on the ball; it turns solid mustard when it is time.
       if (s && s.phase === 'play' && s.rallyPhase === 'rally' && s.meet && !s.meet.missed) {
         const meeting = players.find(p => p.id === s.meet.playerId);
         if (meeting && !meeting.bot && meeting.team === view.team) {
@@ -666,26 +770,34 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
             project(view.camera, view, s.meet.x, s.meet.y, s.meet.z, spot);
             if (spot.visible) {
               const radius = 16 + clamp(left, 0, .8) * 110, inside = left <= .25;
-              ctx.lineWidth = inside ? 5 : 3; ctx.strokeStyle = inside ? LIME : 'rgba(255,253,243,.85)';
-              ctx.beginPath(); ctx.arc(spot.x, spot.y, radius, 0, Math.PI * 2); ctx.stroke();
+              if (inside) {ctx.lineWidth = 8; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(spot.x, spot.y, radius, 0, Math.PI * 2); ctx.stroke();}
+              ctx.lineWidth = inside ? 4.5 : 3; ctx.strokeStyle = inside ? MUSTARD : CREAM; ctx.setLineDash(inside ? [] : [9, 7]);
+              ctx.beginPath(); ctx.arc(spot.x, spot.y, radius, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
             }
           }
         }
       }
-      // Contact: a flash and one word at the racket.
+      // Contact: a burst of short chalk strokes and one word at the racket.
       const shot = s?.lastShot, age = shot ? s.time - shot.at : Infinity;
       if (shot && age >= 0 && age < .7 && shot.type !== 'serve') {
         const hitter = players.find(p => p.id === shot.playerId);
         project(view.camera, view, shot.x, shot.y, shot.z, spot);
-        if (spot.visible && age < .18 && !reducedMotion) {
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(spot.x, spot.y, 12 + age * 160, 0, Math.PI * 2); ctx.stroke();
+        if (spot.visible && age < .2 && !reducedMotion) {
+          const r0 = 10 + age * 120, r1 = r0 + 12 + shot.power * 14;
+          ctx.lineCap = 'round';
+          for (const [w, c] of [[6, INK], [3, CREAM]]) {
+            ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath();
+            for (let i = 0; i < 8; i++) {const a = i * Math.PI / 4 + .2; ctx.moveTo(spot.x + Math.cos(a) * r0, spot.y + Math.sin(a) * r0); ctx.lineTo(spot.x + Math.cos(a) * r1, spot.y + Math.sin(a) * r1);}
+            ctx.stroke();
+          }
+          ctx.lineCap = 'butt';
         }
-        const word = shot.fireball ? 'Fireball!' : shot.type === 'smash' ? 'Smash!' : shot.type === 'lob' ? 'Lob' : shot.quality;
+        const word = shot.fireball ? 'Fireball!' : shot.type === 'smash' ? 'Smash!' : shot.type === 'lob' ? 'Lob' : shot.type === 'block' ? 'Block' : shot.quality;
         if (spot.visible && word && hitter && !hitter.bot && (!split || hitter.team === view.team)) {
           ctx.globalAlpha = clamp((.7 - age) / .2, 0, 1);
           // Beside the contact, clear of the player's head.
           const side = (hitter.team === view.team ? 1 : -1) * (spot.x < (split ? (view.index ? 960 : 320) : 640) ? -1 : 1);
-          pill(ctx, word, clamp(spot.x + side * 120, view.index && split ? 700 : 80, split && !view.index ? 580 : 1200), clamp(spot.y - 40 - Math.min(age, .3) * 40, 120, 600), 22, word === 'Fireball!' ? '#ff9a3c' : word === 'Perfect' || word === 'Smash!' ? LIME : PAPER, INK);
+          pill(ctx, word, clamp(spot.x + side * 120, view.index && split ? 700 : 80, split && !view.index ? 580 : 1200), clamp(spot.y - 40 - Math.min(age, .3) * 40, 120, 600), 22, word === 'Fireball!' ? '#f2622e' : word === 'Perfect' || word === 'Smash!' ? MUSTARD : CREAM, INK);
           ctx.globalAlpha = 1;
         }
       }
@@ -698,7 +810,13 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
         if (!spot.visible) continue;
         ctx.globalAlpha = clamp((1.3 - age) / .3, 0, 1);
         if (!reducedMotion) {ctx.strokeStyle = '#ffc93a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(spot.x, spot.y, 20 + age * 140, (20 + age * 140) * .4, 0, 0, Math.PI * 2); ctx.stroke();}
-        pill(ctx, scorer?.bot ? `★ ${scorer.name}` : '★ Star! Fireball next', spot.x, clamp(spot.y - 46 - age * 30, 100, 600), 22, '#ffc93a', INK);
+        const label = scorer?.bot ? `★ ${scorer.name}` : '★ Star! Fireball next', board = views.length === 2 ? 640 - 182 : 24;
+        ctx.font = `600 22px ${FONT}`;
+        const half = ctx.measureText(label).width / 2 + 18;
+        let py = clamp(spot.y - 46 - age * 30, 100, 600);
+        // A ring in the far corner under the scoreboard gets its word just below the board, not over it.
+        if (spot.x + half > board - 6 && spot.x - half < board + 364 + 6) py = Math.max(py, 20 + 118 + 30);
+        pill(ctx, label, spot.x, py, 22, '#ffc93a', INK);
         ctx.globalAlpha = 1;
       }
       // Names over people (not bots) when there is more than one person on the court.
@@ -708,85 +826,103 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
           const st = states.get(p.id); if (!st?.top) continue;
           project(view.camera, view, st.top.x, st.top.y + .35, st.top.z, spot);
           if (!spot.visible || spot.y < 90) continue;
-          ctx.globalAlpha = .92; pill(ctx, fit(ctx, p.name, 140, 15, 700), spot.x, spot.y, 15, p.color || PALETTE[0], INK, 12); ctx.globalAlpha = 1;
+          ctx.globalAlpha = .95; const w = pill(ctx, fit(ctx, p.name, 140, 15, 600), spot.x + 5, spot.y, 15, CREAM, INK, 12);
+          round(ctx, spot.x + 5 - w / 2 - 10, spot.y - 9, 8, 18, 2, p.color || PALETTE[0]); ctx.globalAlpha = 1;
         }
       }
-      // One short line for this side's player.
+      // One short line for this side's player, on a paper strip.
       const prompt = human?.waiting ? 'Join with your phone to play' : human ? promptFor(s, {...human, motionStatus: human.motionStatus || (human.motionOn ? 'on' : 'off')}, {mode: controllerOf(human)}).tv : '';
       if (prompt && !(s && s.phase === 'end')) {
-        ctx.font = `700 24px ${FONT}`;
-        const textWidth = Math.min(ctx.measureText(prompt).width, width - 60);
-        round(ctx, cx - textWidth / 2 - 26, 650, textWidth + 52, 46, 23, GLASS);
-        text(ctx, fit(ctx, prompt, width - 60, 24, 700), cx, 673, 24, 700, PAPER, 'center');
+        const line = fit(ctx, prompt, width - 60, 24, 600);
+        ctx.font = `600 24px ${FONT}`;
+        const textWidth = Math.min(ctx.measureText(line).width, width - 60);
+        round(ctx, cx - textWidth / 2 - 24 + 4, 650 + 5, textWidth + 48, 46, 4, 'rgba(35,31,27,.35)');
+        round(ctx, cx - textWidth / 2 - 24, 650, textWidth + 48, 46, 4, CREAM);
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(cx - textWidth / 2 - 23, 651, textWidth + 46, 44, 4); ctx.stroke();
+        text(ctx, line, cx, 674, 24, 600, INK, 'center');
       }
       // A point, a game, the deciding point, or the countdown.
       if (s?.phase === 'countdown') {
         const n = Math.ceil(s.countdown);
-        ctx.globalAlpha = .95; round(ctx, cx - 70, 250, 140, 140, 70, GLASS); text(ctx, n, cx, 322, 84, 800, LIME, 'center'); ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(35,31,27,.35)'; ctx.beginPath(); ctx.arc(cx + 4, 325, 70, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(cx, 320, 70, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, 320, 68, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, 320, 60, 0, Math.PI * 2); ctx.stroke();
+        text(ctx, n, cx, 326, 84, 700, INK, 'center', SERIF);
       } else if (s?.rallyPhase === 'point' && s.point && s.phase !== 'end') {
         const winner = s.teamNames[s.point.team], reason = {winner: 'Winner', out: 'Out', wide: 'Wide', long: 'Long', net: 'Net'}[s.point.reason] || '';
         const title = s.point.game ? `Game · ${winner}` : `Point · ${winner}`;
-        ctx.font = `800 28px ${FONT}`;
-        const bw = Math.min(split ? 560 : 520, Math.max(ctx.measureText(title).width + 60, 250)), bx = split ? cx : 640;
-        round(ctx, bx - bw / 2, split ? 140 : 22, bw, s.point.deciding ? 98 : 78, 20, GLASS);
-        const top = split ? 140 : 22;
-        text(ctx, fit(ctx, title, bw - 40, 28, 800), bx, top + 30, 28, 800, s.point.team === view.team ? LIME : PAPER, 'center');
-        text(ctx, reason + (s.point.rally > 2 ? ` · ${s.point.rally} shots` : ''), bx, top + 60, 18, 600, SOFT, 'center');
-        if (s.point.deciding) text(ctx, 'Deciding point next', bx, top + 84, 16, 700, LIME, 'center');
+        ctx.font = `700 30px ${SERIF}`;
+        const bw = Math.min(split ? 560 : 560, Math.max(ctx.measureText(title).width + 110, 300)), bx = split ? cx : 640, top = split ? 140 : 24;
+        const tall = s.point.deciding ? 104 : 84;
+        board(ctx, bx - bw / 2, top, bw, tall, 22);
+        text(ctx, fit(ctx, title, bw - 90, 30, 700, SERIF), bx, top + 34, 30, 700, s.point.team === view.team ? MUSTARD : CREAM, 'center', SERIF);
+        text(ctx, (reason + (s.point.rally > 2 ? ` · ${s.point.rally} shots` : '')).toUpperCase(), bx, top + 64, 14, 600, SOFT, 'center', FONT, 2);
+        if (s.point.deciding) text(ctx, 'DECIDING POINT NEXT', bx, top + 86, 13, 700, MUSTARD, 'center', FONT, 2);
       } else if (s?.rallyPhase === 'rally' && s.rally >= 4 && !split) {
-        pill(ctx, `${s.rally} shots`, 640, 42, 19, 'rgba(255,253,243,.92)', INK, 18);
+        pill(ctx, `${s.rally} shots`, 640, 44, 18, CREAM, INK, 16);
       }
     }
-    // The score: compact, top left (centred in a split screen).
+    // The score: the club's scoreboard, top left (centred in a split screen).
     if (s) {
-      const labels = scoreLabels(s), x = views.length === 2 ? 640 - 200 : 24, y = 22, stars = s.stars || [0, 0];
-      round(ctx, x, y, 400, 104, 16, GLASS);
-      text(ctx, 'GAMES', x + 244, y + 18, 12, 700, SOFT, 'center'); text(ctx, 'POINTS', x + 302, y + 18, 12, 700, SOFT, 'center'); text(ctx, 'STARS', x + 360, y + 18, 12, 700, '#ffc93a', 'center');
+      const labels = scoreLabels(s), x = views.length === 2 ? 640 - 182 : 24, y = 20, stars = s.stars || [0, 0];
+      board(ctx, x, y, 364, 118);
+      // Stars count apart from the score: gold numbers between the name and the hand-turned cards,
+      // so the board keeps its size and the club's name on the back wall stays in view.
+      text(ctx, 'STARS', x + 196, y + 22, 10, 700, '#ffc93a', 'center', FONT, 2); text(ctx, 'GAMES', x + 252, y + 22, 10, 700, SOFT, 'center', FONT, 2); text(ctx, 'POINTS', x + 326, y + 22, 10, 700, SOFT, 'center', FONT, 2);
       for (let team = 0; team < 2; team++) {
-        const row = y + 46 + team * 36, members = players.filter(p => p.team === team);
-        round(ctx, x + 16, row - 12, 6, 24, 3, members[0]?.color || PALETTE[team]);
-        text(ctx, fit(ctx, s.teamNames[team], 170, 21, 700), x + 32, row, 21, 700, PAPER);
-        if (members.some(p => p.id === s.server)) {ctx.fillStyle = LIME; ctx.beginPath(); ctx.arc(x + 214, row, 5, 0, Math.PI * 2); ctx.fill();}
-        text(ctx, s.games[team], x + 244, row, 26, 800, PAPER, 'center'); text(ctx, labels[team], x + 302, row, 26, 800, LIME, 'center');
-        text(ctx, `★${stars[team]}`, x + 360, row, 22, 800, stars[team] ? '#ffc93a' : SOFT, 'center');
+        const row = y + 52 + team * 40, members = players.filter(p => p.team === team);
+        round(ctx, x + 18, row - 13, 6, 26, 2, members[0] ? colorOf(members[0], players.indexOf(members[0])) : PALETTE[team]);
+        text(ctx, fit(ctx, s.teamNames[team], 112, 22, 700, SERIF), x + 34, row + 1, 22, 700, CREAM, 'left', SERIF);
+        if (members.some(p => p.id === s.server)) {
+          ctx.fillStyle = BALL; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 160, row, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        text(ctx, `★${stars[team]}`, x + 196, row + 1, 22, 700, stars[team] ? '#ffc93a' : SOFT, 'center', SERIF);
+        card(ctx, s.games[team], x + 252, row, 38, 32); card(ctx, labels[team], x + 326, row, 48, 32, MUSTARD);
       }
-      if (decidingPoint(s) && s.rallyPhase !== 'point') pill(ctx, 'Deciding point', x + 200, y + 128, 15, LIME, INK, 14);
+      if (decidingPoint(s) && s.rallyPhase !== 'point') pill(ctx, 'Deciding point', x + 182, y + 140, 15, MUSTARD, INK, 14);
     } else {
-      round(ctx, 24, 22, 300, 84, 16, GLASS);
-      text(ctx, 'Rally Court', 46, 52, 32, 800, PAPER); text(ctx, 'Your phone is the racket', 46, 86, 18, 600, SOFT);
+      board(ctx, 24, 20, 320, 96);
+      text(ctx, 'Rally Court', 46, 54, 34, 700, CREAM, 'left', SERIF); text(ctx, 'YOUR PHONE IS THE RACKET', 47, 90, 12, 700, SOFT, 'left', FONT, 2);
       const people = players.filter(p => !p.bot && !p.waiting);
-      people.forEach((p, i) => pill(ctx, `${fit(ctx, p.name || 'Player', 120, 16, 700)} · ${p.motionOn ? 'motion on' : controllerOf(p) === 'remote' ? 'motion off' : controllerOf(p)}`, 640 + (i - (people.length - 1) / 2) * 240, 612, 16, p.motionOn ? LIME : PAPER, INK, 14));
+      people.forEach((p, i) => pill(ctx, `${fit(ctx, p.name || 'Player', 120, 16, 600)} · ${p.motionOn ? 'motion on' : controllerOf(p) === 'remote' ? 'motion off' : controllerOf(p)}`, 640 + (i - (people.length - 1) / 2) * 240, 612, 16, p.motionOn ? MUSTARD : CREAM, INK, 14));
     }
     if (s?.phase === 'end') {
       const winners = s.teamNames[s.result.team];
-      round(ctx, 420, 200, 440, 290, 26, GLASS);
-      text(ctx, 'MATCH', 640, 238, 16, 800, LIME, 'center');
-      text(ctx, fit(ctx, winners, 380, 36, 800), 640, 286, 36, 800, PAPER, 'center');
-      text(ctx, 'wins', 640, 324, 20, 600, SOFT, 'center');
-      text(ctx, `${s.games[0]} – ${s.games[1]}`, 640, 386, 58, 800, PAPER, 'center');
-      text(ctx, `Best rally: ${s.bestRally} shots`, 640, 440, 19, 600, SOFT, 'center');
+      board(ctx, 410, 190, 460, 310);
+      text(ctx, 'MATCH', 640, 232, 14, 700, MUSTARD, 'center', FONT, 4);
+      text(ctx, fit(ctx, winners, 390, 38, 700, SERIF), 640, 278, 38, 700, CREAM, 'center', SERIF);
+      text(ctx, 'wins', 640, 314, 20, 500, SOFT, 'center', SERIF);
+      card(ctx, s.games[0], 596, 380, 64, 64); card(ctx, s.games[1], 684, 380, 64, 64);
+      text(ctx, '–', 640, 380, 34, 700, CREAM, 'center', SERIF);
+      text(ctx, `BEST RALLY · ${s.bestRally} SHOTS`, 640, 456, 13, 700, SOFT, 'center', FONT, 2);
       const stars = s.result?.stars || s.stars || [0, 0];
-      text(ctx, `Stars ★ ${s.teamNames[0]} ${stars[0]} · ${s.teamNames[1]} ${stars[1]}`, 640, 468, 17, 700, '#ffc93a', 'center');
+      text(ctx, `STARS ★ ${s.teamNames[0]} ${stars[0]} · ${s.teamNames[1]} ${stars[1]}`, 640, 480, 13, 700, '#ffc93a', 'center', FONT, 2);
       const human = players.find(p => !p.bot);
       if (human) {
         const again = promptFor(s, human, {mode: controllerOf(human)}).tv;
-        ctx.font = `700 24px ${FONT}`; const tw = ctx.measureText(again).width;
-        round(ctx, 640 - tw / 2 - 26, 650, tw + 52, 46, 23, GLASS); text(ctx, again, 640, 673, 24, 700, PAPER, 'center');
+        ctx.font = `600 24px ${FONT}`; const tw = ctx.measureText(again).width;
+        round(ctx, 640 - tw / 2 - 24 + 4, 655, tw + 48, 46, 4, 'rgba(35,31,27,.35)');
+        round(ctx, 640 - tw / 2 - 24, 650, tw + 48, 46, 4, CREAM);
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(640 - tw / 2 - 23, 651, tw + 46, 44, 4); ctx.stroke();
+        text(ctx, again, 640, 674, 24, 600, INK, 'center');
       }
     }
-    // Help: a small key in the corner; the guide opens only when asked for.
-    round(ctx, helpBounds.x, helpBounds.y, helpBounds.w, helpBounds.h, 20, GLASS);
-    text(ctx, helpOpen ? 'Close' : '? Help', helpBounds.x + helpBounds.w / 2, helpBounds.y + 21, 17, 700, PAPER, 'center');
+    // Help: a small paper key in the corner; the guide opens only when asked for.
+    round(ctx, helpBounds.x + 3, helpBounds.y + 4, helpBounds.w, helpBounds.h, 4, 'rgba(35,31,27,.3)');
+    round(ctx, helpBounds.x, helpBounds.y, helpBounds.w, helpBounds.h, 4, CREAM);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(helpBounds.x + 1, helpBounds.y + 1, helpBounds.w - 2, helpBounds.h - 2, 4); ctx.stroke();
+    text(ctx, helpOpen ? 'Close' : '? Help', helpBounds.x + helpBounds.w / 2, helpBounds.y + 21, 17, 600, INK, 'center');
     if (helpOpen) {
       const human = (s?.players || players).find(p => !p.bot), mode = controllerOf(human);
-      round(ctx, 290, 150, 700, 400, 24, 'rgba(10,30,36,.94)');
-      text(ctx, 'How to play', 326, 192, 30, 800, PAPER);
+      board(ctx, 290, 150, 700, 400);
+      text(ctx, 'How to play', 326, 196, 32, 700, CREAM, 'left', SERIF);
       const lines = mode === 'keyboard' ? ['Space serves. Your player runs to the ball for you.', 'Press Space as the ball comes. Shift lobs.', 'The arrows (or A and D) aim left and right.', 'Enter plays again after the match.']
         : mode === 'gamepad' ? ['A serves. Your player runs to the ball for you.', 'Press A as the ball comes. B lobs.', 'The left stick or the D-pad aims left and right.', 'A or START plays again after the match.']
         : ['Tap MOTION on your phone and allow access.', 'Hold the phone like a racket handle: top up, screen to you.', 'Turn it to aim. Swing it as the ball reaches you.', 'Tip it back to lob. CENTER sets straight ahead.'];
-      lines.forEach((line, i) => text(ctx, line, 326, 252 + i * 46, 22, 600, PAPER));
-      text(ctx, 'First to 3 games. At 40–40 the next point wins the game.', 326, 450, 20, 700, LIME);
-      text(ctx, mode === 'remote' ? 'Motion off? Drag the glass to aim and tap Swing.' : 'Your player runs for you; you time the hit.', 326, 494, 19, 600, SOFT);
+      lines.forEach((line, i) => text(ctx, line, 326, 254 + i * 46, 22, 500, CREAM));
+      text(ctx, 'First to 3 games. At 40–40 the next point wins the game.', 326, 450, 20, 600, MUSTARD);
+      text(ctx, mode === 'remote' ? 'Motion off? Drag the glass to aim and tap Swing.' : 'Your player runs for you; you time the hit.', 326, 494, 19, 500, SOFT);
     }
   }
 
@@ -806,7 +942,7 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
           const foot = at(p.x, 0, p.z), top = at(p.x, st?.top?.y ?? 2, p.z);
           return {id: p.id, team: p.team, foot, top, height: Math.round((foot.y - top.y) * viewport.scale), racket: st?.racketHead?.toArray() || null, hand: st?.grip?.toArray() || null, aim: p.aim || null};
         }),
-        ball: frameBall ? frameBall.toArray() : null, trail: trail.count, rings: rings.count, crowd: crowdBody.count,
+        ball: frameBall ? frameBall.toArray() : null, trail: trail.count, rings: rings.count, marks: marks.count,
         // How far the hitter's drawn racket head is from where the game struck the ball, just after a hit.
         contact: (() => {
           const shot = lastState?.lastShot, st = shot && states.get(shot.playerId);
@@ -820,7 +956,7 @@ export function createRenderer({sound, maxPixels = 1920 * 1080} = {}) {
     dispose() {
       inputCanvas?.removeEventListener('pointerup', toggleHelp); inputCanvas?.removeEventListener('keydown', helpKey);
       for (const g of owned.geometries) g.dispose(); for (const m of owned.materials) m.dispose(); for (const t of owned.textures) t.dispose();
-      for (const mesh of [crowdBody, crowdHead, strings, trail, rings, ...Object.values(kinds).map(k => k.mesh)]) mesh.dispose();
+      for (const mesh of [strings, rings, marks, ...Object.values(kinds).flatMap(k => [k.mesh, k.ink])]) mesh.dispose();
       renderer.dispose(); renderer.forceContextLoss();
     },
   };

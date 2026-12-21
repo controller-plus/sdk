@@ -60,7 +60,8 @@ test('Plane Demo first play: tilt help, a ring in the first seconds, and tilt th
       proof.firstRingAt = app.game.public.time;
       assert.equal(p().rings.passed, 1); assert.ok(proof.firstRingAt < 5, `first ring at ${proof.firstRingAt}`);
       text = await words(page);
-      assert.match(text, /RING 1/); assert.match(text, /Tilt left or right to turn/);
+      // A first ring flown on the clean line counts as CLEAN x1 (the clean-line chain), otherwise RING 1.
+      assert.match(text, /RING 1|CLEAN x1/); assert.match(text, /Tilt left or right to turn/);
       await shot(page, 'plane-03-ring-one-tv-1920x1080');
       app.binding.sync();
       await waitFor(async () => /RINGS 1/.test((await phone.snapshot()).view.instruments.lcd[0]), {message: 'the phone counts the ring'});
@@ -112,7 +113,7 @@ test('Sky Slalom first play: countdown, worded keys, tilt help, and a ring throu
       assert.match(view.instruments.lcd[0], /^RING 1\/24/); assert.equal(view.instruments.lcd[2], 'READY 3');
       assert.doesNotMatch(view.hint, /\bA slows|\bY levels|\bX gives/);
       let text = await words(tv);
-      assert.match(text, /Fly through the gold ring/); assert.match(text, /\b3\b/);
+      assert.match(text, /Fly through the yellow ring/); assert.match(text, /\b3\b/);
       await shot(tv, 'slalom-01-countdown-tv-1920x1080'); if (out) await phone.screenshot(path.join(out, 'slalom-01-countdown-phone-844x390.png'));
       fx.advance(3.05);
       assert.equal(s().phase, 'play');
@@ -127,7 +128,11 @@ test('Sky Slalom first play: countdown, worded keys, tilt help, and a ring throu
       for (let n = 0; n < 60 && !me().passed; n++) {
         const p = me(), g = s().gates[p.next], err = Math.atan2(Math.sin(Math.atan2(g.x - p.x, g.z - p.z) - p.yaw), Math.cos(Math.atan2(g.x - p.x, g.z - p.z) - p.yaw));
         // A right tilt (positive beta) turns toward higher yaw in Sky Slalom.
+        const was = fx.binding.inputs[id]?.axes[0];
         await sensors(phone, Math.max(-30, Math.min(30, err * 60)), -60); await waitFor(() => fx.binding.inputs[id]);
+        // Fly the next fifth of a second on this tilt, not on the one before it: a tilt left stale
+        // for a second of flight over-steers, which a phone sending all the time never does.
+        await waitFor(() => fx.binding.inputs[id]?.axes[0] !== was, {timeoutMs: 600}).catch(() => {});
         fx.advance(.2);
       }
       proof.firstRingAt = s().time;

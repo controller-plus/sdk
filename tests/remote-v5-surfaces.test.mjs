@@ -25,11 +25,16 @@ export function playtestViews(){
 }
 
 test('landscape game surfaces reserve real space for every tool and action key',()=>{
-  for(const [w,h]of sizes)for(const [name,view]of playtestViews()){
-    const fit=surfaceFit(Math.max(w,h),Math.min(w,h)),L=layoutSurface(normalizeSurface(view.surface || privateSurface(view).surface),fit);
+  // With and without the 22 px origin strip that a phone browser shows above game screens.
+  for(const [w,h]of sizes)for(const strip of [0,22])for(const [name,view]of playtestViews()){
+    const fit=surfaceFit(Math.max(w,h),Math.min(w,h)-strip),L=layoutSurface(normalizeSurface(view.surface || privateSurface(view).surface),fit);
+    for(const p of L.parts)if(p.node.type==='keyboard')
+      assert.ok(p.rect[3]>=4*44/fit.scale+41-1e-6,`${name}/${w}x${h}/strip ${strip}: four keyboard rows of 44 px (${(p.rect[3]-41)*fit.scale/4})`);
     for(const p of L.parts)if(p.node.type==='keys')for(const k of keyGrid(p.node,p.rect)){
       const size=Math.min(...k.rect.slice(2))*fit.scale;
-      assert.ok(size>=44-1e-6,`${name}/${w}x${h}/${k.key.id}: artwork ${size}`);
+      assert.ok(size>=44-1e-6,`${name}/${w}x${h}/strip ${strip}/${k.key.id}: artwork ${size}`);
+      // Full-size preferences are for the whole screen; under the strip a key keeps its 44 px.
+      if(strip)continue;
       if(k.key.id==='commit')assert.ok(size>=57,`${name}: full-size confirm key`);
       if(k.key.id.startsWith('p-'))assert.ok(size>=55,`${name}/${w}x${h}: names use full-size keys (${size})`);
     }

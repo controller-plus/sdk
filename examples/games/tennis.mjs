@@ -9,8 +9,8 @@
 // rests for its next two shots and comes back in the other corner; it also changes corners every
 // point. Going for it is a choice: the ring is not always where the open court is.
 import {base, clamp, end, inputFor, movement, connectGame, phoneCue} from './common.mjs';
-import {multiplyQuaternion, rotateVector} from '../../src/remote.mjs';
-import {sceneOrientation} from './racket-pose.mjs';
+import {multiplyQuaternion, rotateVector, createRemoteHand, updateRemoteHand} from '../../src/remote.mjs';
+import {sceneOrientation, sceneVelocity, HEAD_LEVER} from './racket-pose.mjs';
 import {ASSIST, AIM, faceAngles, lift, wallAim, COURT as WALL} from './racket-assist.mjs';
 
 export const definition = {
@@ -33,8 +33,19 @@ export const COURT = Object.freeze({singles: 4.115, doubles: 5.485, baseline: 11
 const H = 1 / 120, GRAVITY = 9.81, BALL_R = .12, BOUNCE = .72, SKID = .74, DEG = Math.PI / 180;
 /** The deepest point behind a baseline where a player meets the ball, and the height they wait for. */
 const DEEP = COURT.baseline + 1.4, MEET_HEIGHT = 1.15, REACH = .85;
-/** Live stroke: the SDK's swing speeds (docs/remote.md): starts at 3 rad/s, ends below 2. */
-const STROKE = {start: 3, stop: 2, lead: .1};
+/** Live stroke, read as the Racket Demo reads it: the speed of the racket head (the phone's spin
+ *  times its lever, plus the hand's own movement), in m/s. A stroke starts at 1.2 m/s, the Racket
+ *  Demo's swing threshold, and ends after 60 ms below 0.85. Power grows with the peak head speed. */
+const STROKE = {start: 1.2, stop: .85, lead: .1};
+export const strokePower = peak => clamp((peak - 1) / 5, .2, 1);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** The racket head's speed for one sensor frame: the Racket Demo's measuredHead, from the gyro. */
+export function headSpeed(q, gyro, handVelocity = [0, 0, 0]) {
+  const omega = sceneVelocity(rotateVector(q, gyro)), lever = rotateVector(sceneOrientation(q), [0, HEAD_LEVER, 0]);
+  return Math.hypot(...cross(omega, lever).map((v, i) => v + (handVelocity[i] || 0)));
+}
+/** Timing words, the Racket Demo's: within 50 ms Perfect, past 90 ms Early or Late, between them Good. */
+const timingLabel = t => Math.abs(t) < .05 ? 'Perfect' : t < -.09 ? 'Early' : t > .09 ? 'Late' : 'Good';
 /** The TV shows the ball about a tenth of a second after the game moves it (snapshot smoothing and
  *  transport), so a swing at what you see is timed against that moment and the windows stay open as long. */
 export const SEEN = .1;
@@ -92,7 +103,7 @@ export function create(players, seed, options = {}) {
   s.players.forEach((p, i) => Object.assign(p, {
     team: i % 2, seat: Math.floor(i / 2), x: 0, z: signFor(i % 2) * 12, targetX: 0, targetZ: signFor(i % 2) * 12, moving: 0,
     hand: roster[i].hand === 'left' ? 'left' : 'right', swingAt: -10, swingDir: 'forehand', power: 0, quality: '', hits: 0,
-    racket: null, face: [0, 0], aimFace: [0, 0], aimBase: null, aim: null, aimFault: null, aimTarget: -1, lob: false, speed: 0, pressAt: null,
+    racket: null, blocked: false, face: [0, 0], aimFace: [0, 0], aimBase: null, aim: null, aimFault: null, aimTarget: -1, lob: false, speed: 0, pressAt: null,
     motionOn: false, motionStatus: 'off', stars: 0, fireball: false,
     source: roster[i].source || (p.id === 'keyboard' ? 'keyboard' : 'phone'),
     controllerMode: roster[i].controllerMode || (roster[i].source === 'gamepad' ? 'gamepad' : roster[i].source === 'keyboard' || p.id === 'keyboard' ? 'keyboard' : 'remote'),
@@ -128,7 +139,7 @@ function resetPoint(g) {
   s.receiver = receivers[(s.points[0] + s.points[1]) % receivers.length].id;
   for (const p of s.players) {
     [p.x, p.z] = home(s, p, server);
-    p.targetX = p.x; p.targetZ = p.z; p.moving = 0; p.quality = '';
+    p.targetX = p.x; p.targetZ = p.z; p.moving = 0; p.quality = ''; p.blocked = false;
   }
   Object.assign(s.ball, {x: server.x, y: 1.1, z: server.z, vx: 0, vy: 0, vz: 0, bounces: 0, lastTeam: server.team, targetTeam: opponent(server.team), serve: true});
   s.rallyPhase = 'serve'; s.serveAge = 0; s.rally = 0; s.point = null; s.meet = null;
@@ -256,29 +267,35 @@ function readPlayer(g, p, input, dt) {
   if (live) {
     const local = sceneOrientation(q);
     p.racket = (p.team === 0 ? local : multiplyQuaternion(FLIP, local)).map(r4);
-    const speed = validVector(input.motion.gyro) ? Math.hypot(...input.motion.gyro) : 0;
+    // The hand model (as in the Racket Demo) adds the arm's own push to the wrist's spin.
+    const motion = {orientation: q, gyro: validVector(input.motion.gyro) ? input.motion.gyro : [0, 0, 0], accel: validVector(input.motion.accel) ? input.motion.accel : [0, 0, 0]};
+    m.hand = updateRemoteHand(m.hand || createRemoteHand({hand: p.hand}), {input: {motion}, time: clock * 1000});
+    const handVelocity = sceneVelocity(m.hand.velocity || [0, 0, 0]).map(v => clamp(v, -6, 6));
+    const spin = Math.hypot(...motion.gyro), speed = headSpeed(q, motion.gyro, handVelocity);
     p.speed = r3(speed);
     const face = faceAngles(rotateVector(local, [0, 0, 1])), limit = 35 * DEG;
     p.face = face.map(r4);
     // Rise is measured from the player's own resting lean, learned while the phone is calm.
-    if (m.base === null) {if (speed < 1) m.base = clamp(face[1], -limit, limit);}
-    else if (speed < 1) m.base += (clamp(face[1], -limit, limit) - m.base) * (1 - Math.exp(-dt / 4));
+    if (m.base === null) {if (spin < 1) m.base = clamp(face[1], -limit, limit);}
+    else if (spin < 1) m.base += (clamp(face[1], -limit, limit) - m.base) * (1 - Math.exp(-dt / 4));
     // A swing whips the phone through every angle; the aim is the face as it was last held calmly.
-    const calm = speed < 1.2;
+    const calm = spin < 1.2;
     if (calm && Math.abs(face[0]) <= 45 * DEG) m.settled = {face: [...face], at: clock};
     const heldFault = calm && wallAim(face[0], face[1], {base: m.base ?? 0}).fault;
     p.aimFace = (calm && (Math.abs(face[0]) <= 45 * DEG || heldFault) ? face : m.settled && clock - m.settled.at < 1.5 ? m.settled.face : [0, m.base ?? 0]).map(r4);
     p.aimBase = m.base === null ? null : r4(m.base);
-    // A stroke starts at 3 rad/s and ends after 60 ms below 2: the SDK's own swing speeds.
+    // A stroke starts at 1.2 m/s of head speed and ends after 60 ms below 0.85. Like the Racket
+    // Demo, it keeps the aim that was set before it began: the swing only adds power.
     const seg = m.seg;
+    m.speed = speed;
     if (seg) {
-      if (speed > seg.peak) {seg.peak = speed; seg.peakAt = clock;}
+      if (speed > seg.peak) {seg.peak = speed; seg.peakAt = clock; seg.peakFace = face.map(r4);}
       if (speed < STROKE.stop) {seg.lowSince ??= clock; if (clock - seg.lowSince >= .06) {m.last = {...seg, end: clock}; m.seg = null;}}
       else seg.lowSince = null;
       if (m.seg && clock - seg.start > .9) {m.last = {...seg, end: clock}; m.seg = null;}
-    } else if (speed >= STROKE.start) m.seg = {start: clock, peak: speed, peakAt: clock, lowSince: null, used: false};
+    } else if (speed >= STROKE.start) m.seg = {start: clock, peak: speed, peakAt: clock, peakFace: face.map(r4), lowSince: null, used: false, face: [...p.aimFace], base: m.base ?? 0};
   } else {
-    p.racket = null; p.speed = 0; m.seg = null;
+    p.racket = null; p.speed = 0; m.seg = null; m.hand = null; m.speed = 0;
     // Touch, stick and keys: the stick or the glass turns the face, up to a side target and a little more.
     const [mx] = movement(input), px = clamp(Number(input.axes?.[2]) || 0, -1, 1);
     p.aimFace = [r4((Math.abs(mx) > .05 ? mx : px) * 24 * DEG), 0];
@@ -305,7 +322,7 @@ export function event(g, id, name, payload = {}) {
   // The phone reports a swing after it ends. Live sensor frames normally found it already; this
   // covers a phone whose frames were thinned, as a stroke that peaked a moment ago.
   const m = motionState(g, id), clock = g.secret.clock;
-  if (!m.seg && !(m.last && clock - m.last.end < .25)) m.last = {start: clock - .16, peak: Math.max(STROKE.start, payload.speed), peakAt: clock - .08, end: clock, lowSince: null, used: false};
+  if (!m.seg && !(m.last && clock - m.last.end < .25)) m.last = {start: clock - .16, peak: Math.max(STROKE.start, payload.speed * HEAD_LEVER), peakAt: clock - .08, end: clock, lowSince: null, used: false, face: [...p.aimFace], base: p.aimBase ?? 0};
   return true;
 }
 
@@ -399,7 +416,7 @@ function clearNet(b, target, flight) {
  * Hit the ball. `power` 0..1 sets pace; `quality` 0..1 tightens the aim; `face` is the held face.
  * Bots pass an `error` (NET, LONG or WIDE) to miss visibly.
  */
-function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false, serve = false, face = p.aimFace, base = p.aimBase ?? 0, error = null, source = 'button'}) {
+function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false, serve = false, face = p.aimFace, base = p.aimBase ?? 0, error = null, source = 'button', block = false}) {
   const s = g.public, b = s.ball, sign = signFor(p.team);
   power = clamp(power, 0, 1);
   if (serve) {
@@ -407,7 +424,8 @@ function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false,
     Object.assign(b, {x: p.x + right * .2, y: 2.75, z: p.z - sign * .25});
   }
   let target, flight, fault = null, kind;
-  const fireball = !serve && !!p.fireball;
+  // A soft block is not a shot of its own: a fireball waits for the next real swing.
+  const fireball = !serve && !block && !!p.fireball;
   if (!serve && s.starRest?.[p.team] > 0) s.starRest[p.team]--;
   if (fireball) {power = Math.max(power, STAR.power); p.fireball = false;}
   if (serve) {
@@ -420,8 +438,8 @@ function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false,
       const x = clamp(b.x * .4 + (g.rng() - .5) * 4, -s.court.halfWidth, s.court.halfWidth);
       target = error === 'NET' ? [x, 0] : error === 'WIDE' ? [Math.sign(x || 1) * (s.court.halfWidth + 1.2), -sign * 8] : [x, -sign * (COURT.baseline + 2.4)];
     } else {fault = aim.fault; target = [aim.x, aim.z]; lob ||= aim.lob;}
-    const high = b.y > 1.9 && !lob;
-    kind = lob ? 'lob' : high ? 'smash' : 'drive';
+    const high = b.y > 1.9 && !lob && !block;
+    kind = block ? 'block' : lob ? 'lob' : high ? 'smash' : 'drive';
     flight = lob ? 1.85 : high ? lerp(.72, .5, power) : lerp(1.2, .78, power) - Math.min(s.rally, 12) * .006;
     if (fireball) flight *= STAR.flight;
   }
@@ -431,7 +449,7 @@ function strike(g, p, {power, quality = .8, label = '', timing = 0, lob = false,
   } else launch(b, target, clearNet(b, target, flight));
   Object.assign(b, {bounces: 0, lastTeam: p.team, targetTeam: opponent(p.team), serve});
   s.rallyPhase = 'rally'; s.rally++; s.hits++; p.hits++;
-  p.swingAt = s.time; p.power = r3(power); p.quality = label;
+  p.swingAt = s.time; p.power = r3(power); p.quality = label; p.blocked = block;
   p.swingDir = serve ? 'serve' : kind === 'smash' ? 'overhead' : (b.x - p.x) * sign * (p.hand === 'left' ? -1 : 1) >= 0 ? 'forehand' : 'backhand';
   s.lastShot = {playerId: p.id, type: kind, quality: label, power: r3(power), timing: r3(timing), source, at: s.time, x: r3(b.x), y: r3(b.y), z: r3(b.z), target: target.map(r3), fault, ...(fireball ? {fireball: true} : {})};
   cue(g, 'hit', {...s.lastShot, shotType: kind});
@@ -484,10 +502,12 @@ function humanContact(g, p, late) {
   if (p.motionOn) {
     for (const seg of [m.seg, m.last]) {
       if (!seg || seg.used || !(inside(seg.start, ASSIST.early, ASSIST.late) || inside(seg.peakAt, ASSIST.early, ASSIST.late))) continue;
+      // The Racket Demo releases the ball once the head has passed its fastest point, so the
+      // shot carries the whole swing: the stroke ended, slowed to three quarters, or is 0.12 s late.
+      if (seg === m.seg && late < .12 && !(m.speed < seg.peak * .75 && clock - seg.peakAt > .02)) return false;
       seg.used = true;
       const timing = seg.start + STROKE.lead - (at + SEEN), quality = clamp(1 - (Math.abs(timing) - .05) / .15, 0, 1);
-      const label = Math.abs(timing) <= .06 ? 'Perfect' : timing < 0 ? 'Early' : 'Late';
-      strike(g, p, {power: clamp((seg.peak - STROKE.start) / 9, .2, 1), quality, label, timing, source: 'motion'});
+      strike(g, p, {power: strokePower(seg.peak), quality, label: timingLabel(timing), timing, face: seg.face || p.aimFace, base: seg.base ?? p.aimBase ?? 0, source: 'motion'});
       return true;
     }
   }
@@ -496,6 +516,13 @@ function humanContact(g, p, late) {
     press.used = true;
     const timing = press.at - (at + SEEN), perfect = timing >= -.25 && timing <= .06;
     strike(g, p, {power: perfect ? .72 : .58, quality: .8, label: perfect ? 'Perfect' : timing < 0 ? 'Early' : 'Late', timing, lob: press.lob, source: 'button'});
+    return true;
+  }
+  // A racket held in the ball's way with no swing blocks it back, softly and where its strings face
+  // (the Racket Demo's block). One block saves a ball; the next ball needs a swing, so a still racket
+  // never rallies forever. Keys and touch have to press.
+  if (p.motionOn && !p.blocked && late > ASSIST.late + SEEN + help + 1e-9 && ![m.seg, m.last].some(seg => seg && !seg.used && seg.start > at - ASSIST.early && seg.start <= at + ASSIST.late + SEEN + help)) {
+    strike(g, p, {power: .12, quality: .3, label: 'Block', face: p.face || p.aimFace, base: p.aimBase ?? 0, source: 'motion', block: true});
     return true;
   }
   if (late > Math.max(ASSIST.late, ASSIST.keyLate) + SEEN + help + 1e-9) {
@@ -566,7 +593,7 @@ function tick(g, inputs, dt) {
       const stroke = server.motionOn && [m.seg, m.last].find(seg => seg && !seg.used && seg.start >= since);
       if (stroke && (stroke !== m.seg || clock - stroke.start >= .06)) {
         stroke.used = true;
-        strike(g, server, {power: clamp((stroke.peak - STROKE.start) / 9, .25, 1), serve: true, label: '', source: 'motion'});
+        strike(g, server, {power: Math.max(.25, strokePower(stroke.peak)), serve: true, label: '', source: 'motion'});
       } else if (m.press && !m.press.used && m.press.at >= since) {
         m.press.used = true;
         strike(g, server, {power: .6, serve: true, source: 'button'});
@@ -792,8 +819,8 @@ export function render(ctx, state, opts = {}) {
   }
   if (slot.renderer) slot.renderer.draw(ctx, state, opts);
   else {
-    ctx.fillStyle = '#163c42'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.fillStyle = '#fffdf1'; ctx.font = '20px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#1f4636'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.fillStyle = '#f6ecd3'; ctx.font = '20px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(slot.error ? 'Enable WebGL and reload to open the court.' : 'Opening the court…', ctx.canvas.width / 2, ctx.canvas.height / 2);
   }
 }

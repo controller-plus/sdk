@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <PackageId>ControllerPlus.Host</PackageId>
-    <Version>0.25.0</Version>
+    <Version>0.26.0</Version>
     <Description>Connect a .NET game to phones through a Controller+ game host: seats by stable player ID, input with releases on loss, private views and feedback.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>

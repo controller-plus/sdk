@@ -17,10 +17,10 @@ const sizeOf=label=>Number(/(\d+(?:\.\d+)?)px/.exec(label.font)?.[1]||0);
 
 // What each moment must show; every game must reach its own result screen.
 const EXPECT={
- 'bumper-circuit':{countdown:['GET READY'],'final-lap':['FINAL LAP'],result:['ROOK WINS!','Press START on your phone to play again.']},
+ 'bumper-circuit':{countdown:['GET READY'],'final-lap':['FINAL LAP'],result:['VEX WINS!','Press START on your phone to play again.']},
  'sky-slalom':{rings:['RINGS'],result:['GOLD MEDAL!','Press START on your phone to play again.']},
  'orbit-crew':{mothership:['MOTHERSHIP'],result:['REACTOR SAVED']},
- 'rally-court':{serve:['Your serve: tap Serve on your phone'],result:['Best rally: 22 shots','Tap Play again on your phone']},
+ 'rally-court':{serve:['Your serve: tap Serve on your phone'],result:['BEST RALLY · 22 SHOTS','Tap Play again on your phone']},
  'midnight-table':{night:['NIGHT 1'],dawn:['DAWN'],result:['THE VILLAGE WINS','Play again from your phone']},
  'ink-heist':{guessed:['Ada guessed it!'],'you-draw':['Ada'],result:['THE GUARDS WOKE UP!','Play again from your phone']},
  'signal-vault':{wrong:['> 2 of 4 dials right. Fix the red ones.'],reversed:['READ RIGHT TO LEFT'],result:['VAULT OPEN','Play again from your phone']},

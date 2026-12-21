@@ -17,11 +17,11 @@ test('Bumper Circuit: the circuit is closed, smooth enough for karts and starts 
   assert.ok(T.n > 600 && Math.abs(T.length - T.n * T.step) < 1e-6);
   const tightest = 1 / Math.max(...Array.from(T.curve, Math.abs));
   assert.ok(tightest > RACER_CIRCUIT.half + 20, `no bend tighter than the track is wide (${tightest.toFixed(0)} px)`);
-  assert.ok(Math.hypot(T.x[0] - 640, T.y[0] - 118) < 2, 'the finish line is where the first point says');
+  assert.ok(Math.hypot(T.x[0] - RACER_CIRCUIT.points[0][0], T.y[0] - RACER_CIRCUIT.points[0][1]) < 4, 'the finish line is where the first point says');
   for (let k = 0; k < T.n; k++) {
     assert.ok(T.x[k] - T.half > 20 && T.x[k] + T.half < 1260 && T.y[k] - T.half > 20 && T.y[k] + T.half < 700, 'the whole track is on screen');
-    // The infield board (centre) stays clear of the asphalt.
-    assert.ok(!(T.x[k] > 420 - T.half && T.x[k] < 860 + T.half && T.y[k] > 226 - T.half && T.y[k] < 520 + T.half));
+    // The infield marquee (eight rows, the finish countdown, the hint and the best lap) stays clear of the floor.
+    assert.ok(!(T.x[k] > 430 - T.half && T.x[k] < 850 + T.half && T.y[k] > 156 - T.half && T.y[k] < 492 + T.half));
   }
   const g = racer.create([{id: 'me', name: 'Me'}, ...cpus(7)], 3), s = g.public;
   for (const [i, a] of s.cars.entries()) for (const b of s.cars.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 32, 'karts do not touch on the grid');

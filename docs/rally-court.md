@@ -1,6 +1,7 @@
 # Rally Court
 
-A local 3D tennis example for the Remote. Your phone is the racket: the racket on
+A local 3D tennis example for the Remote, on a red-clay club court drawn like a
+printed summer poster. Your phone is the racket: the racket on
 court turns exactly as the phone turns, the way its strings face picks where the
 ball goes, and a swing hits it. One player faces a bot; two play singles; choose
 doubles for two teams, with bots filling empty seats. Seats alternate teams: 1 and
@@ -32,6 +33,8 @@ your normal SDK room for that setup.
 3. Your player runs to each ball for you. A thin ring closes on the ball as it
    arrives: swing as it reaches you. Turn the racket left or right to aim, tip it
    back to lob. A faster swing hits a faster ball; good timing places it better.
+   A racket held still in the ball's way blocks it back softly, once; the next ball
+   needs a swing.
 
 With motion off, drag the glass to aim, tap **Serve** to serve and **Swing** as the
 ball comes. With two buttons, **Lob** lobs. The TV and the phone's screen say when
@@ -52,10 +55,15 @@ First to three games wins the match. Service changes every game and rotates thro
 all four doubles seats.
 
 The game helps without taking over. It predicts where your player meets the ball,
-runs them there and brings the racket to the ball. A phone stroke that starts or
-peaks from 0.25 s before to 0.3 s after that moment hits; a key hits from 0.65 s
-before to 0.3 s after. The TV shows the ball about a tenth of a second after the game
-moves it, so Perfect, Early and Late are judged against what you see. The aim is the
+runs them there and brings the racket to the ball. Swings are read the way the
+Racket Demo reads them: the speed of the racket head (the phone's spin times the
+racket's lever, plus the hand's own movement from the Remote hand model), so a
+twist of the handle alone is not a swing. A stroke starts at 1.2 m/s of head speed;
+one that starts or peaks from 0.25 s before to 0.3 s after that moment hits, and the
+ball leaves once the head has passed its fastest point, so the whole swing counts.
+A key hits from 0.65 s before to 0.3 s after. The TV shows the ball about a tenth of
+a second after the game moves it, so Perfect, Good, Early and Late are judged
+against what you see. The aim is the
 face you held calmly before the swing, through the Racket
 Demo's own aim (`faceAngles`, `lift` and `wallAim` in
 [racket-assist.mjs](../examples/games/racket-assist.mjs)): twenty degrees of turn
@@ -65,11 +73,12 @@ off: tipped hard down goes into the net, tipped far back goes long. The TV says
 which, in one line.
 
 Each side also has a gold star ring in one deep corner of the court it hits into. A rally shot
-whose first bounce lands in it earns that side a star (counted apart from the score) and makes the
-hitter's next shot a fireball: at least 95% power, a shorter flight, and a quarter more likely to
-beat the bot. The ring then rests for that side's next two shots and comes back in the other
-corner; it also changes corners every point. While it is lit, the aim assist favours its corner.
-`state.public.stars`, `starTargets` and `starRest` describe it.
+whose first bounce lands in it earns that side a star (counted apart from the score, in the
+scoreboard's STARS column) and makes the hitter's next swing a fireball (a soft block does not
+spend it): at least 95% power, a shorter flight, and a quarter more likely to beat the bot. The
+ring then rests for that side's next two shots and comes back in the other corner; it also changes
+corners every point. While it is lit, the aim assist favours its corner. `state.public.stars`,
+`starTargets` and `starRest` describe it.
 
 The bot never misses the first shots of a match, rarely misses the first returns of
 a point, misses more in long rallies and against strong shots, and misses more when

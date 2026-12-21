@@ -92,12 +92,21 @@ test('notices, reconnects and game presence preserve every controller layout at 
       await shot(phone, id + '-normal');
       if (mode !== 'remote') assert.equal((await phone.control('menu.select')).label, 'Select', 'an older relay without host keeps SELECT');
 
+      // Since 0.24.0 a pad that shows the game's own LCD lines (this view has them) keeps them:
+      // who joins or leaves goes to Connection details. The Remote says it on the notice row it
+      // keeps beside the game's three lines, as before.
+      const shown = async text => (await phone.snapshot()).status?.text === text;
+      const told = async text => mode === 'remote' ? shown(text) : (await phone.snapshot()).details.some(d => (d.text || d).includes(text));
+      const where = mode === 'remote' ? 'on the Remote' : 'in Connection details';
       relay.players([{ id: 'p99', name: 'Bora', connected: true }]);
-      await waitFor(async () => (await phone.snapshot()).status?.text === 'Bora joined.');
-      await sameGeometry(phone, before, id + '/join'); await lcdSays(phone, mode, /BORA JOINED/);
+      await waitFor(() => told('Bora joined.'), { message: `${id}: the join is ${where}` });
+      if (mode === 'remote') await lcdSays(phone, mode, /BORA JOINED/);
+      else assert.ok(!await shown('Bora joined.'), id + ': the join does not cover the game lines');
+      await sameGeometry(phone, before, id + '/join');
       await shot(phone, id + '-player-joined');
       relay.players([]);
-      await waitFor(async () => (await phone.snapshot()).status?.text === 'Bora left.');
+      await waitFor(() => told('Bora left.'), { message: `${id}: the leave is ${where}` });
+      if (mode !== 'remote') assert.ok(!await shown('Bora left.'), id + ': the leave does not cover the game lines');
       await sameGeometry(phone, before, id + '/leave'); await shot(phone, id + '-player-left');
 
       const notice = { code: 'X8', text: 'The next round starts soon.', level: 'info' };

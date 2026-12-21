@@ -31,6 +31,7 @@ import {
   lerp,
   ease,
   seatPosition,
+  drawOrbitBurst,
 } from "./render.mjs";
 import {GAMES} from './index.mjs';
 
@@ -648,8 +649,8 @@ function racerDirector(S) {
           S.sound("boost", undefined, 0.08);
           const cos = Math.cos(c.angle), sin = Math.sin(c.angle);
           for (let i = 0; i < 10; i++)
-            S.particle({ kind: KIND.GLOW, x: c.x - cos * 28, y: c.y - sin * 28, vx: -cos * rand(80, 220) + rand(-40, 40), vy: -sin * rand(80, 220) + rand(-40, 40), life: rand(0.25, 0.45), size: rand(10, 16), size1: 2, color: pick(["#ffb347", "#ff7a2e", "#ffe28a"]), drag: 3 });
-          S.particle({ kind: KIND.RING, x: c.x - cos * 26, y: c.y - sin * 26, size: 8, size1: 38, life: 0.35, color: "#ffd27a", width: 3 });
+            S.particle({ kind: KIND.GLOW, x: c.x - cos * 28, y: c.y - sin * 28, vx: -cos * rand(80, 220) + rand(-40, 40), vy: -sin * rand(80, 220) + rand(-40, 40), life: rand(0.25, 0.45), size: rand(10, 16), size1: 2, color: pick(["#5ff0ff", "#a8f7ff", "#ffffff"]), drag: 3 });
+          S.particle({ kind: KIND.RING, x: c.x - cos * 26, y: c.y - sin * 26, size: 8, size1: 38, life: 0.35, color: "#7ff3ff", width: 3 });
         }
         if (c.lap > p.lap) {
           const leaderLap = Math.max(...next.cars.map((x) => x.lap));
@@ -671,7 +672,7 @@ function racerDirector(S) {
         for (let j = i + 1; j < next.cars.length; j++) {
           const a = next.cars[i], b = next.cars[j];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d > 32.8) continue;
+          if (d > 36.8) continue;
           const pa = before.get(a.id), pb = before.get(b.id);
           if (!pa || !pb) continue;
           const d0 = Math.hypot(pa.x - pb.x, pa.y - pb.y);
@@ -700,9 +701,9 @@ function racerDirector(S) {
       for (const c of view.cars) {
         let st = cars.get(c.id);
         const cos = Math.cos(c.angle), sin = Math.sin(c.angle);
-        // Rear tyres of the 1.35x kart drawn by render.mjs.
-        const rl = [c.x - cos * 16 + sin * 14, c.y - sin * 16 - cos * 14];
-        const rr = [c.x - cos * 16 - sin * 14, c.y - sin * 16 + cos * 14];
+        // Rear corners of the dodgem drawn by render.mjs.
+        const rl = [c.x - cos * 18 + sin * 15, c.y - sin * 18 - cos * 15];
+        const rr = [c.x - cos * 18 - sin * 15, c.y - sin * 18 + cos * 15];
         if (!st) {
           cars.set(c.id, { angle: c.angle, steer: 0, rl, rr, emit: 0 });
           continue;
@@ -739,12 +740,12 @@ function racerDirector(S) {
         const speed = c.speed || 0;
         if (c.boost > 0) {
           for (let i = 0; i < 2; i++)
-            S.particle({ kind: KIND.GLOW, x: c.x - cos * 28 + rand(-2, 2), y: c.y - sin * 28 + rand(-2, 2), vx: -cos * rand(90, 180), vy: -sin * rand(90, 180), life: rand(0.12, 0.24), size: rand(7, 11), size1: 2, color: pick(["#ffb347", "#ff8a2e", "#ffe28a"]), drag: 3 });
+            S.particle({ kind: KIND.GLOW, x: c.x - cos * 28 + rand(-2, 2), y: c.y - sin * 28 + rand(-2, 2), vx: -cos * rand(90, 180), vy: -sin * rand(90, 180), life: rand(0.12, 0.24), size: rand(7, 11), size1: 2, color: pick(["#5ff0ff", "#a8f7ff", "#e8fdff"]), drag: 3 });
         }
         if (c.offroad && speed > 40 && st.emit > 0.05) {
           st.emit = 0;
           for (const w of [rl, rr])
-            S.particle({ kind: KIND.PUFF, layer: "ground", x: w[0], y: w[1], vx: -cos * 40 + rand(-25, 25), vy: -sin * 40 + rand(-25, 25), life: rand(0.5, 0.8), size: rand(4, 6), size1: rand(11, 15), color: pick(["#b89a60", "#a2844e", "#7da452"]), alpha: 0.55, drag: 2 });
+            S.particle({ kind: KIND.PUFF, layer: "ground", x: w[0], y: w[1], vx: -cos * 40 + rand(-25, 25), vy: -sin * 40 + rand(-25, 25), life: rand(0.5, 0.8), size: rand(4, 6), size1: rand(11, 15), color: pick(["#b89a60", "#a2844e", "#8a6a40"]), alpha: 0.55, drag: 2 });
         } else if (skid && st.emit > 0.04) {
           st.emit = 0;
           for (const w of [rl, rr])
@@ -788,10 +789,28 @@ function racerDirector(S) {
 
 function arenaDirector(S) {
   const trails = new Map(); // ship id -> [{x, y, t}]
+  const bursts = []; // comic starbursts: {x, y, size, color, t0, dur, seed}
   let critical = false;
+  const INK = "#21162e";
+  // Orbit Crew is printed on paper, so its explosions are inked starbursts, ink smoke and
+  // debris rather than additive light (which would vanish on the light background).
+  function boom(x, y, size, color, debris = [INK]) {
+    bursts.push({ x, y, size: 30 * size, color, t0: S.now, dur: 0.32 + 0.1 * size, seed: rand(0, TAU) });
+    if (bursts.length > 40) bursts.shift();
+    S.particle({ kind: KIND.RING, x, y, size: 10 * size, size1: 58 * size, life: 0.36, color: INK, width: 4 });
+    for (let i = 0; i < Math.round(5 * size); i++) {
+      const a = rand(0, TAU), sp = rand(30, 90);
+      S.particle({ kind: KIND.PUFF, x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.35, 0.6), size: rand(6, 11) * Math.sqrt(size), size1: 1, color: INK, alpha: 0.5, drag: 3 });
+    }
+    for (let i = 0; i < Math.round(8 * size); i++) {
+      const a = rand(0, TAU), sp = rand(90, 260) * Math.sqrt(size);
+      S.particle({ kind: KIND.CHUNK, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.35, 0.7), size: rand(4, 8), color: pick(debris), drag: 3, spin: rand(-14, 14) });
+    }
+  }
   return {
     reset() {
       trails.clear();
+      bursts.length = 0;
       critical = false;
     },
     diff(prev, next) {
@@ -805,7 +824,7 @@ function arenaDirector(S) {
         if (had.has(b.id)) continue;
         const owner = ships.get(b.owner);
         const ox = owner ? owner.x + Math.cos(owner.aim) * 24 : b.x, oy = owner ? owner.y + Math.sin(owner.aim) * 24 : b.y;
-        S.particle({ kind: KIND.GLOW, x: ox, y: oy, life: 0.09, size: 18, size1: 6, color: b.color || "#ffffff" });
+        S.particle({ kind: KIND.PUFF, x: ox, y: oy, life: 0.08, size: 9, size1: 3, color: "#fff2a8", alpha: 1 });
         const idx = next.ships.findIndex((p) => p.id === b.owner);
         S.sound("zap", 0.85 + (idx % 4) * 0.09, 0.055);
       }
@@ -817,35 +836,42 @@ function arenaDirector(S) {
         if (now) {
           if (now.hp < e.hp) {
             S.flash(`enemy:${e.id}`, 0.12);
-            for (let i = 0; i < 5; i++) S.particle({ kind: KIND.SPARK, x: now.x, y: now.y, vx: rand(-180, 180), vy: rand(-180, 180), life: rand(0.1, 0.22), size: 1.8, color: "#ffffff", drag: 5 });
+            bursts.push({ x: now.x + rand(-6, 6), y: now.y + rand(-6, 6), size: now.kind === "mother" ? 26 : 15, color: "#ffffff", t0: S.now, dur: 0.16, seed: rand(0, TAU) });
+            for (let i = 0; i < 4; i++) S.particle({ kind: KIND.CHUNK, x: now.x, y: now.y, vx: rand(-160, 160), vy: rand(-160, 160), life: rand(0.15, 0.3), size: 4, color: "#21162e", drag: 5, spin: rand(-14, 14) });
+            S.shake(now.kind === "mother" ? 0.08 : 0.03);
             S.sound("hit", undefined, 0.05);
           }
           continue;
         }
         const atCore = Math.hypot(e.x - next.core.x, e.y - next.core.y) < 46;
         if (e.kind === "mother") {
-          explode(S, e.x, e.y, ["#ff5fd2", "#ffd36b", "#ffffff"], 3.6);
-          S.particle({ kind: KIND.RING, x: e.x, y: e.y, size: 20, size1: 260, life: 0.8, color: "#ffd36b", width: 8 });
+          boom(e.x, e.y, 3.6, "#ffb21f", [INK, "#ff2f62", "#4b3760"]);
+          S.later(0.12, () => boom(e.x + rand(-40, 40), e.y + rand(-40, 40), 2, "#ff2f62", [INK]));
+          S.later(0.26, () => boom(e.x + rand(-50, 50), e.y + rand(-50, 50), 1.6, "#ffd84a", [INK]));
+          S.particle({ kind: KIND.RING, x: e.x, y: e.y, size: 20, size1: 300, life: 0.8, color: INK, width: 10 });
           S.shake(0.8);
           S.sound("boom", 1.7, 0.05);
           continue;
         }
         const big = e.kind === "gunship" ? 1.5 : e.kind === "charger" ? 1.2 : 1;
-        explode(S, e.x, e.y, e.kind === "gunship" ? ["#c483ff", "#ffd36b", "#ffffff"] : e.kind === "charger" ? ["#ff9a3c", "#ffd36b", "#e5521f"] : ["#ff5fc8", "#c86bff", "#ffd1f2"], big);
-        if (!atCore) S.shake(0.05 * big);
+        boom(e.x, e.y, big, atCore ? "#ff2f62" : "#ffd84a", [INK, INK, "#ff2f62"]);
+        if (!atCore) S.shake(0.09 * big);
         S.sound("boom", 0.55 * big, 0.05);
       }
       // A perfect parry rings bright; a link blast booms and shakes the screen.
       const said = new Set((prev.callouts || []).map((c) => c.n));
       for (const c of next.callouts || []) {
         if (said.has(c.n)) continue;
+        // On the paper arena these are inked like the explosions: light would vanish on it.
         if (c.kind === "blast") {
-          S.particle({ kind: KIND.RING, x: c.x, y: c.y, size: 20, size1: c.radius || 210, life: 0.45, color: "#e8fbff", width: 6 });
+          S.particle({ kind: KIND.RING, x: c.x, y: c.y, size: 20, size1: c.radius || 210, life: 0.45, color: INK, width: 6 });
+          boom(c.x, c.y, 1.6, "#7fd4ff");
           S.shake(0.45);
           S.sound("boom", 1.3, 0.05);
           S.sound("shield", 0.7, 0.05);
         } else {
-          S.particle({ kind: KIND.GLOW, x: c.x, y: c.y, life: 0.25, size: 60, size1: 10, color: "#ffd36b" });
+          S.particle({ kind: KIND.RING, x: c.x, y: c.y, size: 10, size1: 56, life: 0.32, color: INK, width: 4 });
+          bursts.push({ x: c.x, y: c.y, size: 26, color: "#ffb21f", t0: S.now, dur: 0.3, seed: rand(0, TAU) });
           S.sound("shield", 1.5, 0.05);
           S.sound("chime", undefined, 0.15);
         }
@@ -857,8 +883,8 @@ function arenaDirector(S) {
         const before = prevBolts.get(b.id);
         if (!before) fired = true;
         else if (b.reflected && !before.reflected) {
-          S.particle({ kind: KIND.RING, x: b.x, y: b.y, size: 10, size1: 46, life: 0.3, color: "#bff4ff", width: 4 });
-          S.particle({ kind: KIND.GLOW, x: b.x, y: b.y, life: 0.2, size: 40, size1: 8, color: "#9fe8ff" });
+          S.particle({ kind: KIND.RING, x: b.x, y: b.y, size: 10, size1: 46, life: 0.3, color: INK, width: 4 });
+          bursts.push({ x: b.x, y: b.y, size: 20, color: "#ffffff", t0: S.now, dur: 0.2, seed: rand(0, TAU) });
           S.sound("shield", undefined, 0.06);
         }
       }
@@ -867,8 +893,8 @@ function arenaDirector(S) {
       const kits = new Set((next.kits || []).map((k) => k.id));
       for (const k of prev.kits || []) {
         if (kits.has(k.id) || k.life < 0.2) continue;
-        S.particle({ kind: KIND.RING, x: next.core.x, y: next.core.y, size: 30, size1: 110, life: 0.6, color: "#7dffb0", width: 6 });
-        S.particle({ kind: KIND.RING, x: k.x, y: k.y, size: 8, size1: 40, life: 0.35, color: "#7dffb0", width: 4 });
+        S.particle({ kind: KIND.RING, x: next.core.x, y: next.core.y, size: 30, size1: 110, life: 0.6, color: "#2fbf71", width: 6 });
+        S.particle({ kind: KIND.RING, x: k.x, y: k.y, size: 8, size1: 40, life: 0.35, color: "#2fbf71", width: 4 });
         S.sound("chime", undefined, 0.2);
       }
       // Reactor hits.
@@ -876,7 +902,7 @@ function arenaDirector(S) {
         S.flash("core", 0.35);
         S.shake(0.34);
         S.sound("coreHit", undefined, 0.12);
-        S.particle({ kind: KIND.RING, x: next.core.x, y: next.core.y, size: 30, size1: 120, life: 0.5, color: "#ff6b5b", width: 6 });
+        S.particle({ kind: KIND.RING, x: next.core.x, y: next.core.y, size: 30, size1: 120, life: 0.5, color: "#ff2f62", width: 6 });
         if (next.core.hp <= (next.core.max || 20) * 0.3 && next.core.hp > 0 && !critical) {
           critical = true;
           S.banner("REACTOR IN DANGER", { sub: "Stop them reaching it", color: "#ff6b5b", sound: "alarm", size: 64 });
@@ -891,14 +917,14 @@ function arenaDirector(S) {
           S.flash(`ship:${p.id}`, 0.25);
           S.shake(p.hp <= 0 ? 0.45 : 0.2);
           if (p.hp <= 0) {
-            explode(S, q.x, q.y, [p.color, "#ffffff", "#ffd36b"], 1.8);
+            boom(q.x, q.y, 1.8, p.color, [INK, p.color, p.color]);
             S.sound("boom", 1.3, 0.05);
             S.toast(`${p.name} is down`, p.color);
           } else S.sound("hurt", undefined, 0.08);
         }
         if (q.respawn > 0 && !(p.respawn > 0) && p.hp > 0) {
-          S.particle({ kind: KIND.RING, x: p.x, y: p.y, size: 60, size1: 6, life: 0.4, color: p.color, width: 4 });
-          S.particle({ kind: KIND.GLOW, x: p.x, y: p.y, life: 0.4, size: 60, size1: 10, color: p.color });
+          S.particle({ kind: KIND.RING, x: p.x, y: p.y, size: 60, size1: 6, life: 0.4, color: p.color, width: 6 });
+          S.particle({ kind: KIND.RING, x: p.x, y: p.y, size: 80, size1: 20, life: 0.5, color: INK, width: 3 });
           S.sound("respawn", undefined, 0.1);
           trails.delete(p.id);
         }
@@ -906,20 +932,20 @@ function arenaDirector(S) {
         if (p.shield && !q.shield && p.hp > 0) {
           for (let i = 0; i < 8; i++) {
             const a = (i / 8) * TAU;
-            S.particle({ kind: KIND.GLOW, x: p.x + Math.cos(a) * 40, y: p.y + Math.sin(a) * 40, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30, life: 0.3, size: 7, size1: 2, color: "#9fe8ff" });
+            S.particle({ kind: KIND.CHUNK, x: p.x + Math.cos(a) * 40, y: p.y + Math.sin(a) * 40, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 0.3, size: 6, color: p.color, drag: 2, spin: 6 });
           }
           S.sound("shield", undefined, 0.2);
         }
       }
-      if (next.enemies.some((e) => e.kind === "mother") && !prev.enemies.some((e) => e.kind === "mother")) S.banner("MOTHERSHIP", { sub: "Shoot it down to win", color: "#ff5fd2", sound: "alarm" });
-      if (next.between > 0 && !(prev.between > 0) && next.phase === "play") S.banner("WAVE CLEARED", { sub: "Next wave coming", color: "#7dffd4", sound: "chime", dur: 1.5 });
-      if (next.wave > prev.wave) S.banner(`WAVE ${next.wave}`, { sub: next.waveName || "Here they come", color: "#6fe3ff", sound: "wave" });
+      if (next.enemies.some((e) => e.kind === "mother") && !prev.enemies.some((e) => e.kind === "mother")) S.banner("MOTHERSHIP", { sub: "Shoot it down to win", color: "#ff2f62", sound: "alarm" });
+      if (next.between > 0 && !(prev.between > 0) && next.phase === "play") S.banner("WAVE CLEARED", { sub: "Next wave coming", color: "#8fd3c1", sound: "chime", dur: 1.5 });
+      if (next.wave > prev.wave) S.banner(`WAVE ${next.wave}`, { sub: next.waveName || "Here they come", color: "#ffb21f", sound: "wave" });
       if (next.phase === "end" && prev.phase !== "end") {
         if (next.result?.won) {
           S.confetti(next.ships.map((p) => p.color));
           S.sound("win");
         } else {
-          explode(S, next.core.x, next.core.y, ["#ff6b5b", "#ffd36b", "#ffffff"], 3);
+          boom(next.core.x, next.core.y, 3, "#ff2f62", [INK, "#ffb21f", "#ff6a1a"]);
           S.shake(0.8);
           S.sound("boom", 1.6);
           S.sound("lose");
@@ -939,21 +965,25 @@ function arenaDirector(S) {
         while (list.length && S.now - list[0].t > 0.32) list.shift();
         if (lastPt && view.phase === "play" && Math.random() < dt * 30) {
           const back = p.aim + Math.PI;
-          S.particle({ kind: KIND.GLOW, x: p.x + Math.cos(back) * 18, y: p.y + Math.sin(back) * 18, vx: Math.cos(back) * 60 + rand(-15, 15), vy: Math.sin(back) * 60 + rand(-15, 15), life: 0.25, size: 5, size1: 1, color: p.color });
+          S.particle({ kind: KIND.PUFF, x: p.x + Math.cos(back) * 26, y: p.y + Math.sin(back) * 26, vx: Math.cos(back) * 50 + rand(-15, 15), vy: Math.sin(back) * 50 + rand(-15, 15), life: 0.3, size: 4, size1: 1, color: INK, alpha: 0.28 });
         }
       }
     },
     draw(layer, ctx) {
+      if (layer === "air") {
+        for (let i = bursts.length - 1; i >= 0; i--) if (S.now - bursts[i].t0 > bursts[i].dur) bursts.splice(i, 1);
+        for (const b of bursts) drawOrbitBurst(ctx, b.x, b.y, b.size, (S.now - b.t0) / b.dur, b.color, b.seed);
+        return;
+      }
       if (layer !== "trails") return;
       ctx.lineCap = "round";
-      ctx.globalCompositeOperation = "lighter";
       for (const [id, list] of trails) {
         if (list.length < 2) continue;
         ctx.strokeStyle = trailColor(id);
         for (let i = 1; i < list.length; i++) {
           const k = i / list.length;
-          ctx.globalAlpha = 0.5 * k;
-          ctx.lineWidth = 1 + 7 * k;
+          ctx.globalAlpha = 0.3 * k;
+          ctx.lineWidth = 1 + 9 * k;
           ctx.beginPath();
           ctx.moveTo(list[i - 1].x, list[i - 1].y);
           ctx.lineTo(list[i].x, list[i].y);
@@ -992,12 +1022,12 @@ function vampireDirector(S) {
     },
     diff(prev, next) {
       if (!prev) {
-        S.banner(next.round > 1 ? `DAY ${next.round}` : "MIDNIGHT TABLE", { sub: "Hold your phone's covered screen to see your role", color: "#f3d39a", sound: "bell", family: FONTS.serif });
+        S.banner(next.round > 1 ? `DAY ${next.round}` : "MIDNIGHT TABLE", { sub: "Hold your phone's covered screen to see your role", color: "#f3d39a", sound: "bell", family: FONTS.display });
         return;
       }
       if (next.phase !== prev.phase) {
-        if (next.phase === "night") S.banner("NIGHT FALLS", { sub: "Everyone chooses someone on their phone", color: "#bcd0ff", sound: "gong", family: FONTS.serif });
-        else if (next.phase === "day") S.banner(`DAY ${next.round}`, { sub: "Point at your suspect", color: "#ffd27a", sound: "bell", family: FONTS.serif });
+        if (next.phase === "night") S.banner("NIGHT FALLS", { sub: "Everyone chooses someone on their phone", color: "#bcd0ff", sound: "gong", family: FONTS.display });
+        else if (next.phase === "day") S.banner(`DAY ${next.round}`, { sub: "Point at your suspect", color: "#ffd27a", sound: "bell", family: FONTS.display });
         else if (next.phase === "verdict") S.sound("drum");
         else if (next.phase === "dawn") S.sound("gong", undefined, 0.2);
         else if (next.phase === "end") {
@@ -1028,8 +1058,8 @@ function vampireDirector(S) {
     },
     update(view, dt) {
       if (Math.random() < dt * 2.5) {
-        const [cx, cy] = [pick([604, 640, 676, 614, 666]), 370];
-        S.particle({ kind: KIND.GLOW, x: cx + rand(-6, 6), y: cy + rand(-10, 10), vx: rand(-8, 8), vy: rand(-26, -12), life: rand(1.2, 2.2), size: rand(2, 3.5), size1: 0.5, color: "#ffb347", alpha: 0.9 });
+        const [cx, cy] = [640, 318];
+        S.particle({ kind: KIND.GLOW, x: cx + rand(-4, 4), y: cy + rand(-6, 6), vx: rand(-8, 8), vy: rand(-26, -12), life: rand(1.2, 2.2), size: rand(2, 3.5), size1: 0.5, color: "#ffb347", alpha: 0.9 });
       }
       if (view.phase === "day" || view.phase === "night") {
         const left = Math.ceil(view.timer ?? 0);

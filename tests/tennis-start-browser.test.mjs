@@ -47,7 +47,7 @@ test('first play: the racket follows the phone in the lobby, a swing serves, and
       // Held upright like a racket handle; samples keep flowing as they do from a real phone.
       await phone.evaluate(`(() => {window.heading=0;window.spin=0;
         window.rally=setInterval(()=>{controllerPlusTest.orientation({alpha:window.heading,beta:90,gamma:0});
-          controllerPlusTest.motion({rotationRate:{alpha:0,beta:0,gamma:window.spin},acceleration:{x:0,y:0,z:0},interval:30});},30);})()`);
+          controllerPlusTest.motion({rotationRate:{alpha:window.spin,beta:0,gamma:0},acceleration:{x:0,y:0,z:0},interval:30});},30);})()`);
       const heading = async alpha => {await phone.evaluate(`window.heading=${alpha}`); await phone.evaluate('new Promise(r=>setTimeout(r,120))');};
       await waitFor(() => !!app.inputs.get(id)?.motion);
       await waitFor(async () => (await phone.snapshot()).view?.instruments?.lcd[1] === 'REMOTE MOTION ON');

@@ -2,6 +2,23 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.26.0 (21 December 2026)
+
+**Demo games.** The five remade party games join the SDK, each keeping the action it gained in 0.24.0. No breaking changes; protocol version 1 is unchanged.
+
+- **Bumper Circuit:** a night funfair dodgem circuit with a marquee board and CPU drivers that follow a racing line. Its eight bends carry the yellow apexes. CPU drivers now earn the apex streak too, silently (no words, buzz, bursts or tags, and nothing in the results), and a CPU that trails the people pushes harder, through the bends as well, so a good run no longer leaves the field far behind. The play hint has its own panel beside the board.
+- **Sky Slalom:** an air race down a red-rock canyon at noon, with striped hoops tethered to the sand, balloons to pop and a speed burst through each ring. The dare rings are solid red hoops beside rings 3, 7, 11, 15, 19 and 23.
+- **Rally Court:** a red-clay club court drawn as a printed poster. Swings are read by the racket head's speed, as in the Racket Demo, with a still-racket block and Good timing. The gold star ring and fireball stay, and a block does not spend a fireball. Stars sit in a gold column inside the scoreboard.
+- **Orbit Crew:** a printed-poster arena with a sun reactor and sticker ships; the parry, the link beam and the callouts are inked to match.
+- **Midnight Table:** a cut-paper table whose puppet guests follow the accusation with their eyes; the question tag is cut from paper like the other badges.
+
+**Browser controller.**
+
+- **Keyboard keys stay at least 44 px.** When a view has less room than its parts ask for, a lone key gives up its extra size first, before keyboard keys go below 44 px. Since 0.24.0, Ink Heist's guess keyboard on a 320 x 568 phone had 43.2 px keys, squeezed by the LENS key beside its screen; they are 44 px again.
+- **The tilt shine's module is preloaded** with the rest of the controller (`web/controller.html`), so the browser fetches it alongside the others instead of finding it last.
+
+**Docs.** The games list names Car Demo's optional lane gates, and Bumper Circuit's CPU apex streak.
+
 ## 0.25.0 (21 December 2026)
 
 **Browser controller.** New looks, and light that moves with the phone. No breaking changes.

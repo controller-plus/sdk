@@ -98,14 +98,15 @@ export async function show(tv, run, paced = 60) {
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp1 = v => Math.max(-1, Math.min(1, v));
 
-/** Bumper Circuit: follows the centre line a little ahead, lifts in tight bends, boosts on straights. */
-export function racerDriver(T) {
+/** Bumper Circuit: follows the centre line a little ahead, lifts in tight bends, boosts on straights.
+ *  `grip` sets how fast it dares take a bend: lower is more careful. */
+export function racerDriver(T, grip = 700) {
   return (s, id) => {
     const c = s.cars.find(c => c.id === id); if (!c || s.phase !== 'play') return {gas: s.phase === 'countdown' && s.countdown < .4 ? 1 : 0};
     const k = c.s | 0, ahead = (k + 14 + Math.round(c.speed * .05)) % T.n;
     const err = wrap(Math.atan2(T.y[ahead] - c.y, T.x[ahead] - c.x) - c.angle);
     let bend = 0; for (let i = 4; i < 60; i += 4) bend = Math.max(bend, Math.abs(T.curve[(k + i) % T.n]));
-    return {x: clamp1(err * 2.2), gas: c.speed < Math.sqrt(700 / Math.max(bend, 1e-4)) ? 1 : 0, press: c.charge > .5 && bend < .002 ? [0] : []};
+    return {x: clamp1(err * 2.2), gas: c.speed < Math.sqrt(grip / Math.max(bend, 1e-4)) ? 1 : 0, press: c.charge > .5 && bend < .002 ? [0] : []};
   };
 }
 
@@ -165,7 +166,9 @@ function vaultCracker(r, id) {
 /** The scripted tours: each names its moments; shot(run, name) draws and records one. */
 export const TOURS = {
   async 'bumper-circuit'(shot) {
-    const r = playthrough('bumper-circuit'), T = racerTrack({points: r.public.track.points, half: r.public.track.half}), drive = racerDriver(T);
+    // A careful driver who slows early for every bend: on the funfair circuit the CPU drivers
+    // all beat it, so the result screen shows a person off the podium.
+    const r = playthrough('bumper-circuit'), T = racerTrack({points: r.public.track.points, half: r.public.track.half}), drive = racerDriver(T, 280);
     r.run(1.6, drive); await shot(r, 'countdown');
     r.run(6, drive); await shot(r, 'first-bend');
     r.until(s => s.cars.find(c => c.id === 'h1').lap >= 2, drive); r.run(3, drive); await shot(r, 'final-lap');

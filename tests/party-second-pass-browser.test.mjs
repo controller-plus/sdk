@@ -30,7 +30,8 @@ const EXPECT = {
     'star-ring': ['STARS'],
     star: ['★ Star! Fireball next'],
     fireball: ['Fireball!'],
-    result: [/^Stars ★ Ada \d+ · Mina \d+$/, /^Best rally: \d+ shots$/],
+    // The red-clay poster's end card prints its lines in capitals.
+    result: [/^STARS ★ Ada \d+ · Mina \d+$/, /^BEST RALLY · \d+ SHOTS$/],
   },
   'orbit-crew': {
     parry: [/^(PERFECT PARRY|REACTOR SAVE!)$/],
@@ -42,7 +43,7 @@ const EXPECT = {
     'dare-missed': ['MISSED +3 S'],
     'dare-ahead': ['−2 s'],
     'dare-through': ['RED RING −2 S!'],
-    result: [/^Gold under \d:\d\d\.\d · missed ring \+3 s · drone −1 s · red ring −2 s$/, /^\d red$/],
+    result: [/^Gold under \d:\d\d\.\d · missed ring \+3 s · balloon −1 s · red ring −2 s$/, /^\d red$/],
   },
   'bumper-circuit': {
     'apex-hint': ['Cut across the yellow apex of each bend at speed: three in a row fire a boost'],
