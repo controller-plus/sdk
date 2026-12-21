@@ -164,12 +164,34 @@ namespace ControllerPlus
             string json = JsonUtility.ToJson(payload);
             // JsonUtility cannot omit null fields. Add the optional ID only when supplied.
             if (!string.IsNullOrEmpty(requestId)) json = json.Substring(0, json.Length - 1) + "," + JsonUtility.ToJson(new FeedbackId { id = requestId }).Substring(1);
-            Enqueue("{\"v\":1,\"type\":\"command\",\"command\":\"feedback\",\"payload\":" + json + "}", payload.mode == "stop", payload);
+            bool impulse = payload.mode=="rumble" && payload.durationMs>0 && payload.durationMs<250 && string.IsNullOrEmpty(requestId);
+            DiscardExpired(OutputNow);
+            OutgoingMessage replace=null;
+            if (impulse || payload.mode=="stop" && payload.channel!="sound") {
+                foreach (var pending in outgoing) {
+                    if (pending.Deadline==0 || pending.Cancelled || pending.Feedback.playerId!=payload.playerId) continue;
+                    if (impulse && pending.Deadline>OutputNow &&
+                        Mathf.Max(pending.Feedback.low,pending.Feedback.high)>Mathf.Max(payload.low,payload.high)) return;
+                    if (impulse && replace==null) replace=pending;
+                    else pending.Cancelled=true;
+                }
+            }
+            if (string.IsNullOrEmpty(requestId) && (impulse || payload.mode=="stop") &&
+                TryPeerFeedback(payload.playerId,"{\"v\":1,\"type\":\"feedback\","+json.Substring(1))) {
+                if (replace!=null) replace.Cancelled=true;
+                if (payload.mode!="stop") return;
+                // Also stop effects sent before the transport changed.
+            }
+            string message="{\"v\":1,\"type\":\"command\",\"command\":\"feedback\",\"payload\":" + json + "}";
+            if (replace!=null) {
+                replace.Message=message;replace.Feedback=payload;replace.Deadline=OutputNow+.12;
+            } else Enqueue(message, payload.mode == "stop", payload, impulse);
         }
-        private sealed class OutgoingMessage { public string Message; public FeedbackPayload Feedback; public volatile bool Cancelled; }
-        private bool Enqueue(string message, bool priority = false, FeedbackPayload feedback = null)
+        private sealed class OutgoingMessage { public string Message; public FeedbackPayload Feedback; public volatile bool Cancelled; public double Deadline; }
+        private bool Enqueue(string message, bool priority = false, FeedbackPayload feedback = null, bool impulse = false)
         {
             if (!ready || closed || Encoding.UTF8.GetByteCount(message) > 16384) return false;
+            DiscardExpired(OutputNow);
             if (priority ? priorityOutgoing.Count >= 16 : outgoing.Count >= 112) return false;
             // Stops bypass unrelated work. An older queued cue uses both channels, so cancel
             // that whole request when either channel is stopped; rumble uses vibration only.
@@ -177,16 +199,22 @@ namespace ControllerPlus
                 foreach (var pending in outgoing)
                     if (pending.Feedback != null && pending.Feedback.playerId == feedback.playerId &&
                         (pending.Feedback.mode == "cue" || feedback.channel != "sound" && pending.Feedback.mode == "rumble")) pending.Cancelled = true;
-            var queued = new OutgoingMessage { Message = message, Feedback = feedback };
+            var queued = new OutgoingMessage { Message = message, Feedback = feedback, Deadline = impulse ? OutputNow+.12 : 0 };
             if (priority) priorityOutgoing.Enqueue(queued); else outgoing.Enqueue(queued);
             return true;
+        }
+        private void DiscardExpired(double now)
+        {
+            OutgoingMessage head;
+            while (outgoing.TryPeek(out head) && (head.Cancelled || head.Deadline>0 && now>=head.Deadline))
+                outgoing.TryDequeue(out head);
         }
         private bool PeekOutgoing(out string message, out bool priority)
         {
             double now = OutputNow;
             while (outputTimes.Count > 0 && now - outputTimes.Peek() >= 1) outputTimes.Dequeue();
             OutgoingMessage next;
-            while (outgoing.TryPeek(out next) && next.Cancelled) outgoing.TryDequeue(out next);
+            DiscardExpired(now);
             priority = priorityOutgoing.TryPeek(out next);
             if (!priority) outgoing.TryPeek(out next);
             message = next == null ? null : next.Message;
@@ -318,6 +346,7 @@ namespace ControllerPlus
             ClearOutgoing();
             generation++; int current = generation; ready = false;
             string hello = JsonUtility.ToJson(new Hello { room = room, token = hostToken });
+            if (CanOfferPeers) hello=hello.Substring(0,hello.Length-1)+",\"peer\":[\"webrtc\"]}";
 #if !UNITY_WEBGL || UNITY_EDITOR
             ReleaseLink();
             var made = new Link(); link = made;
@@ -348,9 +377,9 @@ namespace ControllerPlus
             var connection = owner.Socket; var stop = owner.Stop.Token;
             try
             {
-                await connection.ConnectAsync(new Uri(endpoint), stop);
+                await connection.ConnectAsync(new Uri(endpoint), stop).ConfigureAwait(false);
                 byte[] bytes = Encoding.UTF8.GetBytes(hello);
-                await connection.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, stop);
+                await connection.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, stop).ConfigureAwait(false);
                 byte[] buffer = new byte[8192];
                 while (!stop.IsCancellationRequested && connection.State == WebSocketState.Open)
                 {
@@ -359,7 +388,7 @@ namespace ControllerPlus
                         WebSocketReceiveResult packet;
                         do
                         {
-                            packet = await connection.ReceiveAsync(new ArraySegment<byte>(buffer), stop);
+                            packet = await connection.ReceiveAsync(new ArraySegment<byte>(buffer), stop).ConfigureAwait(false);
                             if (packet.MessageType == WebSocketMessageType.Close) throw new IOException("Game-host connection closed.");
                             if (message.Length + packet.Count > 262144) throw new IOException("Game-host frame exceeded the size limit.");
                             message.Write(buffer, 0, packet.Count);
@@ -440,7 +469,17 @@ namespace ControllerPlus
             incoming.Enqueue(new ReceivedFrame(generation, "{\"type\":\"transport-closed\"}"));
 #endif
         }
-        private void Update()
+        // Receive network data without waiting a render frame per socket read.
+        // Only Unity's thread creates pads, applies input and raises events.
+        public float InputSilenceSeconds { get; set; } = 1f;
+        private void OnEnable() { InputSystem.onBeforeUpdate+=BeforeInput; }
+        private void OnDisable() { InputSystem.onBeforeUpdate-=BeforeInput; }
+        private void BeforeInput()
+        {
+            if (InputState.currentUpdateType==InputUpdateType.Dynamic && ready && hasRoster && !paused)
+                DrainNetwork();
+        }
+        private void DrainNetwork()
         {
             string raw; ReceivedFrame queued;
             while (incoming.TryDequeue(out queued))
@@ -468,7 +507,8 @@ namespace ControllerPlus
                     continue;
                 }
                 if (frame.v != 1) continue;
-                if (frame.type == "welcome") { ready = true; attempt = 0; retryAt = 0; snapshotPending = true; features.Clear(); if (frame.features != null) foreach (string feature in frame.features) if (Array.IndexOf(SupportedFeatures, feature) >= 0) features.Add(feature); ConnectionChanged?.Invoke(true); }
+                if (frame.type == "welcome") { ReadPeerIce(raw); ready = true; attempt = 0; retryAt = 0; snapshotPending = true; features.Clear(); if (frame.features != null) foreach (string feature in frame.features) if (Array.IndexOf(SupportedFeatures, feature) >= 0) features.Add(feature); ConnectionChanged?.Invoke(true); }
+                else if (frame.type == "signal" && ready && CanOfferPeers) AcceptPeerSignal(raw);
                 else if (frame.type == "state" && ready) {
                     StateFrame state;
                     try { state = JsonUtility.FromJson<StateFrame>(raw); } catch { continue; }
@@ -490,6 +530,7 @@ namespace ControllerPlus
                 else if (frame.type == "status") { AcceptMotion(frame); }
                 else if (frame.type == "view-result" && ready && features.Contains("view-result") && !string.IsNullOrEmpty(frame.playerId) && !string.IsNullOrEmpty(frame.id) && frame.id.Length <= 64 && (frame.status == "shown" || frame.status == "fallback" || frame.status == "unsupported")) { ViewResult?.Invoke(frame.playerId, frame.id, frame.status); }
                 else if (frame.type == "player-event") {
+                    if (frame.@event=="sdk-path-drain" && CanOfferPeers) PeerDrain(raw);
                     PlayerEventJson?.Invoke(raw);
                     if (frame.@event == "feedback-result") {
                         ReceiptFrame receipt;
@@ -512,17 +553,23 @@ namespace ControllerPlus
                     ConnectionError?.Invoke(frame.message);
                 }
             }
-            foreach (var phone in phones.Values) if (!phone.neutral && Time.unscaledTime - phone.seen > 1) Neutral(phone);
+        }
+        private void Update()
+        {
+            DrainNetwork();
+            TickPeers();
+            float silence=Mathf.Clamp(InputSilenceSeconds,.2f,1f);
+            foreach (var phone in phones.Values) if (!phone.neutral && Time.unscaledTime - phone.seen > silence) Neutral(phone);
             if (!closed && !ready && retryAt > 0 && Time.unscaledTime >= retryAt) { retryAt = 0; Open(); }
             FlushReadouts();
 #if !UNITY_WEBGL || UNITY_EDITOR
             FlushOutgoing();
 #else
-            bool priority;
+            string raw; bool priority;
             if (ready && !closed && webId != 0) while (PeekOutgoing(out raw, out priority)) { if (ControllerPlusSend(webId, raw, priority ? 1 : 0) == 0) break; SentOutgoing(priority); }
 #endif
         }
-        private void Apply(Frame frame)
+        private void Apply(Frame frame, bool directPeer=false)
         {
             if (string.IsNullOrEmpty(frame.playerId) || frame.input == null || frame.input.axes == null || frame.input.buttons == null || frame.input.axes.Length != 4 || frame.input.buttons.Length != 16) return;
             Player player; if (!roster.TryGetValue(frame.playerId, out player) || !player.Connected) return;
@@ -530,6 +577,7 @@ namespace ControllerPlus
             foreach (float x in frame.input.buttons) if (float.IsNaN(x) || float.IsInfinity(x) || x < 0 || x > 1) return;
             Phone phone;
             if (!phones.TryGetValue(frame.playerId, out phone) || closed || !phone.pad.added) return;
+            if (EnablePeerInput && !AcceptSequence(frame,phone,directPeer)) return;
             double inputTime = SampleTime(frame); if (!Finite(inputTime)) return;
             float[] raw = (float[])frame.input.buttons.Clone();
             bool[] through; heldThrough.TryGetValue(frame.playerId, out through);
@@ -582,7 +630,7 @@ namespace ControllerPlus
         }
         private void DisconnectPhones()
         {
-            ClearDiagnostics(); hasRoster = false; snapshotPending = false; pendingInputs.Clear();
+            ClearPeers(); ClearDiagnostics(); hasRoster = false; snapshotPending = false; pendingInputs.Clear();
             foreach (string id in new List<string>(roster.Keys)) { var player = roster[id]; roster[id] = new Player(player.Id, player.Name, false); }
             foreach (string id in new List<string>(phones.Keys)) Remove(id);
             RosterChanged?.Invoke(Roster);
@@ -610,7 +658,10 @@ namespace ControllerPlus
             phone.neutral = true;
         }
         private void ReleaseAll() { foreach (var phone in phones.Values) Neutral(phone); }
-        private bool Remove(string playerId) { Phone phone; if (playerId == null || !phones.TryGetValue(playerId, out phone)) return false; Neutral(phone); if (phone.pad.added) InputState.Change(phone.pad, new GamepadState()); InputSystem.RemoveDevice(phone.pad); phones.Remove(playerId); ForgetDiagnostics(playerId); ControllerLeft?.Invoke(playerId); return true; }
+        private bool Remove(string playerId) {
+            RetirePeer(playerId);
+            foreach (var stale in outgoing) if (stale.Deadline>0 && stale.Feedback.playerId==playerId) stale.Cancelled=true;
+            Phone phone; if (playerId == null || !phones.TryGetValue(playerId, out phone)) return false; Neutral(phone); if (phone.pad.added) InputState.Change(phone.pad, new GamepadState()); InputSystem.RemoveDevice(phone.pad); phones.Remove(playerId); ForgetDiagnostics(playerId); ControllerLeft?.Invoke(playerId); return true; }
         private void OnApplicationPause(bool value) { paused = value; acceptInputAfter = System.Diagnostics.Stopwatch.GetTimestamp(); if (value) { pendingInputs.Clear(); ReleaseAll(); } }
         private void OnApplicationFocus(bool value) { if (pauseOnFocusLoss) paused = !value; if (!value) { acceptInputAfter = System.Diagnostics.Stopwatch.GetTimestamp(); pendingInputs.Clear(); ReleaseAll(); } }
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -627,7 +678,7 @@ namespace ControllerPlus
             DestroyReceiver();
 #endif
             foreach (string id in new List<string>(phones.Keys)) Remove(id);
-            ClearDiagnostics(); roster.Clear(); pendingInputs.Clear(); heldThrough.Clear(); hasRoster = false; snapshotPending = false; InvitationToken = ""; JoinURL = "";
+            ClearPeers(); ClearDiagnostics(); roster.Clear(); pendingInputs.Clear(); heldThrough.Clear(); hasRoster = false; snapshotPending = false; InvitationToken = ""; JoinURL = "";
             ReceivedFrame ignoredFrame; while (incoming.TryDequeue(out ignoredFrame)) { } ClearOutgoing(); hostToken = null; endpoint = null; room = null; if (wasReady) ConnectionChanged?.Invoke(false);
         }
         private void OnDestroy() { Close(); foreach (var phone in phones.Values) if (phone.pad.added) InputSystem.RemoveDevice(phone.pad); phones.Clear(); }

@@ -37,6 +37,10 @@ public sealed class PuckDuel : MonoBehaviour
     readonly float[] queued = new float[2], surge = new float[2], botDelay = new float[2];
     bool help;
     readonly float[] dash = new float[2], cooldown = new float[2];
+    // Treat a sustained touch as one contact, even if the solver alternates
+    // between just touching and just clear on successive physics steps.
+    readonly bool[] touching = new bool[2];
+    readonly float[] separated = new float[2];
     float botThink, streak;
     int lastBot = -1, lastSmash = -1;
     Vector2 botTarget;
@@ -89,6 +93,8 @@ public sealed class PuckDuel : MonoBehaviour
         speaker.playOnAwake = false;
         strike = Tone(380,.09f); wallHit = Tone(206,.06f); chime = Tone(780,.34f);
         var hub = GetComponent<ControllerPlusInput>();
+        hub.EnablePeerInput=true;
+        hub.InputSilenceSeconds=.68f;
         Picker = new ControllerPlusPicker(hub) { AllowSolo = true };
         Picker.Changed += TellPhones;
         Picker.MenuChanged += TellPhones;
@@ -145,7 +151,7 @@ public sealed class PuckDuel : MonoBehaviour
         pos[0]=new Vector2(246,MidY);pos[1]=new Vector2(W-246,MidY);
         dash[0]=dash[1]=cooldown[0]=cooldown[1]=0;
         botThink=streak=0; lastSmash=-1;
-        for(int i=0;i<2;i++) queued[i]=surge[i]=botDelay[i]=0;
+        for(int i=0;i<2;i++) { queued[i]=surge[i]=botDelay[i]=separated[i]=0; touching[i]=false; }
         vel[0]=vel[1]=speed=Vector2.zero;Puck=new Vector2(600,MidY);
         for (int i=0;i<tail.Length;i++) tail[i]=Puck;
     }
@@ -319,7 +325,7 @@ public sealed class PuckDuel : MonoBehaviour
         var move = bot ? BotMove(i,dt) : Picker.Move(i);
         if (!bot) move.y=-move.y;
         Vector2 targetVelocity = move*(bot ? 430 : 735);
-        float acceleration = move.sqrMagnitude>.01f ? 5700 : 8200;
+        float acceleration = move.sqrMagnitude>.01f ? 12400 : 17200;
         if (dash[i]>0) {
             // Lead a moving disc, but never cross the center line or teleport to it.
             float lead=Mathf.Clamp(((Puck-pos[i]).magnitude-Reach)/1900,0,.115f);
@@ -356,6 +362,27 @@ public sealed class PuckDuel : MonoBehaviour
         Pulse(i,power ? .89f : .45f,power ? 1f : .68f,power ? 170 : 115);
     }
 
+    void ReleasePin(int i,ref Vector2 point,bool sideRail)
+    {
+        point.y=Mathf.Clamp(point.y,MinY+DiscR,MaxY-DiscR);
+        float inward=i==0 ? 1 : -1;
+        float away=point.y<MidY ? 1 : -1;
+        if (sideRail) point.x=Mathf.Clamp(point.x,MinX+DiscR,MaxX-DiscR);
+        var offset=pos[i]-point;
+        // At the corner the short side rail takes precedence. Give the puck
+        // room to pass the paddle instead of reflecting it back into the wall.
+        if (sideRail) {
+            offset.x=inward*(PadR+DiscR+1);
+            speed=new Vector2(0,away*Mathf.Clamp(Mathf.Abs(speed.y),345,710));
+        } else {
+            offset.y=away*(PadR+DiscR+1);
+            float direction=Mathf.Abs(point.x-W/2)>W*.32f ? inward : (offset.x>0 ? -1 : 1);
+            speed=new Vector2(direction*Mathf.Clamp(Mathf.Abs(speed.x),345,710),0);
+        }
+        pos[i]=OnHalf(i,point+offset);
+        vel[i]=Vector2.zero;
+    }
+
     void Tick(float dt)
     {
         for(int n=0;n<sparks.Length;n++)if(sparks[n].life>0) {sparks[n].p+=sparks[n].v*dt;sparks[n].life-=dt;}
@@ -380,11 +407,27 @@ public sealed class PuckDuel : MonoBehaviour
             // A miss on the far half still moves the paddle but cannot bend the puck.
             bool pulse=dash[i]>0 && delta.sqrMagnitude<=Reach*Reach && delta.x*(i==0?1:-1)>=0
                 && (p.x-W/2)*(i==0?1:-1)<=DiscR;
-            if(!contact && !pulse) continue;
+            if(!contact && !pulse) {
+                if (delta.sqrMagnitude>(PadR+DiscR+7)*(PadR+DiscR+7)) separated[i]+=dt;
+                else separated[i]=0;
+                if (separated[i]>=.055f) touching[i]=false;
+                continue;
+            }
+            separated[i]=0;
             var normal=delta.sqrMagnitude<.01f ? new Vector2(i==0?1:-1,0) : delta.normalized;
             if (contact) p=pos[i]+normal*(PadR+DiscR+.1f);
             var relative=Vector2.Dot(speed-vel[i],normal);
-            if(relative<0 || pulse) Hit(i,p,normal,relative);
+            bool newHit=(relative<0 && !touching[i]) || pulse;
+            if (newHit) {
+                Hit(i,p,normal,relative);
+                touching[i]=true;
+            }
+            // If the paddle squeezes the puck into a solid rail, give it a
+            // tangent along the rail and yield the paddle. Never clamp inside a goal.
+            bool sideRail=(p.x<MinX+DiscR || p.x>MaxX-DiscR) && Mathf.Abs(p.y-MidY)>=Mouth-DiscR;
+            bool endRail=p.y<MinY+DiscR || p.y>MaxY-DiscR;
+            if (contact && (sideRail || endRail)) ReleasePin(i,ref p,sideRail);
+            else if (contact && !newHit && relative<0) speed=Vector2.ClampMagnitude(speed-relative*normal,940);
         }
         for(int i=0;i<2;i++) dash[i]=Mathf.Max(0,dash[i]-dt);
         if(p.y<MinY+DiscR || p.y>MaxY-DiscR){
@@ -507,6 +550,14 @@ public sealed class PuckDuel : MonoBehaviour
         float x=i==0 ? 56 : 901;
         string label=bot ? (Picker.BotLocked(i) ? "Bot   /   Locked" : "Bot   /   Join here") : Identity(player);
         Txt(x,10,243,38,i==0 ? "LEFT" : "RIGHT",color,28,true,align);
+        if (!bot && player?.PhoneId!=null) {
+            var hub=Lobby!=null ? Lobby.Input : GetComponent<ControllerPlusInput>();
+            bool linked=hub.HasPeerInput(player.PhoneId);
+            string route=linked ? "WebRTC" : "Relay";
+            float badge=i==0 ? x+83 : x+51;
+            Box(badge,17,90,26,Alpha(linked?green:paper,.16f),12);
+            Txt(badge,16,90,26,route,linked?green:paper,15,true);
+        }
         Txt(x,45,243,31,label,paper,label.Length>22 ? 15 : 18,false,align);
         float sx=i==0 ? 312 : 784;
         float charge=Charge(i);

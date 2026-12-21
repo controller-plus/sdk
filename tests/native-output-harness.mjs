@@ -38,7 +38,8 @@ function csharp(text) {
     .replace(/(\w+)\.TryPeek\(out (\w+)\)/g, "(($2 = $1.PeekOrNull()) !== null)")
     .replace(/(\w+)\.TryDequeue\(out (\w+)\)/g, "(($2 = $1.DequeueOrNull()) !== null)")
     .replace(/new FeedbackId \{ id = requestId \}/g, "({ id: requestId })")
-    .replace(/new OutgoingMessage \{ Message = message, Feedback = feedback \}/g, "({ Message: message, Feedback: feedback, Cancelled: false })");
+    .replace(/new OutgoingMessage \{ Message = message, Feedback = feedback, Deadline = ([^}]+)\}/g, "({ Message: message, Feedback: feedback, Deadline: $1, Cancelled: false })")
+    .replaceAll("json.Substring(1)", "json.substring(1)");
 }
 function compile(env, parameters, text) {
   // The input is local repository source, never a frame or other untrusted input.
@@ -50,13 +51,16 @@ export async function unityQueue() {
     ready: true, closed: false, outgoing: new Queue(), priorityOutgoing: new Queue(), outputTimes: new Queue(), OutputNow: 0,
     Encoding: { UTF8: { GetByteCount: value => Buffer.byteLength(value) } },
     JsonUtility: { ToJson: JSON.stringify }, string: { IsNullOrEmpty: value => !value },
+    Mathf: {Max:Math.max}, TryPeerFeedback:()=>false,
   };
-  env.Enqueue = compile(env, "message, priority = false, feedback = null", csharp(body(source, "private bool Enqueue(")));
+  env.DiscardExpired = compile(env,"now", csharp(body(source,"private void DiscardExpired(")));
+  env.Enqueue = compile(env, "message, priority = false, feedback = null, impulse = false", csharp(body(source, "private bool Enqueue(")));
   const feedback = compile(env, "payload, requestId = null", csharp(body(source, "private void SendFeedback(")));
   const peek = compile(env, "", `let message = null, priority = false; const result = (() => { ${csharp(body(source, "private bool PeekOutgoing("))} })(); return { result, message, priority };`);
   const sent = compile(env, "priority", csharp(body(source, "private void SentOutgoing(")));
   return {
     feedback,
+    advance(seconds) { env.OutputNow+=seconds; },
     flush() {
       const frames = [];
       for (let i = 0; i < 200; i++) {

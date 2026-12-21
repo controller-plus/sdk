@@ -32,6 +32,23 @@ Seats are the strings in `ControllerJoined`, `ControllerLeft` and `ControllerRem
 
 Phones also appear in `Gamepad.all`: an action bound to `<Gamepad>` hears every phone. Pair each Gamepad with your `PlayerInput` or `InputUser` for one player per phone. Physical controllers keep using Unity's normal input path. `Remap` changes button positions; use Input System processors and rebinding for the rest.
 
+## Phone input over WebRTC
+
+Puck Duel 1.4.0 includes the setup in the complete Unity project. To enable it in your desktop game, use Controller+ Input 0.29.0 from this folder. In Package Manager install **com.unity.webrtc** by name, version **3.0.0**. Set the option before opening a relay room.
+
+```csharp
+var lobby = gameObject.AddComponent<ControllerPlusLobby>();
+var hub = gameObject.GetComponent<ControllerPlusInput>();
+hub.EnablePeerInput = true;
+lobby.OpenRoom("my-game", "My Game", 4);
+```
+
+The optional adapter targets the editor and desktop players. The relay handles joining, controller settings and signaling. Each compatible phone can then send input over its own data channel and receive vibration there. No microphone or camera is needed. On macOS, explain local network access in the player’s `NSLocalNetworkUsageDescription` and allow it when prompted to try a LAN connection.
+
+Check `hub.CanOfferPeers` for support and `hub.HasPeerInput(playerId)` for the current input path. A WebRTC connection can use a direct route or TURN. Check the phone for its route. `hub.PeerPingMs(playerId)` is nullable and only available when the phone reports a measurement. Keep reading the same Gamepad across path changes. If the package is absent or a peer connection cannot open, input continues over the room socket.
+
+Poll the picker every frame. Send one `Pulse` when an impact starts. A stronger hit can replace a weaker one, while repeats cannot extend the original motor deadline. Call `StopFeedback()` on the picker on pause.
+
 ## Player lifecycle
 
 `Roster` returns a detached read-only list of `Player` entries: `Id`, `Name`, `Connected` and `Reserved`. A listed, disconnected seat is reserved. Use IDs for assignment and names for display.

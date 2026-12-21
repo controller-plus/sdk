@@ -12,6 +12,18 @@ Play air hockey against a bot or a friend. Mix phones, regular gamepads and a sh
 
 The Mac player was built with Unity 6000.7.0f1 and Input System 6.7.0. The package minimums are not a compatibility claim for every editor and device.
 
+## Check the phone connection
+
+![The green WebRTC label beside Left shows that Indigo’s phone has switched to a data channel.](images/puck-duel-webrtc.png)
+
+The [complete project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel) includes Unity WebRTC 3.0.0. When importing the sample into your own desktop project, add `com.unity.webrtc` version `3.0.0` in Package Manager to enable the same option. Puck Duel sets `EnablePeerInput` before opening the room. It can still run without that package.
+
+When you scan the game QR, look next to your side during a rally. **Relay** means the room server carries your input. **WebRTC** means the phone has switched to a data channel. Check the phone for **Same Wi-Fi**, **Direct** or **Nearby server**. The last of these uses TURN. Allow local network access if prompted. A hotspot can block connections between clients.
+
+One Pro player upgrades the room’s fallback server for everyone. **Pro server** describes the room route. A guest keeps their own subscription status. Relay ping only measures the phone’s round trip to that server. [Read about routes and latency](https://controller.plus/docs/connections.html#routes-and-latency).
+
+Hold a paddle against the puck in a corner. The puck slides along the wall. Vibration fires on contact and ends even if you keep pushing. A fresh hit or a stronger Burst can trigger a new pulse.
+
 ## Choose sides
 
 ![Left edits Right, with the teal border and the orange seat shown together](images/puck-duel-picker.png)

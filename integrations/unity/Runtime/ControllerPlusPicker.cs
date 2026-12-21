@@ -19,7 +19,7 @@ namespace ControllerPlus
             public bool Online { get { return IsKeyboard ? Keyboard.current != null : Pad != null && Pad.added && Pad.enabled; } }
             public bool Vibration { get; internal set; } = true;
             internal bool parked, navHeld;
-            internal float pulseEnd;
+            internal float pulseEnd, pulseReady;
             internal float pulsePower;
             internal float litUntil;
         }

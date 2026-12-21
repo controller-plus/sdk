@@ -10,6 +10,8 @@ Puck Duel was tested with **Unity 6000.7.0f1 and Input System 6.7.0** on macOS. 
 
 **Commercial games are welcome.** The [Controller+ SDK Integration License](LICENSE.md) permits you to modify the SDK and distribute it with your game.
 
+For phone input over WebRTC, use the [complete Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel) or [enable it in your game](integrations/unity/README.md#phone-input-over-webrtc). The same phone can switch back to the relay during play.
+
 ## Try Puck Duel
 
 [Download Puck Duel](https://controller.plus/downloads#puck-duel) · [Complete Unity project and other examples](https://github.com/controller-plus/examples)

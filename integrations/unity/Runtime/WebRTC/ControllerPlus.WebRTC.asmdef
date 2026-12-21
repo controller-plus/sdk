@@ -1,0 +1,11 @@
+{
+    "name": "ControllerPlus.WebRTC",
+    "rootNamespace": "ControllerPlus",
+    "references": [ "ControllerPlus.Input", "Unity.WebRTC" ],
+    "includePlatforms": [ "Editor", "macOSStandalone", "WindowsStandalone64", "LinuxStandalone64" ],
+    "autoReferenced": true,
+    "defineConstraints": [ "CONTROLLER_PLUS_WEBRTC" ],
+    "versionDefines": [
+        { "name": "com.unity.webrtc", "expression": "[3.0.0,4.0.0)", "define": "CONTROLLER_PLUS_WEBRTC" }
+    ]
+}

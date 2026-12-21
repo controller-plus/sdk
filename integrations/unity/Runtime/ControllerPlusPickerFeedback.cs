@@ -16,12 +16,19 @@ namespace ControllerPlus
             milliseconds=Mathf.Clamp(milliseconds,20,300);
             float power=Mathf.Max(low,high);
             float now=Time.realtimeSinceStartup;
-            if (player.pulseEnd>now && player.pulsePower>power) return;
+            // A contact held for many physics steps cannot extend its own deadline.
+            // A stronger impact can replace the initial dash immediately.
+            if (now<player.pulseReady && power<=player.pulsePower+.02f) {
+                // Extend only the quiet period, never the running motor.
+                player.pulseReady=Mathf.Max(player.pulseReady,now+.08f);
+                return;
+            }
             try {
                 if (player.PhoneId!=null) hub.Rumble(player.PhoneId,low,high,milliseconds);
                 else player.Pad.SetMotorSpeeds(low,high);
                 player.pulseEnd=now+milliseconds*.001f;
                 player.pulsePower=power;
+                player.pulseReady=player.pulseEnd+.045f;
             } catch (NotSupportedException) { player.pulseEnd=0; }
               catch (InvalidOperationException) { player.pulseEnd=0; }
         }
@@ -34,10 +41,11 @@ namespace ControllerPlus
             else Pulse(player,.44f,.72f,145);
         }
 
-        private void Stop(Choice d)
+        private void Stop(Choice d,bool cancel=true)
         {
+            if (cancel) { d.pulseReady=0; d.pulsePower=0; }
             if (d.pulseEnd<=0) return;
-            d.pulseEnd=0; d.pulsePower=0;
+            d.pulseEnd=0;
             if (!d.Online || d.IsKeyboard) return;
             try {
                 if (d.PhoneId!=null) hub.StopFeedback(d.PhoneId,"vibration");
@@ -56,7 +64,7 @@ namespace ControllerPlus
                 if (d.pulseEnd<=0 || d.pulseEnd>Time.realtimeSinceStartup) continue;
                 // Phones already run a timed pulse. USB and virtual gamepads need an explicit stop.
                 if (d.PhoneId!=null) d.pulseEnd=0;
-                else Stop(d);
+                else Stop(d,false);
             }
         }
     }

@@ -27,3 +27,17 @@ for (const [name, create] of [["Unity", unityQueue], ["Unreal", unrealQueue]]) {
     assert.ok(frames.findIndex(f => f.cue === "ui.confirm") > frames.findIndex(f => f.mode === "stop"));
   });
 }
+
+test("Unity keeps one unsent impact per player and discards old impulses",async()=>{
+  const q=await unityQueue();
+  const hit=(id,high)=>q.feedback({mode:"rumble",playerId:id,low:.3,high,durationMs:115});
+  q.feedback({mode:"cue",playerId:"p1",cue:"game.win"});
+  for(let i=0;i<360;i++) hit("p1",.5);
+  hit("p1",.96);hit("p1",.5);hit("p2",.3);
+  assert.deepEqual(q.flush().map(f=>[f.payload.playerId,f.payload.high]),[["p1",undefined],["p1",.96],["p2",.3]]);
+  hit("p1",.6);
+  q.advance(.13);
+  assert.deepEqual(q.flush(),[]);
+  hit("p1",.7);q.feedback({mode:"stop",channel:"vibration",playerId:"p1"});
+  assert.deepEqual(q.flush().map(f=>f.payload.mode),["stop"]);
+});

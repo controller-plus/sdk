@@ -239,3 +239,21 @@ test("a browser's vibration has one strength, so a faint cue is a short pulse an
     assert.ok(steps.length > 0 && steps.every(n => Number.isInteger(n) && n >= 0), name);
   }
 });
+
+test("corner contact collapses to one short impact, while stronger hits and stops still work",async()=>{
+  const doc=globalThis.document;
+  globalThis.document={hidden:false};
+  try {
+    const statuses=[], player=new FeedbackPlayer({endpoint:"wss://game.example/game/ws",result:r=>statuses.push(r.status)});
+    let count=0;
+    player.vibration=()=>{count++;return true;};
+    const pulse=(high=.6,durationMs=115)=>player.play({mode:"rumble",high,low:.3,durationMs,id:"corner"});
+    for(let i=0;i<360;i++)await pulse();
+    assert.equal(count,1);
+    assert.equal(statuses.filter(s=>s==='rate_limited').length,359);
+    await pulse(1,170);assert.equal(count,2);
+    await player.play({mode:'stop',channel:'vibration'});
+    await pulse();assert.equal(count,3);
+    await pulse(.45,250);await pulse(.45,250);assert.equal(count,5);
+  }finally{globalThis.document=doc;}
+});

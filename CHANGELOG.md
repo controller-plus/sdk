@@ -2,6 +2,14 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.29.0 (22 December 2026)
+
+**Unity.** Desktop games can opt into WebRTC phone input with Unity WebRTC 3.0.0. A phone keeps its seat when it switches between the relay and a peer connection. The socket reader now handles input bursts independently of rendering.
+
+**Feedback.** The Unity picker and browser controller suppress repeated short rumbles. A stronger impact can replace a weaker pulse. Unity drops expired pulses before sending them and preserves stop commands.
+
+**Puck Duel 1.4.0.** The scoreboard shows the route for each phone. Paddles respond faster to direction changes. A puck squeezed against the wall slides free and one continuous contact gives one tap.
+
 ## 0.28.0 (22 December 2026)
 
 **Local multiplayer.** The Unity picker distinguishes the menu owner from the side being edited, lists available controllers, supports a persistent bot and routes timed vibration to the right device. Puck Duel 1.3.0 adds a faster Burst, X button support, independent vibration and a control reference.
