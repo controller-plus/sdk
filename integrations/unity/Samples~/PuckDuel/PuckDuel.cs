@@ -95,7 +95,7 @@ public sealed class PuckDuel : MonoBehaviour
         var hub = GetComponent<ControllerPlusInput>();
         hub.EnablePeerInput=true;
         hub.InputSilenceSeconds=.68f;
-        Picker = new ControllerPlusPicker(hub) { AllowSolo = true };
+        Picker = new ControllerPlusPicker(hub) { AllowSolo = true, GamepadDeadzone = .04f };
         Picker.Changed += TellPhones;
         Picker.MenuChanged += TellPhones;
         Picker.HelpRequested += ToggleHelp;
@@ -325,7 +325,15 @@ public sealed class PuckDuel : MonoBehaviour
         var move = bot ? BotMove(i,dt) : Picker.Move(i);
         if (!bot) move.y=-move.y;
         Vector2 targetVelocity = move*(bot ? 430 : 735);
+        // Keep thumb distance in the velocity and the launch. A small push
+        // should be a small first step, even if it lasts just one frame.
         float acceleration = move.sqrMagnitude>.01f ? 12400 : 17200;
+        if (!bot) {
+            float amount = Mathf.Clamp01(move.magnitude);
+            bool slowing = targetVelocity.sqrMagnitude < vel[i].sqrMagnitude ||
+                Vector2.Dot(vel[i],targetVelocity) < 0;
+            acceleration = slowing ? 22400 : Mathf.Lerp(1800,16800,amount);
+        }
         if (dash[i]>0) {
             // Lead a moving disc, but never cross the center line or teleport to it.
             float lead=Mathf.Clamp(((Puck-pos[i]).magnitude-Reach)/1900,0,.115f);

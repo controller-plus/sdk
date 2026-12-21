@@ -228,12 +228,30 @@ namespace ControllerPlus
                 if (CanPick(side,devices[index])) { Pick(side,devices[index].Id); return; }
             }
         }
+        /// Physical and desktop virtual pads use Unity's stick processor by default.
+        /// Set a value in [0, 1) to use one radial dead zone in this picker only.
+        /// Phones paired directly have already shaped the touch input on the device.
+        public float? GamepadDeadzone { get; set; }
+
+        private Vector2 Stick(Choice device)
+        {
+            var stick = device.Pad.leftStick;
+            if (device.PhoneId != null) return stick.ReadUnprocessedValue();
+            if (!GamepadDeadzone.HasValue) return stick.ReadValue();
+            float zone = GamepadDeadzone.Value;
+            if (!(zone >= 0 && zone < 1)) return stick.ReadValue();
+            Vector2 raw = stick.ReadUnprocessedValue();
+            float length = raw.magnitude;
+            if (length <= zone) return Vector2.zero;
+            return raw * (Mathf.Clamp01((length - zone) / (1 - zone)) / length);
+        }
+
         public Vector2 Move(int side)
         {
             var d = seats[side];
             if (d == null || !d.Online || IsBot(side)) return Vector2.zero;
             if (!d.IsKeyboard) {
-                Vector2 a = d.Pad.leftStick.ReadValue(), b = d.Pad.dpad.ReadValue();
+                Vector2 a = Stick(d), b = d.Pad.dpad.ReadValue();
                 return Vector2.ClampMagnitude(a.sqrMagnitude > b.sqrMagnitude ? a : b, 1);
             }
             var k = Keyboard.current;

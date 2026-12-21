@@ -24,6 +24,14 @@ One Pro player upgrades the room’s fallback server for everyone. **Pro server*
 
 Hold a paddle against the puck in a corner. The puck slides along the wall. Vibration fires on contact and ends even if you keep pushing. A fresh hit or a stronger Burst can trigger a new pulse.
 
+## Control your speed
+
+Move the left stick a little to line up the paddle. Push it halfway to follow the puck and to the rim to sprint. Let go to brake. Burst still makes the same short dash at any stick position. The D-pad and keyboard give full-speed directions.
+
+With a game QR, `ControllerPlusPicker.Move(side)` keeps the strength the phone sends. With a desktop virtual pad, use the **Gamepad** profile to keep analog movement. Mapping the stick to arrow keys gives the game only pressed or released.
+
+Puck Duel sets `GamepadDeadzone = 0.04f` on the picker for physical and virtual pads. This affects only that picker. Other games can leave the property unset for Unity’s default or raise it if a controller drifts. In `Drive`, multiply the movement vector by top speed and use its length for acceleration. Keep that length when changing direction.
+
 ## Choose sides
 
 ![Left edits Right, with the teal border and the orange seat shown together](images/puck-duel-picker.png)

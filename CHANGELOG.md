@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.30.0 (22 December 2026)
+
+**Touch sticks.** Use the whole circle in the browser controller. A small deflection gives fine control, and reaching the rim gives full speed. This works on both sticks in compact, full and custom layouts.
+
+**Unity.** The picker preserves the strength a phone sends. Physical and virtual gamepads keep Unity’s default processing unless the game sets `GamepadDeadzone` on the picker. Puck Duel 1.4.1 uses a small radial dead zone for gamepads and varies paddle acceleration with the push.
+
 ## 0.29.0 (22 December 2026)
 
 **Unity.** Desktop games can opt into WebRTC phone input with Unity WebRTC 3.0.0. A phone keeps its seat when it switches between the relay and a peer connection. The socket reader now handles input bursts independently of rendering.

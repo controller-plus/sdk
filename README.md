@@ -18,7 +18,7 @@ For phone input over WebRTC, use the [complete Unity project](https://github.com
 
 ![Left edits the right controller while keeping its own gamepad](docs/images/puck-duel-picker.png)
 
-[Puck Duel](docs/puck-duel.md) is a Unity air hockey game for one or two people. Open either side’s input list, switch back to a bot at any time and use **Burst** to dash and shoot. [Design a local multiplayer lobby](https://github.com/controller-plus/examples/blob/main/docs/local-coop-ux.md) with the same rules for joining, focus, controller ownership and feedback.
+[Puck Duel](docs/puck-duel.md) is a Unity air hockey game for one or two people. [Push the stick a little to aim or all the way to sprint](docs/puck-duel.md#control-your-speed). Open either side’s input list, switch back to a bot at any time and use **Burst** to dash and shoot. [Design a local multiplayer lobby](https://github.com/controller-plus/examples/blob/main/docs/local-coop-ux.md) with the same rules for joining, focus, controller ownership and feedback.
 
 In Unity Package Manager, select **Install package from disk** and choose [integrations/unity/package.json](integrations/unity/package.json). Then import **Puck Duel** from Samples, open `PuckDuel.unity` and press Play. The [setup guide](docs/puck-duel.md) covers Input System settings and offline play.
 

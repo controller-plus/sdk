@@ -49,6 +49,12 @@ Check `hub.CanOfferPeers` for support and `hub.HasPeerInput(playerId)` for the c
 
 Poll the picker every frame. Send one `Pulse` when an impact starts. A stronger hit can replace a weaker one, while repeats cannot extend the original motor deadline. Call `StopFeedback()` on the picker on pause.
 
+## Analog movement
+
+Read `picker.Move(side)` each frame and multiply by your top speed. Keep the length of the vector. Normalizing it turns a gentle push into a sprint. A touch stick already has a quiet center, so the picker reads the full value from direct phones. Keyboard directions and the D-pad still give full speed.
+
+Physical pads and desktop virtual pads use Unity’s stick settings by default. Set `picker.GamepadDeadzone = 0.04f` for a small radial dead zone within this picker, as in Puck Duel. Raise it if a worn stick drifts. Set it back to `null` to use Unity’s settings. This does not change other input actions or the project’s Input System settings.
+
 ## Player lifecycle
 
 `Roster` returns a detached read-only list of `Player` entries: `Id`, `Name`, `Connected` and `Reserved`. A listed, disconnected seat is reserved. Use IDs for assignment and names for display.

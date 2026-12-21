@@ -11,7 +11,7 @@ JAVA=${JAVA_HOME:+$JAVA_HOME/bin/}java
 JAR=${JAVA_HOME:+$JAVA_HOME/bin/}jar
 GSON_JAR=${GSON_JAR:-$HOME/.m2/repository/com/google/code/gson/gson/2.15.0/gson-2.15.0.jar}
 OUT=${OUT:-${TMPDIR:-/tmp}/controller-plus-jvm-build}
-VERSION=0.29.0
+VERSION=0.30.0
 [ -f "$GSON_JAR" ] || { echo "Gson 2.15.0 not found at $GSON_JAR. Set GSON_JAR (Maven coordinates com.google.code.gson:gson:2.15.0)." >&2; exit 1; }
 mkdir -p "$OUT"
 step=${1:-all}
