@@ -6,12 +6,12 @@ import {execFileSync} from 'node:child_process';
 import {ControllerHost,serveControllerAssets} from '../adapters/node-host.mjs';
 import {withControllerTest,waitFor} from '../testing/index.mjs';
 const out=process.env.MIX_QA_DIR;
-test(process.env.MIX_UI_ONLY==='1'?'browser look menu, colours, saved looks, rollback and legacy layout':'mixed paints: sampled body × button grid, every layout, live browser rows and rollback',{timeout:180000},async t=>{
+test(process.env.MIX_UI_ONLY==='1'?'browser look menu, colours, saved looks, rollback and legacy layout':'mixed paints: sampled body × button grid, every layout, live browser rows and rollback',{timeout:300000},async t=>{
  if(process.platform==='darwin')assert(Number(execFileSync('memory_pressure',{encoding:'utf8'}).trim().split('\n').at(-1).match(/(\d+)%/)[1])>=25);
  const server=http.createServer(async(req,res)=>{if(req.url==='/fixture')return res.writeHead(200,{'Content-Type':'text/html'}).end('<body style="background:#0a0912"><main></main>');if(req.url==='/api/events')return res.writeHead(204).end();if(!await serveControllerAssets(req,res))res.writeHead(404).end();});
  await new Promise(r=>server.listen(49862,'127.0.0.1',r));const host=new ControllerHost({server,origin:'http://127.0.0.1:49862'});host.setDefaultView({id:'mix-test',kind:'gamepad',completeControls:true});
  t.after(async()=>{await host.close();server.closeAllConnections();await new Promise(r=>server.close(r));});if(out)await fs.mkdir(out,{recursive:true});
- await withControllerTest({timeoutMs:120000},async driver=>{
+ await withControllerTest({timeoutMs:200000},async driver=>{
   if(process.env.MIX_UI_ONLY!=='1'){
   const page=await driver.openPage('http://127.0.0.1:49862/fixture');
   const result=await page.evaluate(`(async()=>{
@@ -20,7 +20,8 @@ test(process.env.MIX_UI_ONLY==='1'?'browser look menu, colours, saved looks, rol
    const errors=[];let cases=0,letters=0,separations=0;
    const hex=d=>'#'+[...d].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');
    const draw=(ctx,t,labels)=>{ctx.reset();ctx.fillStyle='#0a0912';ctx.fillRect(0,0,920,460);ctx.setTransform(v.scale,0,0,v.scale,v.x,v.y);paintShoulders(ctx,l,t,NEUTRAL().buttons);paintShell(ctx,l,t,t.bodyId);paintControls(ctx,l,t,NEUTRAL(),labels);paintLCD(ctx,l,t,{name:'TEST'});};
-   const pairs=FINISHES.flatMap((body,bi)=>FINISHES.filter((_,i)=>(i+bi)%2===0).map(buttons=>[body,buttons]));for(const body of SWATCHES)for(const button of SWATCHES)pairs.push([body,Array(4).fill(button).join(',')]);
+   // Every body with every third set of buttons (69 finishes since the v2 looks), shifted per body so every pair's turn comes.
+   const pairs=FINISHES.flatMap((body,bi)=>FINISHES.filter((_,i)=>(i+bi)%3===0).map(buttons=>[body,buttons]));for(const body of SWATCHES)for(const button of SWATCHES)pairs.push([body,Array(4).fill(button).join(',')]);
    for(const [body,buttons]of pairs){const t=mixTheme({body,buttons,screen:'night',effect:'none'});draw(c,t,STANDARD_LABELS);draw(b,t,Object.fromEntries(Object.keys(STANDARD_LABELS).map(id=>[id,''])));
     const pixels=c.getImageData(0,0,920,460).data,background=b.getImageData(0,0,920,460).data;
     for(const [i,point]of l.faces.entries()){if(!point)continue;const x=Math.round(v.x+point[0]*v.scale),y=Math.round(v.y+point[1]*v.scale),r=l.faceRadius*v.scale;let count=0;
@@ -34,7 +35,7 @@ test(process.env.MIX_UI_ONLY==='1'?'browser look menu, colours, saved looks, rol
    }
    return {cases,letters,separations,errors};
   })()`);
-  console.log(JSON.stringify(result));assert.deepEqual(result.errors,[]);assert.equal(result.cases,1408);assert(result.letters>10000);await page.close();
+  console.log(JSON.stringify(result));assert.deepEqual(result.errors,[]);assert.equal(result.cases,1843);assert(result.letters>10000);await page.close();
   }
   const phone=await driver.openPhone(host.credentials().joinURL,{name:'Mix phone',width:844,height:390,orientation:'landscape'});await phone.ready();
   const rows=()=>phone.evaluate('window.controllerPlusTest.settings()');

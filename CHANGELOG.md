@@ -2,6 +2,14 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.25.0 (21 December 2026)
+
+**Browser controller.** New looks, and light that moves with the phone. No breaking changes.
+
+- **21 new looks, 69 in all** (`web/finish-catalogue.mjs`). Camo: Blue, Desert, Snow, Urban and Night Camo, Pink Camo, and the pixel patterns Pixel Camo and Pixel Blue. Metal: Solid Gold, Rose Gold, Black & Gold and Gunmetal, with Gold and Chrome now polished metal. Mixes: Cube Camo, Gold Camo, Pixel Cube, Royal and Pop Camo. Pop gains Teal Pop, Plum, Forest and Coral. Camo, Metal and Mixes come right after the free colours; the see-through and animated looks move to the end.
+- **Shine that follows the tilt** (`web/look-tilt.mjs`). On a metal look the light bands and the glints on the grips slide as the phone leans and rolls, like a reflection; the sheen of glossy and see-through looks follows a move, then drifts again. It listens to `deviceorientation` without asking for motion permission, keeps the still look when the player prefers reduced motion or the page is hidden, and redraws only when the light changes. The iPhone and Android apps use the same numbers.
+- **A press's light** comes from under the pressed key and spreads over the button pad, the wells and the shell, instead of sitting under the pad.
+
 ## 0.24.2 (21 December 2026)
 
 Submitting a pull request now grants All Blue LLC permission to use the contribution commercially under the [contributor license](CONTRIBUTING.md). The public source license is unchanged.

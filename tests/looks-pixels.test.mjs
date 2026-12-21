@@ -7,20 +7,33 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {serveControllerAssets} from '../adapters/node-host.mjs';
-import {FINISHES,FINISH_SHELVES,FREE_FINISHES,PAD_THEMES,FINISH_PALETTES} from '../web/finish-catalogue.mjs';
+import {FINISHES,FINISH_SHELVES,FREE_FINISHES,PAD_THEMES,FINISH_PALETTES,finishName} from '../web/finish-catalogue.mjs';
 const require=createRequire(import.meta.url);let puppeteer;try{puppeteer=require('puppeteer-core');}catch{try{puppeteer=require('/opt/homebrew/lib/node_modules/puppeteer-core');}catch{}}
 test('finish catalogue assigns every finish once and retains free choices',()=>{
- assert.equal(FINISHES.length,48);assert.equal(new Set(FINISHES).size,FINISHES.length);
+ assert.equal(FINISHES.length,69);assert.equal(new Set(FINISHES).size,FINISHES.length);
+ // The v2 looks (20 Dec 2026): Camo, Metal and Mixes come first after the free shelf; see-through and alive last.
+ assert.deepEqual(FINISH_SHELVES.map(s=>s.name),['Free','Camo','Metal','Mixes','Throwback','Pop','Pastel','Materials','See-through','Alive']);
+ assert.deepEqual(FINISH_SHELVES[1].finishes,['camo','blue-camo','desert-camo','snow-camo','urban-camo','pixel-camo','pixel-blue','night-camo','pink-camo']);
+ assert.deepEqual(FINISH_SHELVES[2].finishes,['gold','chrome','solid-gold','rose-gold','black-gold','gunmetal']);
+ assert.deepEqual(FINISH_SHELVES[3].finishes,['cube-camo','gold-camo','pixel-cube','royal','pop-camo']);
+ assert.deepEqual(FINISH_SHELVES[5].finishes.slice(-4),['teal-pop','plum-mustard','forest','coral']);
+ for(const shelf of FINISH_SHELVES.slice(1)){assert.equal(shelf.pro,true);for(const id of shelf.finishes)assert(!FREE_FINISHES.has(id),id);}
+ assert.equal(finishName('black-gold'),'Black & Gold');assert.equal(finishName('plum-mustard'),'Plum');assert.equal(finishName('gold'),'Gold');assert.equal(finishName('chrome'),'Chrome');assert.equal(finishName('pixel-camo'),'Pixel Camo');
+ // Gold and Chrome keep their ids and names and are polished metal now.
+ for(const id of ['gold','chrome','solid-gold','rose-gold','black-gold','gunmetal'])assert.equal(PAD_THEMES[id].texture,'metal',id);
+ for(const id of ['pixel-camo','pixel-blue','pixel-cube'])assert.equal(PAD_THEMES[id].texture,'digital',id);
+ for(const id of ['blue-camo','desert-camo','snow-camo','urban-camo','night-camo','pink-camo','cube-camo','pop-camo'])assert.equal(PAD_THEMES[id].pattern.length,4,id);
+ assert.deepEqual(FINISHES.filter(id=>PAD_THEMES[id].keyMetal),['solid-gold','black-gold','gold-camo','royal']);
  assert.deepEqual(FINISH_SHELVES[0].finishes,['classic','brick','graphite','snow','sand','slate','olive']);
  for(const id of ['classic','classic_dual','graphite','snow','brick','sand','slate','olive'])assert(FREE_FINISHES.has(id));
  for(const id of FINISHES){assert(PAD_THEMES[id]);if(FINISH_PALETTES[id]?.pro===false)assert(FREE_FINISHES.has(id));}
  for(const id of ['sand','slate','olive']){assert.equal(PAD_THEMES[id].fx,'none');assert.equal(new Set(PAD_THEMES[id].buttons).size,1);}
 });
-test('all animated SDK finishes leave every control unchanged in every pad layout, idle and held',{skip:!puppeteer,timeout:180000},async t=>{
+test('all animated SDK finishes leave every control unchanged in every pad layout, idle and held',{skip:!puppeteer,timeout:420000},async t=>{
  if(process.platform==='darwin')assert(Number(execFileSync('memory_pressure',{encoding:'utf8'}).trim().split('\n').at(-1).match(/(\d+)%/)[1])>=25,'at least 25% free memory before Chrome');
  const server=http.createServer(async(req,res)=>{if(req.url==='/fixture')return res.writeHead(200,{'Content-Type':'text/html'}).end('<link rel="stylesheet" href="/sdk/web/gamepad.css"><style>.test-pad{position:relative;width:920px;height:460px}</style><div id="root"></div>');if(!await serveControllerAssets(req,res))res.writeHead(404).end();});
  await new Promise(r=>server.listen(49861,'127.0.0.1',r));const dir=await fs.mkdtemp(path.join(os.tmpdir(),'looks-pixels-'));
- const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,pipe:true,userDataDir:dir,args:['--enable-automation','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--disable-gpu','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
+ const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,pipe:true,protocolTimeout:400000,userDataDir:dir,args:['--use-mock-keychain','--password-store=basic','--enable-automation','--disable-background-networking','--disable-component-update','--disable-sync','--no-first-run','--disable-gpu','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
  t.after(async()=>{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));await fs.rm(dir,{recursive:true,force:true});});
  const page=await browser.newPage();await page.goto('http://127.0.0.1:49861/fixture');
  const result=await page.evaluate(async()=>{

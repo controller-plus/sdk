@@ -22,6 +22,7 @@ import { gamepadInstruments } from "./surface-layout.mjs";
 import { createSurfaceView, testViewportPoint, testViewportRect } from "./surface.mjs";
 import { isSurfaceRelease } from "./trackpad-gesture.mjs";
 import { createGamepad, pressKind } from "./gamepad.mjs";
+import { createLookTilt } from "./look-tilt.mjs";
 import { normalizeParts, partsOfLayout, namedLayout, nearestLayout, partRows, sideChoice, withSide, under, FIRST_IDS, PART_HELP, PART_SHORT, SHOULDER_SHORT } from "./gamepad-parts.mjs";
 import { createPressFeedback } from "./press-feedback.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
@@ -293,9 +294,18 @@ function renderPad() {
   gamepad.setTurn(turn);
   gamepad.setStatus(controllerStatus());
   gamepad.setPaused($("options").open || !$("entry").hidden || pad.hidden);
+  lookTilt.refresh();
   // The part rows say what the pad shows now.
   reportSettings();
 }
+// A shiny look's light follows the phone while the gamepad shows it (look-tilt.mjs). It listens to
+// deviceorientation only: where motion needs a permission that was not given, nothing arrives and
+// the look keeps its still light. A look never asks for motion.
+const lookTilt = createLookTilt({
+  active: () => !!gamepad?.shiny && animation && !$("pad").hidden && $("entry").hidden && !$("options").open,
+  turn: () => turn,
+  onLight: light => gamepad?.setLight(light),
+});
 // Wheel, flight and gamepad share the session and positional input mapping.
 let controlMode = ["wheel", "flight", "remote"].includes(storeRead("localStorage", "controller-mode")) ? storeRead("localStorage", "controller-mode") : "gamepad";
 // The modes of the game now on screen, so a new game can pick its own controller (see the gamepad view).
@@ -1814,6 +1824,7 @@ function applyTurn(isGamepad = !$("pad").hidden || !$("surface").hidden || (["su
   const gameScreen = !$("drawn").hidden;
   const next = isGamepad && portrait && (phoneScreen() || gameScreen) && !covered ? turnSide : 0;
   $("rotate-hint").hidden = true;
+  lookTilt.refresh();
   if (next === turn) return;
   turn = next;
   // Apply the dimensions before either renderer reads clientWidth/clientHeight. In rotation

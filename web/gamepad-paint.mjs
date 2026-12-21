@@ -1,7 +1,8 @@
 import { paintLCDNotice } from "./lcd-text.mjs";
+import { REST_LIGHT, sheenShift } from "./look-tilt.mjs";
 // Modeled plastic, rubber and glass, painted in native-pad design units. All surfaces are drawn
 // here: the static shell is retained on its own canvas, never loaded from a skin image.
-import { FACE_IDS, PILL_ANGLE, flapDepth, shoulderLabelSize, labelCenter, centreNameSize, keyNameGap, menuNameGap, shoulderBand, shoulderFlap, shoulderFlaps, shoulderPath, shoulderLabel, innerTrigger, bodyPath, bodyOutlinePath, bodyOutlineLength, padCaptionBoxes, padDisconnectLabelBox } from "./gamepad-layout.mjs";
+import { FACE_IDS, PILL_ANGLE, flapDepth, shoulderLabelSize, labelCenter, centreNameSize, keyNameGap, menuNameGap, shoulderBand, shoulderFlap, shoulderFlaps, shoulderPath, shoulderLabel, innerTrigger, bodyPath, bodyOutlinePath, bodyOutlineLength, padCaptionBoxes, padDisconnectLabelBox, padSilhouette } from "./gamepad-layout.mjs";
 import { BUTTONS } from "../src/controls.mjs";
 import { isShape, paintFaceShape, isMenuIcon, paintMenuIcon, MENU_ICONS, backArrow } from "./face-shapes.mjs";
 
@@ -250,7 +251,7 @@ export function paintHeld(ctx,p,width=4) {
   ctx.lineWidth=width*2;ctx.strokeStyle='#171326d9';ctx.stroke(p);
   ctx.lineWidth=width;ctx.strokeStyle='#fffffff2';ctx.stroke(p);ctx.restore();
 }
-export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=false,disconnectDown=false}={}) {
+export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=false,disconnectDown=false,light=null}={}) {
   if (l.parts) return paintPartsControls(ctx, l, t, input, labels, menuDown, { hostMissing, disconnectDown });
   const down=i=>i===8&&hostMissing?disconnectDown:input.buttons[i]>.5;
   if (!l.centreOnly) {
@@ -264,6 +265,7 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
     inner(ctx,p,2.5,0,2.5,"#ffffff47");inner(ctx,p,5,0,-3,"#0009");
     for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i))radial(ctx,p,["#0009","#0000"],x+Math.cos(rad(angle))*a,y+Math.sin(rad(angle))*a,a*.95);
     if(!t.mixed && (t.buttonFX ?? t.fx) === "neon"){ctx.save();ctx.strokeStyle=t.accent;ctx.lineWidth=2.5;shadow(ctx,8,0,0,t.accent);ctx.stroke(p);ctx.restore();}
+    if(t.keyMetal)keyGlint(ctx,p,x,y,a,t.keyMetal,light);
     const dimple=circle(x,y,a*.26);radial(ctx,dimple,[shade(t.dpad,-.4),shade(t.dpad,.35)],x,y-a*.06,a*.3);inner(ctx,dimple,3,0,2,"#0009");
     for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i)){
       ctx.save();ctx.clip(p);const arm=new Path2D();
@@ -289,6 +291,7 @@ export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=f
     ctx.strokeStyle=shade(base,-.45);ctx.lineWidth=1.6;ctx.stroke(p);
     const gloss=new Path2D();gloss.ellipse(c[0],c[1]-r*.5,r*.62,r*.36,0,0,TAU);linear(ctx,gloss,[pressed?"#ffffff40":"#ffffff8c","#ffffff00"],0,c[1]-r*.86,0,c[1]-r*.14);
     if(t.mixed)fill(ctx,circle(...c,r*.82),cap);
+    if(t.keyMetal&&!icon)keyGlint(ctx,p,c[0],c[1],r,t.keyMetal,light);
     if(pressed)paintHeld(ctx,p,r*.12);
     paintFaceName(ctx,l,labels,i,c,r,ink);    }
     if(t.buttonRims?.[i]){ctx.strokeStyle=t.buttonRims[i];ctx.lineWidth=2;ctx.stroke(p);}
@@ -422,8 +425,10 @@ export function paintLCD(ctx,l,t,{label="",name="PLAYER",route="CONNECTING",hint
   paintSignalDots(ctx,x+w-6,y+25.5,{quality:linkOf({link,connected})==="off"?0:quality,cellular});
 }
 
-function paintSheen(ctx,l,t,skin,time,bursts = []) {
+function paintSheen(ctx,l,t,skin,time,bursts = [],light = REST_LIGHT) {
   const p=l.outline || bodyOutlinePath(l),phase=(time/(skin==="crystal"?4500:7000))%1;
+  // While the phone moves the sweep follows it, then drifts on (look-tilt.mjs).
+  const follow=sheenShift(light)*l.width;
   if(skin === "neon") {
     const colors=["#22d3ee","#a855f7","#f472b6","#22d3ee"],h=(time%6000)/2000,i=Math.floor(h),f=h-i;
     const color="#"+[1,3,5].map(k=>Math.round(parseInt(colors[i].slice(k,k+2),16)*(1-f)+parseInt(colors[i+1].slice(k,k+2),16)*f).toString(16).padStart(2,"0")).join("");
@@ -434,7 +439,7 @@ function paintSheen(ctx,l,t,skin,time,bursts = []) {
     ctx.lineWidth=5/(l.screen?.scale || 1);ctx.lineCap="round";ctx.strokeStyle="#fff";ctx.setLineDash([perimeter*.06,perimeter*.94]);ctx.lineDashOffset=-(time%4500)/4500*perimeter;shadow(ctx,8,0,0,"#fff");ctx.stroke(p);ctx.restore();
   } else {
     ctx.save();ctx.clip(p);
-    const center=-400+phase*(l.width+800),g=ctx.createLinearGradient(center-180,0,center+180,160);
+    const center=-400+phase*(l.width+800)+follow,g=ctx.createLinearGradient(center-180,0,center+180,160);
     g.addColorStop(0,"#ffffff00");g.addColorStop(.5,skin==="crystal"?"#ffffff47":skin==="afterglow"?"#ffd2a824":"#ffffff24");g.addColorStop(1,"#ffffff00");fill(ctx,p,g);
     if(skin==="afterglow"){
       const f=(Math.sin(time/9000*Math.PI-Math.PI/2)+1)*.3;
@@ -445,10 +450,31 @@ function paintSheen(ctx,l,t,skin,time,bursts = []) {
   for(const b of bursts){const f=(time-b.time)/500;if(f<0||f>1)continue;ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=b.color;ctx.lineWidth=2.5;shadow(ctx,8,0,0,b.color);ctx.stroke(circle(...b.center,b.radius*(1+f)));ctx.restore();}
 }
 
+/**
+ * A press's light (Kaan, 21 Dec 2026: "when I press a button - the effects should radiate from
+ * under the buttons - over the controller - ... includin the buttonpad"): the ring a face button
+ * throws, on a layer of its own over the wells and the button pad and under every cap and the
+ * screen, inside the shell and its flaps, as the apps draw their sparks.
+ */
+export function paintPressLight(ctx,l,bursts,time) {
+  if(!bursts.length)return;
+  // The flaps run behind the shell: each part is lit outside the parts before it, so the
+  // silhouette is lit once wherever its outlines overlap, whichever way each one winds.
+  const parts=padSilhouette(l);
+  parts.forEach((part,i)=>{
+    ctx.save();ctx.clip(part);
+    for(const before of parts.slice(0,i)){const outside=new Path2D();outside.rect(-1e5,-1e5,2e5,2e5);outside.addPath(before);ctx.clip(outside,"evenodd");}
+    for(const b of bursts){const f=(time-b.time)/500;if(f<0||f>1)continue;ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=b.color;ctx.lineWidth=2.5;shadow(ctx,8,0,0,b.color);ctx.stroke(circle(...b.center,b.radius*(1+f)));ctx.restore();}
+    ctx.restore();
+  });
+}
+
 // The modelling kit, shared with drawn surfaces (surface-paint.mjs).
 export { shade, circle, roundRect, pill, fill, linear, radial, shadow, inner, drop, text, recess, rubber, keyWell, printName };
 
-export function paintFinish(ctx, l, theme, skin, time = null) {
+/** `light` is the phone's tilt for a shiny look (look-tilt.mjs); REST_LIGHT is the designed still look.
+ *  Pass null where another layer draws the metal's moving light (the gamepad's effects layer). */
+export function paintFinish(ctx, l, theme, skin, time = null, light = REST_LIGHT) {
   const p = l.outline || bodyPath(l), W = l.width, H = l.height;
   ctx.save(); ctx.clip(p);
   if (theme.split) for (const [i, color] of theme.split.entries()) {
@@ -465,9 +491,29 @@ export function paintFinish(ctx, l, theme, skin, time = null) {
   } else if (theme.texture === "carbon") {
     for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? -6 : 0; x < W; x += 12) { ctx.fillStyle = "#ffffff0d"; ctx.fillRect(x, y, 6, 6); ctx.fillStyle = "#0003"; ctx.fillRect(x + 6, y, 6, 6); }
   } else if (theme.texture === "camo") {
+    const colors = theme.pattern?.length ? theme.pattern : ["#3b4529d9", "#8a7a4fd9", "#2c2a1ed9", "#56603dd9"];
     let seed = 19; const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let i = 0; i < 70; i++) { const x = rand() * W, y = rand() * H, r = 18 + rand() * 46, blob = new Path2D(); for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, rr = r * (.6 + rand() * .6), xx = x + Math.cos(a) * rr, yy = y + Math.sin(a) * rr * .7; if (!k) blob.moveTo(xx, yy); else blob.lineTo(xx, yy); } blob.closePath(); fill(ctx, blob, ["#3b4529d9", "#8a7a4fd9", "#2c2a1ed9", "#56603dd9"][i % 4]); }
-  }
+    for (let i = 0; i < 70; i++) { const x = rand() * W, y = rand() * H, r = 18 + rand() * 46, blob = new Path2D(); for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, rr = r * (.6 + rand() * .6), xx = x + Math.cos(a) * rr, yy = y + Math.sin(a) * rr * .7; if (!k) blob.moveTo(xx, yy); else blob.lineTo(xx, yy); } blob.closePath(); fill(ctx, blob, colors[i % colors.length]); }
+  } else if (theme.texture === "digital") {
+    // Pixel camouflage: camo patches drawn on a grid of square pixels, the LCD's own kind of dot.
+    const colors = theme.pattern?.length ? theme.pattern : ["#3b4529", "#8a7a4f", "#2c2a1e", "#56603d"];
+    let seed = 23; const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const cell = Math.max(6, Math.round(W / 110)), cols = Math.ceil(W / cell), rows = Math.ceil(H / cell), grid = new Int8Array(cols * rows).fill(-1);
+    for (let i = 0; i < 150; i++) {
+      const cx = rand() * cols, cy = rand() * rows, r = 1.2 + rand() * 3.6, c = i % colors.length;
+      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r * 1.5); x <= cx + r * 1.5; x++) {
+        if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+        const dx = (x - cx) / 1.5, dy = y - cy; if (dx * dx + dy * dy <= r * r * (.7 + rand() * .6)) grid[y * cols + x] = c;
+      }
+    }
+    // One rectangle per run of a colour, reaching a little into the next row and run, so no hairline shows between pixels.
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols;) {
+      const c = grid[y * cols + x]; let end = x + 1;
+      while (end < cols && grid[y * cols + end] === c) end++;
+      if (c >= 0) { ctx.fillStyle = colors[c]; ctx.fillRect(x * cell, y * cell, (end - x) * cell + .6, cell + .6); }
+      x = end;
+    }
+  } else if (theme.texture === "metal" && light) paintMetalLight(ctx, l, theme, light);
   if (time != null && ["galaxy", "lava", "aurora"].includes(theme.fx)) {
     const colors = theme.accents?.length ? theme.accents : [theme.accent];
     colors.forEach((c, i) => { const x = W * (.5 + .3 * Math.sin(time / (9000 + i * 3000) + i * 2)), y = H * (.5 + .3 * Math.cos(time / (11000 + i * 2000) + i)); radial(ctx, p, [c.slice(0, 7) + "70", c.slice(0, 7) + "00"], x, y, H * .65); });
@@ -481,14 +527,56 @@ export function paintFinish(ctx, l, theme, skin, time = null) {
   ctx.restore();
   if (time != null && theme.fx !== "none") {
     if (theme.fx === "rainbow") { const gradient = ctx.createConicGradient(time / 1000, W / 2, H / 2); (theme.accents || [theme.accent, theme.accent]).forEach((c, i, a) => gradient.addColorStop(i / (a.length - 1), c)); ctx.save(); ctx.strokeStyle = gradient; ctx.lineWidth = 4; ctx.stroke(p); ctx.restore(); }
-    else if (!["galaxy", "lava", "synthwave", "aurora"].includes(theme.fx)) paintSheen(ctx, l, theme, theme.fx === "neon" ? "neon" : theme.fx === "crystal" ? "crystal" : theme.mixed ? theme.fx : skin, time, []);
+    else if (!["galaxy", "lava", "synthwave", "aurora"].includes(theme.fx)) paintSheen(ctx, l, theme, theme.fx === "neon" ? "neon" : theme.fx === "crystal" ? "crystal" : theme.mixed ? theme.fx : skin, time, [], light);
   }
 }
 
 
-export function paintEffects(ctx,l,t,skin,time,bursts = []) {
+/** Polished metal, as a curved shell mirrors a bright room: a wide soft light along the top, the floor's dark band
+ *  across the middle with a faint bounce under it, and a narrow glint leaning down each grip. `pattern` gives the
+ *  metal's own light and shadow, so gold reflects warm and steel cool. The room stays put as the phone moves
+ *  (look-tilt.mjs): leaning slides the light up or down, rolling turns the bands the other way and slides the
+ *  glints, within bounds that never wash the metal out. At REST_LIGHT this is the designed still look. */
+export function paintMetalLight(ctx, l, theme, light = REST_LIGHT) {
+  if (theme.texture !== "metal") return;
+  const p = l.outline || bodyPath(l), W = l.width, H = l.height, tx = light?.x || 0, ty = light?.y || 0;
+  const [glow = "#ffffff", dark = "#000000"] = theme.pattern || [];
+  const hex = (c, a) => c.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
+  const dy = ty * METAL_MOVE.lean * H, turn = -tx * METAL_MOVE.turn * Math.PI / 180;
+  ctx.save(); ctx.clip(p);
+  ctx.save();
+  if (turn) { ctx.translate(W / 2, H / 2); ctx.rotate(turn); ctx.translate(-W / 2, -H / 2); }
+  const band = (y0, y1, c, stops) => {
+    const g = ctx.createLinearGradient(0, H * y0 + dy, 0, H * y1 + dy);
+    for (const [at, a] of stops) g.addColorStop(at, hex(c, a));
+    ctx.fillStyle = g; ctx.fillRect(-W * .3, H * y0 + dy, W * 1.6, H * (y1 - y0));
+  };
+  band(0, .44, glow, [[0, 0], [.32, .8], [.5, .5], [1, 0]]);
+  band(.38, .8, dark, [[0, 0], [.5, .42], [1, 0]]);
+  band(.76, 1, glow, [[0, 0], [.55, .32], [1, 0]]);
+  ctx.restore();
+  for (const [x, lean] of [[.17, 1], [.83, -1]]) {
+    ctx.save(); ctx.translate(W * (x - tx * METAL_MOVE.slide), H * .58 + dy); ctx.rotate(lean * .42 - tx * METAL_MOVE.lean2);
+    const g = ctx.createLinearGradient(-W * .05, 0, W * .05, 0);
+    [[0, 0], [.42, .1], [.5, .55], [.58, .1], [1, 0]].forEach(([at, a]) => g.addColorStop(at, hex(glow, a)));
+    ctx.fillStyle = g; ctx.fillRect(-W * .05, -H, W * .1, H * 2); ctx.restore();
+  }
+  ctx.restore();
+}
+/** How far the metal's light moves at a full tilt: up or down by `lean` of the height, turned by `turn`
+ *  degrees, the glints slid by `slide` of the width and leaning `lean2` radians more. */
+export const METAL_MOVE = Object.freeze({ lean: .08, turn: 8, slide: .06, lean2: .14 });
+/** A gold key catches the light as the phone tilts: a soft spot on the cap that grows with the tilt and
+ *  moves against it. Nothing at the still look. */
+function keyGlint(ctx, p, cx, cy, r, color, light) {
+  const tx = light?.x || 0, ty = light?.y || 0, k = Math.min(1, Math.hypot(tx, ty));
+  if (!color || k < .01) return;
+  radial(ctx, p, [color.slice(0, 7) + Math.round(k * 127).toString(16).padStart(2, "0"), color.slice(0, 7) + "00"], cx - tx * r * .45, cy + ty * r * .45, r * .7);
+}
+
+export function paintEffects(ctx,l,t,skin,time,bursts = [],light = REST_LIGHT) {
   paintBodyDecoration(ctx,l,()=> {
-    paintFinish(ctx,l,{...t,texture:null,split:null},skin,time);
+    paintFinish(ctx,l,{...t,texture:null,split:null},skin,time,light);
     for(const b of bursts){const f=(time-b.time)/500;if(f<0||f>1)continue;ctx.save();ctx.globalAlpha=1-f;ctx.strokeStyle=b.color;ctx.lineWidth=2.5;shadow(ctx,8,0,0,b.color);ctx.stroke(circle(...b.center,b.radius*(1+f)));ctx.restore();}
   });
 }
