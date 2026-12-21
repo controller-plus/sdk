@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.26.2 (21 December 2026)
+
+**Demo games.** Sky Slalom's lobby shows the race's red-rock canyon at noon, with its striped hoops and balloons, instead of the city at dusk it kept from before the 18 December remake.
+
+**Docs.** The Unity guide and the package README link this release's Unity package. The compatibility page names 0.26.2, on which its tests pass.
+
 ## 0.26.1 (21 December 2026)
 
 **Docs.** The Unity guide and the package README link this release's Unity package, which includes the Puck Duel sample and the side picker, instead of the 0.23.0 file. The guide now says the recorded Unity runs used the 0.23.0 package. The compatibility page names 0.26.1, on which its tests pass.

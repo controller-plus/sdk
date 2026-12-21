@@ -65,7 +65,7 @@ Nothing is published. Build the package from this checkout and consume it from a
 
 ```sh
 dotnet pack integrations/dotnet/src/ControllerPlus.Host -c Release -o /path/to/local-feed
-dotnet add package ControllerPlus.Host --version 0.26.1 --source /path/to/local-feed
+dotnet add package ControllerPlus.Host --version 0.26.2 --source /path/to/local-feed
 ```
 
 Or add a project reference: `dotnet add reference integrations/dotnet/src/ControllerPlus.Host`. The package has no dependencies. It includes `net8.0` and `net10.0` assemblies. The live host suite passed on each runtime.
@@ -129,7 +129,7 @@ Frames to the host are at most 16,384 bytes; private views at most 14,000 UTF-8 
 
 | Item | Tested |
 | --- | --- |
-| SDK and host | This SDK's `ControllerHost` (0.26.1), wire v1 JSON. Features requested: `surface-patch`, `view-result`, `seat-lifecycle`. Not requested: `input-time`, `motion-state`, `connection-info`, binary wire format, peer links. |
+| SDK and host | This SDK's `ControllerHost` (0.26.2), wire v1 JSON. Features requested: `surface-patch`, `view-result`, `seat-lifecycle`. Not requested: `input-time`, `motion-state`, `connection-info`, binary wire format, peer links. |
 | Runtime | .NET 8.0.34 and .NET 10 on macOS arm64. All 23 session checks passed on each. Windows and Linux execution remain untested. |
 | Node | v22.22.0 for the host and simulated phones. |
 | Phones | The SDK's own `Session` client in Node (binary input path included). No physical phone and no browser was used. |

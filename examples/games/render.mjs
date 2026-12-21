@@ -762,31 +762,89 @@ function drawStartBadge(f, accent, hint) {
   drawText(ctx, hint, cx + 54, cy + 24, { size: 17, weight: 700, color: accent, align: "center", maxWidth: 236 });
 }
 
-// Sky Slalom's lobby: the race's city at dusk, painted once and cached (the race itself is drawn
-// in WebGL by slalom-scene.mjs). Towers rise away from the middle like the course's valley.
+// Sky Slalom's lobby: the race's red-rock canyon at high noon, painted once and cached (the race
+// itself is drawn in WebGL by slalom-scene.mjs, in the same colours). Sandstone mesas rise on both
+// sides of a dry riverbed that opens toward the right, where the title card leaves the picture
+// clear: the next hoop hazard yellow and black, the ones after it white and red, balloons to pop.
 function slalomBackdrop(f) {
-  staticLayer(f, "slalom-dusk", (c) => {
-    const sky = c.createLinearGradient(0, 0, 0, 470);
-    sky.addColorStop(0, "#1d2b63"); sky.addColorStop(.55, "#8c5a86"); sky.addColorStop(1, "#f0a070");
-    c.fillStyle = sky; c.fillRect(-40, -40, SCREEN_W + 80, 520);
-    const sun = c.createRadialGradient(900, 430, 10, 900, 430, 260);
-    sun.addColorStop(0, "rgba(255,240,205,1)"); sun.addColorStop(.12, "rgba(255,214,150,.9)"); sun.addColorStop(1, "rgba(255,170,110,0)");
-    c.fillStyle = sun; c.fillRect(600, 160, 600, 540);
-    c.fillStyle = "#151a33"; c.fillRect(-40, 460, SCREEN_W + 80, 300);
+  staticLayer(f, "slalom-canyon", (c) => {
     const rand = seeded(424242);
-    for (let row = 0; row < 3; row++) for (let x = -30; x < SCREEN_W + 30;) {
-      const w = 26 + rand() * 46, middle = Math.abs(x + w / 2 - 860) / 640, near = row / 2;
-      const h = (40 + middle * 260 + rand() * 60) * (1 - near * .35), top = 470 + row * 70 - h;
-      c.fillStyle = ["#262b4f", "#20243f", "#191c31"][row]; c.fillRect(x, top, w, h + 300);
-      for (let wy = top + 8; wy < 720; wy += 9) for (let wx = x + 5; wx < x + w - 5; wx += 8) {
-        if (rand() > .42) continue;
-        c.fillStyle = rand() < .78 ? "rgba(255,206,140,.85)" : "rgba(160,215,255,.8)"; c.fillRect(wx, wy, 3.4, 4.2);
+    const sky = c.createLinearGradient(0, 0, 0, 470);
+    sky.addColorStop(0, "#1f63d2"); sky.addColorStop(.62, "#78b2ea"); sky.addColorStop(1, "#bfdff3");
+    c.fillStyle = sky; c.fillRect(-40, -40, SCREEN_W + 80, 560);
+    const sun = c.createRadialGradient(1020, 60, 8, 1020, 60, 320);
+    sun.addColorStop(0, "rgba(255,250,234,1)"); sun.addColorStop(.1, "rgba(255,246,224,.85)"); sun.addColorStop(1, "rgba(255,246,224,0)");
+    c.fillStyle = sun; c.fillRect(680, -280, 680, 680);
+    // Clouds: white puffs with a cool underside, as in the race.
+    const PUFF = [[0, 0, 1], [-.95, .3, .68], [.95, .25, .74], [-.42, -.38, .72], [.48, -.32, .66]];
+    const cloud = (x, y, r) => {
+      c.fillStyle = "#c3cfea";
+      for (const [dx, dy, k] of PUFF) { c.beginPath(); c.arc(x + dx * r, y + dy * r + r * .16, k * r, 0, TAU); c.fill(); }
+      c.fillStyle = "#ffffff";
+      for (const [dx, dy, k] of PUFF) { c.beginPath(); c.arc(x + dx * r, y + dy * r, k * r, 0, TAU); c.fill(); }
+    };
+    cloud(780, 118, 34); cloud(1150, 176, 26); cloud(585, 66, 22); cloud(1232, 74, 20);
+    // One mesa: flat-topped levels that step in as they rise (one to three, more on the near cliffs),
+    // each with layered bands, a cream ledge on top and a shaded left face (the sun is high on the right).
+    const mesa = (x, w, top, base, row, steps) => {
+      let lx = x, lw = w, ly = top + (base - top) * (steps - 1) * .17;
+      const levels = [];
+      for (let i = 0; i < steps; i++) {
+        levels.push([lx, ly, lw, base - ly]);
+        const inset = lw * (.12 + rand() * .14);
+        lx += inset * (.5 + rand() * .8); lw -= inset * 2; ly -= (base - top) * .17;
+        if (lw < 24) break;
       }
-      x += w + 4 + rand() * 10;
+      // The widest, lowest level first: each narrower level above it leaves a ledge at both sides.
+      for (const [lx, ly, lw, lh] of levels) {
+        c.fillStyle = row.face; c.fillRect(lx, ly, lw, lh);
+        c.fillStyle = row.band;
+        for (let by = ly + 12 + rand() * 10; by < ly + lh; by += 14 + rand() * 16) c.fillRect(lx, by, lw, 2 + rand() * 4);
+        c.fillStyle = row.shade; c.fillRect(lx, ly, Math.max(6, Math.min(lw * .24, 30)), lh);
+        c.fillStyle = row.cap; c.fillRect(lx - 1, ly, lw + 2, 4 + (row.near ? 2 : 0));
+      }
+    };
+    // Three rows, from the hazy far wall to the near cliffs. The valley's middle sits at x 900, under
+    // the hoops, so the walls rise toward both edges.
+    const ROWS = [
+      { base: 478, low: 26, high: 110, face: "#e6ad8d", band: "#dc9e80", cap: "#f6e2cb", shade: "#d79a7d" },
+      { base: 532, low: 44, high: 220, face: "#df8459", band: "#cc6c44", cap: "#f5ddb8", shade: "#bf5e3f" },
+      { base: 620, low: 60, high: 420, face: "#d9744a", band: "#c86842", cap: "#f7e0b8", shade: "#a64a31", near: true },
+    ];
+    const sand = c.createLinearGradient(0, 470, 0, SCREEN_H);
+    sand.addColorStop(0, "#efd2a6"); sand.addColorStop(1, "#e8c493");
+    ROWS.forEach((row, r) => {
+      if (r === 2) {
+        // The canyon floor goes in front of the far walls and behind the near cliffs, with a pale
+        // dry riverbed winding toward the hoops.
+        c.fillStyle = sand; c.fillRect(-40, 500, SCREEN_W + 80, 300);
+        c.fillStyle = "#f6e3c2";
+        c.beginPath(); c.moveTo(860, 520); c.bezierCurveTo(820, 590, 960, 640, 900, 760); c.lineTo(1040, 760); c.bezierCurveTo(1070, 650, 930, 590, 905, 520); c.closePath(); c.fill();
+      }
+      for (let x = -30; x < SCREEN_W + 30;) {
+        const w = 60 + rand() * (70 + r * 50), middle = Math.min(1, Math.abs(x + w / 2 - 900) / 520);
+        const h = row.low + (row.high - row.low) * Math.pow(middle, r === 2 ? 1.6 : 1) * (.75 + rand() * .35);
+        if (!(r === 2 && middle < .45)) mesa(x, w, row.base - h, r === 2 ? SCREEN_H + 40 : row.base + 30, row, r === 0 ? 1 : r === 1 ? 2 : 3);
+        x += w * (r === 2 ? .82 : .9) + rand() * 14;
+      }
+    });
+    // The course: inflatable striped hoops tethered to the sand, each with its shadow.
+    const hoop = (x, y, rx, ry, a, b, lw) => {
+      c.fillStyle = "rgba(120,70,40,.22)"; c.beginPath(); c.ellipse(x, y + ry + 96, rx * .9, 9, 0, 0, TAU); c.fill();
+      c.strokeStyle = "rgba(58,42,34,.55)"; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x - rx * .55, y + ry * .8); c.lineTo(x - rx * .9, y + ry + 96); c.moveTo(x + rx * .55, y + ry * .8); c.lineTo(x + rx * .9, y + ry + 96); c.stroke();
+      c.lineWidth = lw; c.strokeStyle = a; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke();
+      c.setLineDash([lw * 1.15, lw * 1.15]); c.strokeStyle = b; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, TAU); c.stroke(); c.setLineDash([]);
+    };
+    hoop(1140, 352, 24, 30, "#fbf1de", "#e8432a", 6);
+    hoop(1062, 340, 38, 48, "#fbf1de", "#e8432a", 9);
+    hoop(946, 318, 66, 84, "#ffd21f", "#17131c", 15);
+    // Balloons to pop, on their strings.
+    for (const [x, y, color] of [[1210, 262, "#e8432a"], [1236, 300, "#1f6fe0"], [852, 236, "#ffd21f"], [1090, 214, "#ff7a2f"]]) {
+      c.strokeStyle = "rgba(58,42,34,.5)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + 19); c.quadraticCurveTo(x - 6, y + 50, x + 2, y + 80); c.stroke();
+      c.fillStyle = color; c.beginPath(); c.ellipse(x, y, 15, 19, 0, 0, TAU); c.fill();
+      c.fillStyle = "rgba(255,255,255,.55)"; c.beginPath(); c.ellipse(x - 5, y - 7, 4, 6, -.4, 0, TAU); c.fill();
     }
-    c.lineWidth = 7; c.strokeStyle = "rgba(255,200,61,.9)"; c.beginPath(); c.ellipse(980, 330, 60, 76, 0, 0, TAU); c.stroke();
-    c.lineWidth = 5; c.strokeStyle = "rgba(126,231,255,.85)"; c.beginPath(); c.ellipse(1085, 360, 36, 46, 0, 0, TAU); c.stroke();
-    c.lineWidth = 3; c.strokeStyle = "rgba(110,140,255,.8)"; c.beginPath(); c.ellipse(1150, 378, 22, 28, 0, 0, TAU); c.stroke();
   });
 }
 
