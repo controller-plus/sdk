@@ -8,13 +8,16 @@ const axis = x => ({...NEUTRAL(),axes:[x,0,0,0]});
 test("keyboard starts ready, a phone and hardware pad take separate sides",()=>{
   const p=new SidePicker();assert.equal(p.ready,true);p.join(phone);p.join(pad);
   assert.deepEqual(p.sides,["p1","pad1"]);p.join(pad);assert.equal(p.devices.size,4);
-  p.update("pad1",axis(-.86));assert.deepEqual(p.sides,["pad1","p1"]);
-  p.swap();p.update("pad1",axis(-.90));assert.deepEqual(p.sides,["p1","pad1"]);
-  p.update("pad1",axis(0));p.update("pad1",axis(-1));assert.equal(p.get(0).id,"pad1");
+  p.update("pad1",axis(-.86));assert.deepEqual(p.sides,["p1","pad1"]);
+  assert.equal(p.optionsFor(0).some(d=>d.id==="pad1"),false);
+  assert.equal(p.choose(0,"pad1"),false);
+  p.swap();p.update("pad1",axis(.90));assert.deepEqual(p.sides,["pad1","p1"]);
+  const press=NEUTRAL();press.buttons[2]=1;p.update("pad1",press);p.update("pad1",press);
+  assert.deepEqual(p.sides,["p1","pad1"]);
 });
 test("a manual choice survives new devices, and a controller cannot occupy two sides",()=>{
   const p=new SidePicker();p.choose(0,"keys:wasd");p.join(phone);p.join(pad);
-  assert.deepEqual(p.sides,["keys:wasd","p1"]);p.choose(0,"p1");assert.deepEqual(p.sides,["p1","keys:wasd"]);
+  assert.deepEqual(p.sides,["keys:wasd","p1"]);assert.equal(p.choose(0,"p1"),false);assert.deepEqual(p.sides,["keys:wasd","p1"]);p.swap();assert.deepEqual(p.sides,["p1","keys:wasd"]);
   p.cycle(1,-1);assert.notEqual(...p.sides);assert.equal(p.choose(1,"missing"),false);
 });
 test("no phantom keyboard, no takeover in play, pause on unplug, neutral until fresh input",()=>{
@@ -44,8 +47,8 @@ test("the second phone takes an open keyboard side after swap, even during play"
   assert.equal(p.playing,true);
   assert.equal(p.isOpen(0),false);
 });
-test("steering into the other seat leaves the keyboard open for another pad",()=>{
-  const p=new SidePicker();p.join(phone);p.update(phone.id,axis(1));
+test("stick movement never trades sides, an explicit swap leaves room for a late pad",()=>{
+  const p=new SidePicker();p.join(phone);p.update(phone.id,axis(1));assert.equal(p.sides[0],phone.id);p.swap();
   p.join(pad);assert.deepEqual(p.sides,["pad1","p1"]);
 });
 test("using the keyboard claims just its own half, including through swaps",()=>{
@@ -56,4 +59,11 @@ test("using the keyboard claims just its own half, including through swaps",()=>
 test("an explicitly selected keyboard keeps the side during play",()=>{
   const p=new SidePicker();p.choose(1,"keys:arrows");p.start();
   p.join(phone);p.join(pad);assert.deepEqual(p.sides,["p1","keys:arrows"]);
+});
+
+test("a waiting player cannot start or steal either seat",()=>{
+ const p=new SidePicker();p.join(phone);p.join(pad);p.join({id:"standby",name:"Other pad",source:"gamepad"});
+ const button=NEUTRAL();button.buttons[0]=1;
+ p.update("standby",button);assert.deepEqual(p.sides,["p1","pad1"]);assert.equal(p.playing,false);
+ for(let n=0;n<8;n++){p.cycle(1);assert.equal(p.sides[0],"p1");assert.ok(!p.optionsFor(1).some(d=>d.id==="p1"));}
 });

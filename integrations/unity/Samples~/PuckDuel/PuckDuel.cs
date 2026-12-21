@@ -21,7 +21,7 @@ public sealed class PuckDuel : MonoBehaviour
     readonly Spark[] sparks = new Spark[56];
     int cursor, scoring = -1;
     Vector2 speed;
-    Color blue = new Color32(72,224,212,255), red = new Color32(255,120,83,255);
+    Color blue = ControllerPlusPicker.SideColor(0), red = ControllerPlusPicker.SideColor(1);
     Color paper = new Color32(250,248,228,255), night = new Color32(14,29,49,255);
     Color line = new Color32(53,83,105,255), green = new Color32(213,251,99,255);
     Font title, body;
@@ -32,7 +32,10 @@ public sealed class PuckDuel : MonoBehaviour
     bool begun, muted;
     string joinedNotice;
     float noticeUntil;
-    const float DashTime = .285f, Recharge = 1.6f;
+    const float DashTime = .265f, Recharge = .72f;
+    const float Reach = PadR + DiscR + 32;
+    readonly float[] queued = new float[2], surge = new float[2], botDelay = new float[2];
+    bool help;
     readonly float[] dash = new float[2], cooldown = new float[2];
     float botThink, streak;
     int lastBot = -1, lastSmash = -1;
@@ -41,19 +44,36 @@ public sealed class PuckDuel : MonoBehaviour
     public float Charge(int side) { return 1f - cooldown[side] / Recharge; }
 
     // Request a compact left stick without changing saved phone preferences.
-    static ControllerPlusInput.PrivateView ControlsFor(string side, bool selecting, bool over, bool resume)
+    static ControllerPlusInput.CompactButton Key(string id,string label)
     {
-        string action = selecting ? (resume ? "Resume" : "Play") : over ? "Again" : "Smash";
-        var main = new ControllerPlusInput.CompactButton { id = "face.south", label = action };
-        var swap = new ControllerPlusInput.CompactButton { id = "face.west", label = "Swap" };
-        var captions = new System.Collections.Generic.Dictionary<string, string> { {"stick.left","Move"}, {"face.south",action} };
-        if (selecting) captions["face.west"] = "Swap";
+        return new ControllerPlusInput.CompactButton { id="face."+id, label=label };
+    }
+
+    ControllerPlusInput.PrivateView ControlsFor(ControllerPlusPicker.Choice device)
+    {
+        int i=Picker.SideOf(device);
+        bool editing=Choosing && Picker.IsChoosingDevice, waiting=i<0 || (editing && Picker.MenuOwner!=null && Picker.MenuOwner!=device);
+        string side=i==0 ? "Left" : i==1 ? "Right" : "Standby";
+        string hint=Choosing ? "Pick a side" : Won ? "Rematch" : "Tap to burst";
+        var buttons=new[]{ Key("south",Won?"Again":"Burst") };
+        if (waiting) {
+            buttons=new[]{Key("south","Wait")};
+            hint=editing?"Menu in use":"Not seated";
+        } else if (help) {
+            buttons=new[]{Key("south","Back")};
+            hint="Controls";
+        } else if (editing) {
+            hint=Picker.EditingSide==0 ? "Edit left" : "Edit right";
+            buttons=new[]{Key("south","Choose"),Key("east","Back"),Key("west","Test"),Key("north","Buzz")};
+        } else if (Choosing) {
+            string action=Picker.FocusedSide>=0 ? "Choose" : Picker.SwapFocused ? "Swap" : begun&&!Won ? "Resume" : "Play";
+            buttons=new[]{Key("south",action),Key("west","Swap"),Key("north","Change"),Key("east","Help")};
+        }
+        var captions=new System.Collections.Generic.Dictionary<string,string> { {"stick.left",Choosing?"Select":"Move"} };
+        foreach(var button in buttons) captions[button.id]=button.label;
         return new ControllerPlusInput.PrivateView {
-            kind = "gamepad", id = "puck-duel", title = "Puck Duel", playerLabel = side,
-            layout = "compact", move = "stick",
-            buttons = selecting ? new[] { main, swap } : new[] { main },
-            captions = captions,
-            hint = selecting ? "Pick a side" : over ? "Rematch" : "Tap to smash"
+            kind="gamepad",id="puck-duel",title="Puck Duel",playerLabel=side,layout="compact",
+            move="stick",start=!Choosing && !Won && !waiting,buttons=buttons,captions=captions,hint=hint
         };
     }
     bool Won { get { return LeftScore == 5 || RightScore == 5; } }
@@ -71,6 +91,8 @@ public sealed class PuckDuel : MonoBehaviour
         var hub = GetComponent<ControllerPlusInput>();
         Picker = new ControllerPlusPicker(hub) { AllowSolo = true };
         Picker.Changed += TellPhones;
+        Picker.MenuChanged += TellPhones;
+        Picker.HelpRequested += ToggleHelp;
         Picker.RetryRequested += Connect;
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"--offline") < 0) {
             Lobby = gameObject.AddComponent<ControllerPlusLobby>();
@@ -100,8 +122,7 @@ public sealed class PuckDuel : MonoBehaviour
         lastBot = bot;
         foreach (var c in Picker.Choices) {
             if (!c.Online || c.PhoneId == null) continue;
-            var side = c == Picker.Left ? "Left" : c == Picker.Right ? "Right" : "Choose a side";
-            hub.SetPrivateView(c.PhoneId, ControlsFor(side, Choosing, Won, begun && !Won));
+            hub.SetPrivateView(c.PhoneId, ControlsFor(c));
         }
     }
     static AudioClip Tone(float f, float t)
@@ -124,6 +145,7 @@ public sealed class PuckDuel : MonoBehaviour
         pos[0]=new Vector2(246,MidY);pos[1]=new Vector2(W-246,MidY);
         dash[0]=dash[1]=cooldown[0]=cooldown[1]=0;
         botThink=streak=0; lastSmash=-1;
+        for(int i=0;i<2;i++) queued[i]=surge[i]=botDelay[i]=0;
         vel[0]=vel[1]=speed=Vector2.zero;Puck=new Vector2(600,MidY);
         for (int i=0;i<tail.Length;i++) tail[i]=Puck;
     }
@@ -132,6 +154,8 @@ public sealed class PuckDuel : MonoBehaviour
         if (!Choosing || !Picker.Ready) return;
         // Space or a click with no device chosen starts a solo keyboard game.
         if (Picker.IsOpen(0) && Picker.IsOpen(1)) Picker.Pick(0, Picker.Left.Id);
+        help=false;
+        Picker.CloseOptions();
         Choosing = false;
         if (!begun || Won) { begun = true; LeftScore=RightScore=0; scoring=-1; Place();timer=1.15f; }
         else if (timer <= 0) timer = .65f;
@@ -140,16 +164,31 @@ public sealed class PuckDuel : MonoBehaviour
     public void ChangeSides()
     {
         Choosing = true; noticeUntil = 0;
-        dash[0] = dash[1] = botThink = 0;
+        Picker.StopFeedback();
+        dash[0]=dash[1]=queued[0]=queued[1]=botThink=0;
         TellPhones();
     }
 
-    static bool West(ControllerPlusPicker.Choice player)
+    ControllerPlusPicker.Choice Seat(int i) { return i==0 ? Picker.Left : Picker.Right; }
+
+    void ToggleHelp()
     {
-        return player != null && player.Online && !player.IsKeyboard && player.Pad.buttonWest.wasPressedThisFrame;
+        if(!Choosing) ChangeSides();
+        help=!help;
+        Picker.CloseOptions();
+        TellPhones();
     }
 
-    ControllerPlusPicker.Choice Seat(int i) { return i == 0 ? Picker.Left : Picker.Right; }
+    void Pulse(int i,float low,float high,int duration)
+    {
+        if (!Picker.IsBot(i)) Picker.Pulse(Seat(i),low,high,duration);
+    }
+
+    // X is west on Xbox, north on a classic Controller+ pad and south on a PlayStation pad.
+    static bool ShotButton(Gamepad pad)
+    {
+        return pad.buttonWest.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame || pad.buttonNorth.wasPressedThisFrame;
+    }
 
     void ReadShots(Keyboard k)
     {
@@ -157,11 +196,11 @@ public sealed class PuckDuel : MonoBehaviour
             var d = Seat(i);
             if (d == null || !d.Online) continue;
             if (!d.IsKeyboard) {
-                if (d.Pad.buttonSouth.wasPressedThisFrame) Smash(i);
+                if (ShotButton(d.Pad)) Smash(i);
                 continue;
             }
             bool pressed = k != null && (d.Id == ControllerPlusPicker.LeftKeys ?
-                k.fKey.wasPressedThisFrame : k.rightShiftKey.wasPressedThisFrame);
+                (k.fKey.wasPressedThisFrame || k.xKey.wasPressedThisFrame) : k.rightShiftKey.wasPressedThisFrame);
             if (!pressed) continue;
             if (Picker.IsOpen(i)) Picker.Pick(i,d.Id);
             else Smash(i);
@@ -172,16 +211,24 @@ public sealed class PuckDuel : MonoBehaviour
         var k=Keyboard.current;
         bool back = k != null && (k.escapeKey.wasPressedThisFrame || k.cKey.wasPressedThisFrame);
         if (k != null && k.mKey.wasPressedThisFrame) muted=!muted;
+        if (help) {
+            bool close=back || (k!=null && (k.f1Key.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame));
+            foreach(var d in Picker.Choices)
+                if (d.Online && !d.IsKeyboard && (d.Pad.buttonEast.wasPressedThisFrame || d.Pad.buttonSouth.wasPressedThisFrame || d.Pad.startButton.wasPressedThisFrame)) close=true;
+            Picker.RefreshDevices();
+            if (close) ToggleHelp();
+            return;
+        }
+        if (k!=null && k.f1Key.wasPressedThisFrame) { ToggleHelp(); return; }
         bool start=Picker.Poll(Choosing);
         if (Choosing) {
             if (start) Play();
-            else if (West(Picker.Left) || West(Picker.Right)) Picker.Swap();
             return;
         }
         if (back || !Picker.Ready || (start && !Won)) { ChangeSides(); return; }
         if (Won) {
             bool replay = start || (k != null && k.spaceKey.wasPressedThisFrame);
-            foreach(var d in Picker.Choices) if ((d == Picker.Left || d == Picker.Right) && d.Online && !d.IsKeyboard && d.Pad.buttonSouth.wasPressedThisFrame) replay=true;
+            foreach(var d in Picker.Choices) if ((d == Picker.Left || d == Picker.Right) && d.Online && !d.IsKeyboard && ShotButton(d.Pad)) replay=true;
             if(replay){Choosing=true;Play();}
             return;
         }
@@ -191,7 +238,14 @@ public sealed class PuckDuel : MonoBehaviour
         const float step=1f/180;
         while(accumulated >= step && !Won) { Tick(step); accumulated-=step; }
     }
-    void OnApplicationFocus(bool focus) { if (!focus && Picker!=null && !Choosing && !Won) ChangeSides(); }
+    void OnApplicationFocus(bool focus)
+    {
+        if (focus || Picker==null) return;
+        Picker.StopFeedback();
+        if (!Choosing && !Won) ChangeSides();
+    }
+    void OnApplicationPause(bool paused) { if (paused) OnApplicationFocus(false); }
+    void OnDisable() { Picker?.StopFeedback(); }
     void Burst(Vector2 at,Color color,int count)
     {
         for(int n=0;n<count;n++) {
@@ -200,14 +254,19 @@ public sealed class PuckDuel : MonoBehaviour
             cursor=(cursor+1)%sparks.Length;
         }
     }
-    // A tap commits to one short lunge. A miss never changes the puck velocity.
+    // Buffer a slightly early tap at the end of a serve or recharge. Holding cannot auto-fire.
     void Smash(int i)
     {
-        if (timer > 0 || cooldown[i] > 0 || Choosing || Won) return;
-        dash[i] = DashTime;
-        cooldown[i] = Recharge;
-        Burst(pos[i],i == 0 ? blue : red,6);
-        Sound(wallHit,.28f);
+        if (Choosing || Won) return;
+        if (timer>0 || cooldown[i]>0) {
+            if (Mathf.Max(timer,cooldown[i])<=.19f) queued[i]=.21f;
+            return;
+        }
+        queued[i]=0;
+        dash[i]=DashTime; cooldown[i]=Recharge; surge[i]=.24f;
+        Pulse(i,.29f,.58f,95);
+        Burst(pos[i],i==0?blue:red,10);
+        Sound(wallHit,.32f);
     }
 
     static Vector2 OnHalf(int side, Vector2 p)
@@ -223,7 +282,7 @@ public sealed class PuckDuel : MonoBehaviour
     {
         botThink -= dt;
         if (botThink <= 0) {
-            botThink=.145f;
+            botThink=.18f;
             float direction = i==0 ? 1 : -1;
             float ahead = direction*(Puck.x-pos[i].x);
             bool inReach = (Puck.x-W/2)*direction < 45 && timer <= 0;
@@ -236,8 +295,9 @@ public sealed class PuckDuel : MonoBehaviour
             botTarget = new Vector2(home,MidY+Mathf.Clamp((y-MidY)*.75f,-117,117));
             if (inReach && ahead > 0 && (!incoming || ahead<205)) {
                 botTarget = Puck + speed*.07f;
-                if (ahead>85 && ahead<191 && Mathf.Abs(pos[i].y-Puck.y)<67 && speed.magnitude<800)
-                    Smash(i);
+                if (botDelay[i]<=0 && ahead>85 && ahead<184 && Mathf.Abs(pos[i].y-Puck.y)<63 && speed.magnitude<730) {
+                    Smash(i); botDelay[i]=2.1f;
+                }
             } else if (inReach && ahead<=0) {
                 botTarget = new Vector2(home-58*direction,Puck.y);
             }
@@ -249,17 +309,23 @@ public sealed class PuckDuel : MonoBehaviour
     void Drive(int i,float dt)
     {
         cooldown[i]=Mathf.Max(0,cooldown[i]-dt);
+        botDelay[i]=Mathf.Max(0,botDelay[i]-dt);
+        surge[i]=Mathf.Max(0,surge[i]-dt);
+        if (queued[i]>0) {
+            queued[i]=Mathf.Max(0,queued[i]-dt);
+            if (cooldown[i]<=0 && timer<=0) Smash(i);
+        }
         bool bot = Picker.IsBot(i);
         var move = bot ? BotMove(i,dt) : Picker.Move(i);
         if (!bot) move.y=-move.y;
-        Vector2 targetVelocity = move*(bot ? 490 : 730);
+        Vector2 targetVelocity = move*(bot ? 430 : 735);
         float acceleration = move.sqrMagnitude>.01f ? 5700 : 8200;
         if (dash[i]>0) {
             // Lead a moving disc, but never cross the center line or teleport to it.
-            float lead=Mathf.Clamp((Puck-pos[i]).magnitude/1600,0,.13f);
+            float lead=Mathf.Clamp(((Puck-pos[i]).magnitude-Reach)/1900,0,.115f);
             var target=OnHalf(i,Puck+speed*lead);
-            targetVelocity=Vector2.ClampMagnitude((target-pos[i])/.026f,1490);
-            acceleration=24500;
+            targetVelocity=Vector2.ClampMagnitude((target-pos[i])/.015f,1820);
+            acceleration=38500;
         }
         vel[i]=Vector2.MoveTowards(vel[i],targetVelocity,dt*acceleration);
         var next=OnHalf(i,pos[i]+vel[i]*dt);
@@ -273,22 +339,21 @@ public sealed class PuckDuel : MonoBehaviour
         // naturally, so a dash cannot pull a puck through the mallet from behind.
         var target = new Vector2(i==0 ? MaxX : MinX, MidY+(pos[1-i].y>MidY ? -53 : 53));
         var aim = (target-point).normalized;
-        bool power = dash[i]>0 && Vector2.Dot(aim,normal)>.08f;
+        bool power = dash[i]>0 && normal.x*(i==0 ? 1 : -1)>=0;
         if (power) {
-            speed=aim*1490;
+            speed=aim*(Picker.IsBot(i)?830:1180);
             lastSmash=i; streak=.34f;
         } else {
             speed-=1.90f*relative*normal;
             speed+=.12f*(vel[i]-Vector2.Dot(vel[i],normal)*normal);
-            speed=Vector2.ClampMagnitude(speed,1530);
+            speed=Vector2.ClampMagnitude(speed,Picker.IsBot(i)?745:940);
             streak=0;
         }
         if (dash[i]>0) vel[i]=Vector2.ClampMagnitude(vel[i],520);
         dash[i]=0;
         Burst(point-normal*DiscR,i==0 ? blue : red,power ? 30 : 12);
         Sound(strike,power ? .87f : .47f);
-        var phone=Seat(i)?.PhoneId;
-        if (phone!=null && !muted) GetComponent<ControllerPlusInput>().Rumble(phone,power ? .48f : .18f,power ? .8f : .35f,power ? 110 : 55);
+        Pulse(i,power ? .89f : .45f,power ? 1f : .68f,power ? 170 : 115);
     }
 
     void Tick(float dt)
@@ -309,11 +374,17 @@ public sealed class PuckDuel : MonoBehaviour
         if(speed.magnitude<180) speed = speed.sqrMagnitude>.1f ? speed.normalized*180 : new Vector2(180,8);
         var p = Puck + speed*dt;
         for(int i=0;i<2;i++) {
-            var delta=p-pos[i]; if(delta.sqrMagnitude >= (PadR+DiscR)*(PadR+DiscR)) continue;
+            var delta=p-pos[i];
+            bool contact=delta.sqrMagnitude<=(PadR+DiscR)*(PadR+DiscR);
+            // The visible pulse catches a close, even just-rebounding puck in front.
+            // A miss on the far half still moves the paddle but cannot bend the puck.
+            bool pulse=dash[i]>0 && delta.sqrMagnitude<=Reach*Reach && delta.x*(i==0?1:-1)>=0
+                && (p.x-W/2)*(i==0?1:-1)<=DiscR;
+            if(!contact && !pulse) continue;
             var normal=delta.sqrMagnitude<.01f ? new Vector2(i==0?1:-1,0) : delta.normalized;
-            p=pos[i]+normal*(PadR+DiscR+.1f);
+            if (contact) p=pos[i]+normal*(PadR+DiscR+.1f);
             var relative=Vector2.Dot(speed-vel[i],normal);
-            if(relative<0) Hit(i,p,normal,relative);
+            if(relative<0 || pulse) Hit(i,p,normal,relative);
         }
         for(int i=0;i<2;i++) dash[i]=Mathf.Max(0,dash[i]-dt);
         if(p.y<MinY+DiscR || p.y>MaxY-DiscR){
@@ -325,6 +396,8 @@ public sealed class PuckDuel : MonoBehaviour
                 if(p.x<=MinX || p.x>=MaxX){
                     scoring=p.x<600?1:0;
                     if(scoring==0)LeftScore++;else RightScore++;
+                    Pulse(scoring,.76f,.38f,210);
+                    Pulse(1-scoring,.28f,.26f,100);
                     Burst(p,scoring==0?blue:red,36);flash=1;Sound(chime,.55f);Place();timer=1.4f;if(Won)TellPhones();return;
                 }
             } else {
@@ -353,6 +426,11 @@ public sealed class PuckDuel : MonoBehaviour
     void MalletArt(int i,Color c)
     {
         var p=pos[i];
+        if (surge[i]>0) {
+            float k=surge[i]/.24f;
+            Ring(p.x,p.y,Reach-18*k,3+3*k,Alpha(c,k*.85f));
+            Ring(p.x,p.y,Reach-34*k,2,Alpha(paper,k*.6f));
+        }
         if(dash[i]>0) {
             for(int n=3;n>0;n--){
                 var trail=p-vel[i]*(.014f*n);
@@ -427,16 +505,19 @@ public sealed class PuckDuel : MonoBehaviour
         var player=Seat(i);
         var align = i==0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
         float x=i==0 ? 56 : 901;
-        string label=bot ? "Bot   /   Join here" : Identity(player);
+        string label=bot ? (Picker.BotLocked(i) ? "Bot   /   Locked" : "Bot   /   Join here") : Identity(player);
         Txt(x,10,243,38,i==0 ? "LEFT" : "RIGHT",color,28,true,align);
         Txt(x,45,243,31,label,paper,label.Length>22 ? 15 : 18,false,align);
         float sx=i==0 ? 312 : 784;
         float charge=Charge(i);
-        string caption=dash[i]>0 || (lastSmash==i && streak>0) ? "SMASH!" : "SMASH";
+        string caption=dash[i]>0 || (lastSmash==i && streak>0) ? "BURST!" : "BURST";
         Color tint=charge>=1 || dash[i]>0 ? green : color;
         Txt(sx,14,104,31,caption,tint,18,true);
         Box(sx,51,104,9,line,5); Box(sx,51,104*charge,9,tint,5);
-        if (bot && !Won && GUI.Button(new Rect(x,3,242,79),GUIContent.none,GUIStyle.none)) ChangeSides();
+        if (!Won && GUI.Button(new Rect(x,3,242,79),GUIContent.none,GUIStyle.none)) {
+            ChangeSides();
+            if (!bot || Picker.BotLocked(i)) Picker.OpenOptions(i);
+        }
     }
 
     string ShotHint()
@@ -450,14 +531,46 @@ public sealed class PuckDuel : MonoBehaviour
             phone |= d?.PhoneId!=null;
             pad |= d!=null && !d.IsKeyboard && d.PhoneId==null;
         }
-        if (wasd && arrows) return "SMASH    /    F   or   RIGHT SHIFT";
-        if (wasd) return "F    Smash";
-        if (arrows) return "RIGHT SHIFT    Smash";
-        if (phone && !pad) return "TAP SMASH TO ATTACK";
-        if (phone) return "SMASH    /    TAP OR PRESS BOTTOM BUTTON";
-        return "SMASH    /    BOTTOM BUTTON";
+        if (wasd && arrows) return "BURST    /    F   or   RIGHT SHIFT";
+        if (wasd) return "F    Burst";
+        if (arrows) return "RIGHT SHIFT    Burst";
+        if (phone && !pad) return "TAP BURST TO ATTACK";
+        if (phone) return "BURST    /    TAP OR PRESS X";
+        return "BURST    /    X OR BOTTOM BUTTON";
     }
 
+    void ControlGuide()
+    {
+        for (int i=0;i<2;i++) {
+            float x=i==0 ? 70 : 612;
+            Color c=ControllerPlusPicker.SideColor(i);
+            var d=Seat(i);
+            bool bot=Picker.IsBot(i),keys=d!=null && d.IsKeyboard,phone=d?.PhoneId!=null;
+            Box(x,170,518,353,c,24);
+            string name=bot ? "Bot" : Identity(d);
+            Txt(x+22,184,475,46,(i==0?"LEFT   /   ":"RIGHT   /   ")+name,night,name.Length>18?19:24,true);
+            string[] controls=bot ?
+                new[]{"Move", "Automatic", "Burst","Automatic", "Replace","Choose controller", "Stay solo","Keep bot"} :
+                new[]{"Move", keys?Identity(d):"Stick or D-pad",
+                    "Burst",keys?(d.Id==ControllerPlusPicker.LeftKeys?"F or X":"Right Shift"):phone?"Tap Burst":"X or bottom button",
+                    "Change",keys?(i==0?"1":"2"):phone?"Tap Change":"Top or left face button",
+                    "Pause",keys?"C or Esc":"Start"};
+            for (int j=0; j<4; j++) {
+                float y=240+j*53;
+                Box(x+22,y,474,46,Alpha(night,.14f),12);
+                Txt(x+38,y,136,46,controls[j*2],night,18,true,TextAnchor.MiddleLeft);
+                Txt(x+163,y,316,46,controls[j*2+1],night,20,true,TextAnchor.MiddleRight);
+            }
+            string foot=bot ? "Choose Open to join for a friend." : keys ? "Use Tab to swap sides." : "Test vibration in Choose controller.";
+            Txt(x+12,455,494,55,foot,night,17);
+        }
+        Txt(55,534,1090,55,"Tap to dash toward the puck. Get close for an aimed shot. Green means ready.",paper,21,true);
+        Box(365,601,470,60,green,20);
+        Txt(365,600,470,60,"Back to controllers",night,24,true);
+        if (GUI.Button(new Rect(365,601,470,60),GUIContent.none,GUIStyle.none)) ToggleHelp();
+    }
+
+    static bool HasPad(ControllerPlusPicker.Choice d) { return d!=null && !d.IsKeyboard && d.PhoneId==null; }
     void OnGUI()
     {
         if(Picker==null)return;
@@ -474,8 +587,17 @@ public sealed class PuckDuel : MonoBehaviour
             Txt(833,96,293,28,"AIR HOCKEY   /   FIRST TO 5",paper,17,false,TextAnchor.MiddleRight);
             string action=begun&&!Won ? "Resume" : "Play";
             if (BotSide>=0) action+=" vs Bot";
+            if (help) { ControlGuide(); GUI.matrix=old; return; }
             if(Picker.Draw(new Rect(70,177,1060,414),Lobby,title,body,action)) Play();
-            Txt(65,610,1070,44,"TAB  Swap sides                  SPACE  Play                  F  /  RIGHT SHIFT  Smash",paper,18,true);
+            bool pad=HasPad(Picker.Left) || HasPad(Picker.Right);
+            string hint=Picker.IsChoosingDevice ?
+                (pad ? "Up / down   Browse      Bottom   Choose      Right   Back      Left   Test" : "Up / down   Browse      Enter   Choose      Esc   Back") :
+                (pad ? "Stick   Focus      Bottom   Choose      Top   Options      Right   Help" :
+                    "1 / 2   Controllers      Tab   Swap      Space   Play");
+            Txt(70,612,823,43,hint,paper,18,true,TextAnchor.MiddleLeft);
+            Box(890,609,240,49,line,14);
+            Txt(890,608,240,49,"F1    Controls",paper,19,true);
+            if (GUI.Button(new Rect(890,609,240,49),GUIContent.none,GUIStyle.none)) ToggleHelp();
         } else {
             PlayerHeader(0,blue); PlayerHeader(1,red);
             Txt(418,-4,140,94,LeftScore.ToString(),blue,74,true);

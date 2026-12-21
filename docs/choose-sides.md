@@ -34,11 +34,14 @@ Use the package built from this checkout with your bundler. For plain HTML see t
 ## What the player sees
 
 - A new phone or a gamepad exposed by the browser takes an unassigned side or replaces an automatic keyboard choice. Some browsers need a button press before they show a controller.
-- Move a stick left or right, use the D-pad, click a card or swap with the middle button. A manual choice stays put. The same device cannot control both sides.
+- Open a card to see its current controller and available alternatives. Stick movement leaves both assignments alone. Use the middle Swap button or the west face button to trade sides.
 - **Play** keeps active players on their sides. A keyboard half stays open to new controllers until someone uses it or chooses it explicitly. A second phone can join an open side even after play starts. Swapping sides moves the players and preserves any vacancy. **Change controllers** or Escape brings the picker back. Losing a selected controller pauses play. Use the game's own state to keep the score.
 - WASD and the arrow keys are two independent controls on the same keyboard. Pass `keyboard: false` to leave the keyboard to your game.
 
 ## API
+
+Build a custom list from `picker.optionsFor(side)`. Recheck the result of `picker.choose(side, id)` on selection. It returns false if the other player has claimed that device. Use `picker.swap()` for a deliberate exchange.
+
 
 `mountPicker(element, { room, keyboard, onPlay, onPause })` returns a picker. Both callbacks receive it. Read `picker.ready` and `picker.playing`. Use `picker.isOpen(0)` and `picker.isOpen(1)` to mark the sides available to newcomers. Use `get(0)` for the left player or `get(1)` for the right. Each selection has an ID, name, source and [input state](input-api.md). `choose(side, id)`, `cycle(side, step)`, `swap()`, `start()` and `reopen()` also work from your own UI.
 

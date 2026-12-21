@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.28.0 (22 December 2026)
+
+**Local multiplayer.** The Unity picker distinguishes the menu owner from the side being edited, lists available controllers, supports a persistent bot and routes timed vibration to the right device. Puck Duel 1.3.0 adds a faster Burst, X button support, independent vibration and a control reference.
+
+**Behavior change.** In Unity and the browser, choosing a controller in use by the other player now fails and leaves both sides alone. Use `Swap()` in Unity or `swap()` in JavaScript to exchange sides. Moving a stick no longer swaps players.
+
 ## 0.27.0 (21 December 2026)
 
 **Unity.** Puck Duel 1.2.0 gives one player a bot opponent. A friend can take its side without losing the score. Swap before play, then tap Smash to lunge toward the puck and fire at the goal. The optional picker supports solo games through `AllowSolo` and `IsBot(side)`.

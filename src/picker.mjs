@@ -46,9 +46,18 @@ export class SidePicker {
     if (!this.playing) this.fill();
     this.change(this);
   }
+  optionsFor(side) {
+    if(side!==0 && side!==1)return [];
+    return [...this.devices.values()].filter(d=>d.id!==this.sides[1-side] || this.isOpen(1-side));
+  }
   choose(side, id) {
     if (this.playing || (side !== 0 && side !== 1) || !this.devices.has(id)) return false;
-    if (this.sides[1-side] === id) { this.sides[1-side] = this.sides[side]; this.fixed[1-side] = this.fixed[side]; }
+    if(this.sides[1-side]===id){
+      if(!this.isOpen(1-side))return false;
+      // Only a keyboard fallback may move. Never send a displaced pad to the other side.
+      this.sides[1-side]=[...this.devices.values()].find(d=>d.source==="keyboard"&&d.id!==id)?.id??null;
+      this.fixed[1-side]=false;
+    }
     this.sides[side] = id; this.fixed[side] = true; this.change(this); return true;
   }
   swap() {
@@ -56,7 +65,7 @@ export class SidePicker {
     this.sides.reverse(); this.fixed.reverse(); this.change(this);
   }
   cycle(side, step = 1) {
-    const list = [...this.devices.keys()], n = list.length;
+    const list = this.optionsFor(side).map(d=>d.id), n = list.length;
     if (n) this.choose(side, list[(list.indexOf(this.sides[side])+n+(step < 0 ? -1 : 1))%n]);
   }
   update(id, input) {
@@ -72,13 +81,13 @@ export class SidePicker {
       return;
     }
     if (this.playing) return;
-    const direction = state => state.axes[0] < -.7 || state.buttons[14] > .5 ? 0 :
-      state.axes[0] > .7 || state.buttons[15] > .5 ? 1 : -1;
-    const side = direction(input);
-    if (side !== -1 && direction(was) !== side) this.choose(side,id);
+    if (input.buttons[2]>.5 && was.buttons[2]<=.5 && this.sides.includes(id)) {
+      this.swap();
+      return;
+    }
     if ((input.buttons[0] > .5 && was.buttons[0] <= .5) || (input.buttons[9] > .5 && was.buttons[9] <= .5)) {
       if (this.sides.includes(id)) this.start();
-      else this.choose(this.isOpen(0) ? 0 : 1, id);
+      else if(this.isOpen(0)||this.isOpen(1)) this.choose(this.isOpen(0)?0:1,id);
     }
   }
   start() {
@@ -106,6 +115,10 @@ b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-s
 article footer{background:var(--navy);color:var(--paper);padding:8px 14px;border-radius:11px}
 button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 button:hover{filter:brightness(1.12)}button:active{transform:translateY(2px)}
+.choices{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;border:3px solid var(--seat);border-radius:14px;margin-bottom:16px}
+.choices button{padding:10px;border-radius:10px;color:var(--navy);background:#fcf8df;max-width:100%;overflow-wrap:anywhere}
+.choices button[aria-pressed=true]{background:var(--seat)}
+article[aria-expanded=true]{outline:3px solid var(--paper);outline-offset:4px}
 article[data-lit] svg{filter:drop-shadow(0 0 8px white)}
 .swap{position:absolute;left:50%;top:50%;width:clamp(46px,8cqw,75px);aspect-ratio:1;translate:-50% -50%;background:#fcf8df;border:4px solid var(--navy);border-radius:50%;font-size:clamp(24px,4cqw,44px);color:var(--navy);line-height:1}
 p{margin:14px 0 20px;text-align:center;font-size:clamp(13px,2cqw,19px)}
@@ -132,22 +145,44 @@ export function mountPicker(element, { room, keyboard=true, onPlay=()=>{}, onPau
   panel.innerHTML=`<style>${style}</style><main>
   <header class="brand"><h2>Choose sides</h2><small>2 players</small></header>
   <section>${["Left","Right"].map((side,i)=>`<article style="--paper:${i?'#ff8560':'#5ce5d3'}"><header><strong>P${i+1}</strong><small>${side}</small></header>
-  <button type="button"><svg viewBox="0 0 100 70" fill="currentColor" aria-hidden="true"></svg><b dir="auto"></b><footer><span>←</span><small></small><span>→</span></footer></button></article>`).join("")}
+  <button type="button"><svg viewBox="0 0 100 70" fill="currentColor" aria-hidden="true"></svg><b dir="auto"></b><footer><span></span><small></small><span>▾</span></footer></button></article>`).join("")}
   <button type="button" class="swap" aria-label="Swap sides" title="Swap sides">⇄</button></section>
+  <div class="choices" role="group" hidden></div>
   <p aria-live="polite"></p><button type="button" class="play">Play</button>
   <aside hidden><img alt="Scan to join"><div><strong>Join by phone</strong><div>Scan the QR code or use Enter Code.</div><code></code></div></aside></main>`;
   element.append(root);
   const $=selector=>panel.querySelector(selector), cards=[...panel.querySelectorAll("article")], cleanups=[];
   const picker=new SidePicker({keyboard,change:draw});
-  let wasPlaying=false, stopped=false, raf, lastQR, lastCode;
+  let wasPlaying=false, stopped=false, raf, lastQR, lastCode, editing=null;
+  const choices=$(".choices");
+  function edit(side) {
+    editing=side;
+    choices.replaceChildren();
+    choices.hidden=side===null;
+    cards.forEach((c,i)=>c.setAttribute("aria-expanded",String(i===side)));
+    if(side===null)return;
+    choices.style.setProperty("--seat",side?"#ff8560":"#5ce5d3");
+    const label=doc.createElement("strong");label.textContent=side?"Right controller":"Left controller";
+    choices.setAttribute("aria-label",label.textContent);choices.append(label);
+    for(const d of picker.optionsFor(side)) {
+      const b=doc.createElement("button");b.type="button";
+      b.textContent=d.source==="gamepad"?d.name+" · "+d.id:d.name;
+      b.setAttribute("aria-pressed",String(picker.sides[side]===d.id));
+      b.onclick=()=>{if(picker.choose(side,d.id))edit(null);};
+      choices.append(b);
+    }
+    const cancel=doc.createElement("button");cancel.type="button";cancel.textContent="Back";cancel.onclick=()=>edit(null);
+    choices.append(cancel);
+  }
   function draw() {
     const playing=picker.playing;
+    if(editing!==null)edit(playing?null:editing);
     $("section").hidden=playing;
     $("h2").textContent=playing?"Playing":"Choose sides";
     $(".play").textContent=playing?"Change controllers":"Play";
     $(".play").disabled=!picker.ready;
     $("p").textContent=playing? [0,1].map(i=>picker.get(i).name).join("   /   ") :
-      "Move a stick left or right, or click a card to change controllers.";
+      "Choose a card to see available controllers. Use ⇄ to swap sides.";
     cards.forEach((card,i)=>{
       const d=picker.get(i), kind=d?.source;
       const open = picker.isOpen(i);
@@ -176,15 +211,16 @@ export function mountPicker(element, { room, keyboard=true, onPlay=()=>{}, onPau
     target.addEventListener(event,fn); cleanups.push(()=>target.removeEventListener(event,fn));
   }
   cards.forEach((card,i)=>listen(card.querySelector("button"),"click",e=>{
-    const rect=card.getBoundingClientRect();picker.cycle(i,e.detail && e.clientX<rect.left+rect.width*.25?-1:1);
+    edit(editing===i?null:i);
   }));
-  listen($(".swap"),"click",()=>picker.swap());
+  listen($(".swap"),"click",()=>{edit(null);picker.swap();});
   listen($(".play"),"click",()=>picker.playing?picker.reopen():picker.start());
   const keys=new Set();
   function key(e) {
     if(e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+    if(e.code==="Escape" && editing!==null && e.type==="keydown")return edit(null);
     if(e.code==="Escape" && picker.playing && e.type==="keydown") return picker.reopen();
-    if(!keyboard)return;
+    if(!keyboard || (editing!==null && e.type==="keydown"))return;
     const down=e.type==="keydown";
     const index=[["KeyA","KeyD","KeyW","KeyS"],["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]].findIndex(a=>a.includes(e.code));
     if(index<0)return;
@@ -193,7 +229,7 @@ export function mountPicker(element, { room, keyboard=true, onPlay=()=>{}, onPau
     const id=index?"keys:arrows":"keys:wasd", input=NEUTRAL();
     const [l,r,u,d]=index?["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]:["KeyA","KeyD","KeyW","KeyS"];
     input.axes[0]=Number(keys.has(r))-Number(keys.has(l));input.axes[1]=Number(keys.has(d))-Number(keys.has(u));
-    if(!picker.playing && down && !e.repeat && !picker.sides.includes(id))
+    if(!picker.playing && editing===null && down && !e.repeat && !picker.sides.includes(id) && (picker.isOpen(0)||picker.isOpen(1)))
       picker.choose(!picker.isOpen(index)&&picker.isOpen(1-index)?1-index:index,id);
     picker.update(id,input);
   }

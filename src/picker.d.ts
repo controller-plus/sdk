@@ -18,6 +18,7 @@ export declare class SidePicker {
   isOpen(side: Side): boolean;
   join(device: { id: string; name: string; source?: "phone" | "gamepad" }): void;
   leave(id: string): void;
+  optionsFor(side: Side): PickerDevice[];
   choose(side: Side, id: string): boolean;
   swap(): void;
   cycle(side: Side, step?: number): void;

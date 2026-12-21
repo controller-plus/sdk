@@ -11,7 +11,7 @@
 local NAME = ...
 local json = require(NAME .. ".json")
 
-local M = { json = json, version = "0.27.0" }
+local M = { json = json, version = "0.28.0" }
 
 M.buttons = { south = 0, east = 1, west = 2, north = 3, l1 = 4, r1 = 5, l2 = 6, r2 = 7, select = 8,
   start = 9, l3 = 10, r3 = 11, up = 12, down = 13, left = 14, right = 15 }

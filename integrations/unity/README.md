@@ -1,6 +1,6 @@
 # Unity Input System integration
 
-**Try Puck Duel.** Import the sample from Package Manager, open PuckDuel.unity and press Play. Play against a bot or a friend using phones, gamepads or a shared keyboard. Swap sides before play. Tap Smash when the puck is within reach. See [the sample](Samples~/PuckDuel/PuckDuel.cs) and [the reusable picker](Runtime/ControllerPlusPicker.cs).
+**Try Puck Duel.** Import the sample from Package Manager, open PuckDuel.unity and press Play. Play against a bot or a friend using phones, gamepads or a shared keyboard. Use the list on either card to change input or play against a bot. Press X or tap Burst to dash toward the puck. See the [local co-op UX guide](https://github.com/controller-plus/examples/blob/main/docs/local-coop-ux.md). See [the sample](Samples~/PuckDuel/PuckDuel.cs) and [the reusable picker](Runtime/ControllerPlusPicker.cs).
 
 Each phone becomes a regular Input System `Gamepad`. Full steps, versions and what was tested are in [Start a Unity game](../../docs/unity.md). Making a game in Unity Spark? Spark games can't load this package; see [Any game, no code](https://controller.plus/docs/no-code.html).
 

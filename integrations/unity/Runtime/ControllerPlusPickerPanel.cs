@@ -69,30 +69,107 @@ namespace ControllerPlus
             Block(x-21,y-6,10,18,Ink,5); Block(x+11,y-6,10,18,Ink,5);
             Block(x-13,y+25,26,5,color,2);
         }
+        public static Color SideColor(int side) { return side==0 ? Aqua : side==1 ? Coral : Paper; }
+        private static string SideLabel(int side) { return side==0 ? "Left" : side==1 ? "Right" : "Mouse"; }
+        private static string DeviceName(Choice d)
+        {
+            if (d==null) return "Choose input";
+            if (d.IsKeyboard) return d.Id==LeftKeys ? "WASD" : "Arrow keys";
+            return (d.Name??"Player").Replace("\n"," ").Replace("\r"," ").Trim();
+        }
+        private static string Kind(Choice d)
+        {
+            if (d==null) return "";
+            if (d.IsKeyboard) return "Keyboard";
+            return d.PhoneId!=null ? "Phone" : "Pad "+d.Pad.deviceId;
+        }
+
         private void Card(int i, int x, Color color)
         {
-            var device = seats[i];
-            var r = new Rect(x,0,342,252);
-            bool lit = device != null && device.litUntil > Time.unscaledTime;
-            Block(x,5,342,252,Ink,25);
-            Block(x,0,342,252,color,25);
-            Block(x+20,18,73,34,Ink,17);
-            Text(new Rect(x+20,17,73,34),i==0?"P1":"P2",color,23,true);
-            bool open = IsOpen(i), bot = IsBot(i);
-            Text(new Rect(x+104,16,215,37),(i==0?"LEFT":"RIGHT")+(open?"   /   OPEN":""),Ink,18,true,TextAnchor.MiddleRight);
-            if (lit) Block(x+99,57,144,84,Paper,42);
-            if (bot) BotIcon(x+171,99,color); else DeviceIcon(device,x+171,99,color);
-            string deviceName = bot ? "Bot" : open ? "Join here" : device.Name;
-            string kind = device == null || !device.Online ? "Press a button" : device.IsKeyboard ? (open ? "Or use " + (device.Id==LeftKeys ? "WASD" : "arrow keys") : "KEYBOARD") :
-                device.PhoneId != null ? "PHONE" : "GAMEPAD  " + (device.Pad.deviceId);
-            Text(new Rect(x+16,138,310,45),deviceName,Ink,32,true);
-            Block(x+17,190,308,46,Ink,15);
-            Text(new Rect(x+64,189,214,46),kind,color,17,true);
-            Arrow(x+45,213,false,color,15); Arrow(x+296,213,true,color,15);
-            if (Click(r)) {
-                if (bot && device != null && device.IsKeyboard && device.Online) Pick(i,device.Id);
-                else Cycle(i,Event.current.mousePosition.x < x+85 ? -1 : 1);
+            var device=seats[i];
+            var r=new Rect(x,0,342,252);
+            bool bot=IsBot(i), open=IsOpen(i), focused=focus==i;
+            Color cursor=SideColor(OwnerSide);
+            if (focused) {
+                Block(x-10,-10,362,272,cursor,33);
+                Block(x-4,-4,350,260,Ink,29);
             }
+            Block(x,0,342,252,color,25);
+            bool mine=OwnerSide==i;
+            Block(x+17,16,mine ? 112 : 60,32,Ink,16);
+            Text(new Rect(x+17,15,mine ? 112 : 60,33),"P"+(i+1)+(mine ? "  YOU" : ""),color,19,true);
+            Text(new Rect(x+143,13,180,36),(i==0 ? "LEFT" : "RIGHT")+(BotLocked(i) ? "  /  BOT" : open ? "  /  OPEN" : ""),Ink,17,true,TextAnchor.MiddleRight);
+            if (!bot && device!=null && device.litUntil>Time.unscaledTime) Block(x+99,52,144,83,Paper,42);
+            if (bot) BotIcon(x+171,93,color); else DeviceIcon(device,x+171,93,color);
+            string name=bot ? "Bot" : open ? "Join here" : DeviceName(device);
+            Text(new Rect(x+13,129,316,42),name,Ink,31,true);
+            string info=bot ? (BotLocked(i)?"Stays until changed":"A player can join") : open ?
+                (device!=null && device.IsKeyboard ? "Or use "+DeviceName(device) : "Connect a controller") : Kind(device);
+            Text(new Rect(x+14,165,314,27),info,Ink,16);
+            Block(x+17,198,308,41,Ink,14);
+            Text(new Rect(x+20,197,302,41),focused && IsChoosingDevice ? "Choosing…" : "Choose controller",color,18,true);
+            if (Click(r)) {
+                if (IsChoosingDevice && focused) CloseOptions();
+                else OpenOptions(i);
+            }
+        }
+
+        private void OptionsPanel()
+        {
+            UpdateOptions();
+            int side=EditingSide, index=options.IndexOf(highlighted);
+            Color actor=SideColor(OwnerSide), target=SideColor(side);
+            Block(780,-4,282,420,actor,25); Block(785,1,272,410,Ink,20);
+            Text(new Rect(797,9,248,41),SideLabel(side)+" controller",target,22,true);
+            const int visible=5;
+            int first=index<0 ? 0 : Mathf.Clamp(index-2,0,Mathf.Max(0,options.Count-visible));
+            int count=Mathf.Min(visible,options.Count);
+            for (int j=0;j<count;j++) {
+                string id=options[first+j];
+                Choice d=Find(id);
+                string label=id==BotOption ? (IsBot(side) ? "Keep bot" : "Play vs bot") : id==JoinOption ? "Open to join" :
+                    d.IsKeyboard ? DeviceName(d) : (d.PhoneId!=null ? "Phone · "+DeviceName(d) : Kind(d)+" · "+DeviceName(d));
+                bool current=id==BotOption ? BotLocked(side) : id==JoinOption ? IsBot(side)&&IsOpen(side) :
+                    d==seats[side]&&!IsBot(side);
+                float y=58+j*55;
+                var row=new Rect(798,y,246,49);
+                bool selected=highlighted==id;
+                Color bg=selected ? actor : row.Contains(Event.current.mousePosition) ? (Color)new Color32(65,86,105,255) : new Color32(38,57,75,255);
+                Block(row.x,row.y,row.width,row.height,bg,12);
+                Text(new Rect(811,y,197,48),label,selected?Ink:Paper,18,true,TextAnchor.MiddleLeft);
+                if (current) {
+                    Block(1019,y+16,17,17,selected ? Ink : target,9);
+                    Block(1024,y+21,7,7,bg,4);
+                }
+                if (Click(row)) { SelectOption(id);return; }
+            }
+            if (options.Count>visible) {
+                Text(new Rect(845,348,152,40),(first+1)+"–"+(first+count)+" of "+options.Count,Paper,17);
+                Arrow(819,368,false,Paper,17); Arrow(1022,368,true,Paper,17);
+                if (Click(new Rect(795,339,60,56))) ScrollOptions(-1);
+                if (Click(new Rect(980,339,64,56))) ScrollOptions(1);
+            } else Text(new Rect(790,338,263,53),"Current and free inputs",Paper,16);
+            string who=SideLabel(OwnerSide)+" is choosing for "+SideLabel(side);
+            if (OwnerSide<0) who="Choosing for "+SideLabel(side);
+            Text(new Rect(0,263,750,39),who,actor,23,true);
+            var choice=Find(highlighted);
+            bool motors=choice!=null && !choice.IsKeyboard;
+            if (motors) {
+                Rect vibration=new Rect(0,319,255,78),test=new Rect(270,319,249,78);
+                Block(0,319,255,78,actor,19);
+                Text(vibration,choice.Vibration?"Vibration on":"Vibration off",Ink,21,true);
+                if (Click(vibration)) ToggleChoice();
+                Block(270,319,249,78,choice.Vibration ? Paper : Color.gray,19);
+                Text(test,choice.pulseEnd>Time.realtimeSinceStartup ? "Testing…" : "Test rumble",Ink,21,true);
+                if (Click(test) && choice.Vibration) TestChoice();
+            } else {
+                Text(new Rect(0,312,516,80),highlighted==BotOption ? "Keep this seat for the bot." :
+                    highlighted==JoinOption ? "Let the next controller join." :
+                    choice!=null ? "Keyboard  /  "+DeviceName(choice) : "Choose a controller on the right.",Paper,21,true);
+            }
+            Block(535,319,215,78,Ink,19);
+            Text(new Rect(535,319,215,78),"Back",Paper,21,true);
+            if (Click(new Rect(535,319,215,78))) CloseOptions();
         }
 
         /// Draw the optional lobby in OnGUI. Returns true on a local click of the play button.
@@ -106,22 +183,25 @@ namespace ControllerPlus
             GUI.matrix = previous * Matrix4x4.TRS(new Vector3(area.center.x - 530*s,area.center.y - 207*s,0), Quaternion.identity, new Vector3(s,s,1));
             try {
                 Card(0,0,Aqua); Card(1,408,Coral);
+                if (IsChoosingDevice) { OptionsPanel(); return false; }
                 var swap = new Rect(336,91,78,78);
+                if (SwapFocused) Block(330,82,90,90,SideColor(OwnerSide),45);
                 Block(334,89,82,86,Ink,41); Block(338,89,74,74,swap.Contains(Event.current.mousePosition)?Lime:Paper,37);
                 Arrow(392,118,true,Ink,34); Arrow(358,135,false,Ink,34);
-                if (Click(swap)) Swap();
-                string hint = IsBot(0) || IsBot(1) ? "Play against the bot, or join its side with a second controller."
-                    : IsOpen(0) && IsOpen(1) ? (lobby != null && lobby.IsReady
-                    ? "Scan to join a side, press a gamepad button or share the keyboard."
-                    : "Press a gamepad button or use WASD and the arrow keys.")
-                    : IsOpen(0) || IsOpen(1) ? "The next controller joins the open side. Tilt the stick to swap."
-                    : "Move the stick left or right to switch sides, or click a card to change devices.";
-                Text(new Rect(0,267,750,35),hint,Paper,20);
-                Rect play = new Rect(0,317,750,85);
+                if (Click(swap)) { Swap(); CloseOptions(); }
+                string hint=focus<2 ? SideLabel(OwnerSide)+" is choosing for "+SideLabel(focus)+"   /   Confirm to open" :
+                    SwapFocused ? "Confirm to swap both sides" :
+                    BotLocked(0) || BotLocked(1) ? "Bot locked. Choose Open to join for a friend." :
+                    IsBot(0) || IsBot(1) ? "A friend can join the bot’s side. Choose Keep bot to stay solo." :
+                    IsOpen(0) && IsOpen(1) ? "Scan to join, connect a gamepad or use the keyboard." :
+                    "Choose a controller to see its options. Use Swap to exchange sides.";
+                Text(new Rect(0,264,750,41),hint,focus!=PlayButton?SideColor(OwnerSide):Paper,19);
+                Rect play=new Rect(0,317,750,85);
+                if (focus==PlayButton && OwnerSide>=0) Block(-6,311,762,97,SideColor(OwnerSide),25);
                 Block(0,325,750,85,new Color32(88,114,50,255),22);
-                Block(0,317,750,85,!Ready ? Color.gray : play.Contains(Event.current.mousePosition) ? Color.white : Lime,22);
+                Block(0,317,750,85,!Ready ? Color.gray : play.Contains(Event.current.mousePosition)? Color.white : Lime,22);
                 Text(new Rect(24,315,704,84),Ready ? action : "Waiting for players",Ink,38,true);
-                if (Click(play) && Ready) return true;
+                if (Click(play) && Ready) { CloseOptions();return true; }
                 Block(782,6,278,404,Ink,24); Block(782,0,278,404,Paper,24);
                 Text(new Rect(794,8,254,50),"Join by phone",Ink,29,true);
                 bool up = lobby != null && lobby.IsReady && lobby.QRTexture != null;
