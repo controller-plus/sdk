@@ -47,7 +47,16 @@ namespace ControllerPlus
                 ? k.wKey.isPressed || k.aKey.isPressed || k.sKey.isPressed || k.dKey.isPressed
                 : k.upArrowKey.isPressed || k.leftArrowKey.isPressed || k.downArrowKey.isPressed || k.rightArrowKey.isPressed;
         }
-        public bool Ready { get { return Left != null && Right != null && Left != Right && Left.Online && Right.Online; } }
+        /// Opt in only if the game can drive a bot on the empty side. No virtual input device is created.
+        public bool AllowSolo { get; set; }
+        public bool IsBot(int side) { return AllowSolo && IsOpen(side) && !IsOpen(1-side); }
+        public bool Ready {
+            get {
+                if (Left != null && Right != null) return Left != Right && Left.Online && Right.Online;
+                // A disconnected device keeps its seat until the picker reopens.
+                return AllowSolo && (Left == null ? IsBot(0) : IsBot(1));
+            }
+        }
 
         public ControllerPlusPicker(ControllerPlusInput phones = null, bool sharedKeyboard = true)
         {
@@ -123,7 +132,7 @@ namespace ControllerPlus
                 if (!IsOpen(i)) continue;
                 // Loss of an actual controller pauses the match first. Never substitute a new
                 // device for someone who was playing without returning to the picker.
-                if (!canFill && (seats[i] == null || !seats[i].Online)) continue;
+                if (!canFill && (seats[i] == null ? !AllowSolo : !seats[i].Online)) continue;
                 Choice pick = null;
                 foreach (var d in devices) {
                     if (!d.Online || d == seats[1-i] || d.IsKeyboard) continue;
@@ -133,7 +142,7 @@ namespace ControllerPlus
                 if (pick == null) foreach (var d in devices) {
                     if (d.Online && d.IsKeyboard && d != seats[1-i]) { pick = d; if (d.Id == (i == 0 ? LeftKeys : RightKeys)) break; }
                 }
-                if (seats[i] != pick && pick != null) {
+                if (seats[i] != pick && (pick != null || (AllowSolo && canFill))) {
                     seats[i] = pick; pinned[i] = false; changed = true;
                 }
             }

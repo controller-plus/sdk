@@ -60,6 +60,15 @@ namespace ControllerPlus
                 if (phone) Block(x-10,y+16,20,3,Ink,2);
             }
         }
+        private static void BotIcon(float x, float y, Color color)
+        {
+            Block(x-3,y-32,6,15,Ink,3); Block(x-7,y-42,14,14,Ink,7);
+            Block(x-54,y-6,108,26,Ink,8);
+            Block(x-45,y-22,90,59,Ink,17);
+            Block(x-36,y-14,72,34,color,12);
+            Block(x-21,y-6,10,18,Ink,5); Block(x+11,y-6,10,18,Ink,5);
+            Block(x-13,y+25,26,5,color,2);
+        }
         private void Card(int i, int x, Color color)
         {
             var device = seats[i];
@@ -69,18 +78,21 @@ namespace ControllerPlus
             Block(x,0,342,252,color,25);
             Block(x+20,18,73,34,Ink,17);
             Text(new Rect(x+20,17,73,34),i==0?"P1":"P2",color,23,true);
-            bool open = IsOpen(i);
+            bool open = IsOpen(i), bot = IsBot(i);
             Text(new Rect(x+104,16,215,37),(i==0?"LEFT":"RIGHT")+(open?"   /   OPEN":""),Ink,18,true,TextAnchor.MiddleRight);
             if (lit) Block(x+99,57,144,84,Paper,42);
-            DeviceIcon(device,x+171,99,color);
-            string deviceName = open ? "Join here" : device.Name;
+            if (bot) BotIcon(x+171,99,color); else DeviceIcon(device,x+171,99,color);
+            string deviceName = bot ? "Bot" : open ? "Join here" : device.Name;
             string kind = device == null || !device.Online ? "Press a button" : device.IsKeyboard ? (open ? "Or use " + (device.Id==LeftKeys ? "WASD" : "arrow keys") : "KEYBOARD") :
                 device.PhoneId != null ? "PHONE" : "GAMEPAD  " + (device.Pad.deviceId);
             Text(new Rect(x+16,138,310,45),deviceName,Ink,32,true);
             Block(x+17,190,308,46,Ink,15);
             Text(new Rect(x+64,189,214,46),kind,color,17,true);
             Arrow(x+45,213,false,color,15); Arrow(x+296,213,true,color,15);
-            if (Click(r)) Cycle(i,Event.current.mousePosition.x < x+85 ? -1 : 1);
+            if (Click(r)) {
+                if (bot && device != null && device.IsKeyboard && device.Online) Pick(i,device.Id);
+                else Cycle(i,Event.current.mousePosition.x < x+85 ? -1 : 1);
+            }
         }
 
         /// Draw the optional lobby in OnGUI. Returns true on a local click of the play button.
@@ -98,7 +110,8 @@ namespace ControllerPlus
                 Block(334,89,82,86,Ink,41); Block(338,89,74,74,swap.Contains(Event.current.mousePosition)?Lime:Paper,37);
                 Arrow(392,118,true,Ink,34); Arrow(358,135,false,Ink,34);
                 if (Click(swap)) Swap();
-                string hint = IsOpen(0) && IsOpen(1) ? (lobby != null && lobby.IsReady
+                string hint = IsBot(0) || IsBot(1) ? "Play against the bot, or join its side with a second controller."
+                    : IsOpen(0) && IsOpen(1) ? (lobby != null && lobby.IsReady
                     ? "Scan to join a side, press a gamepad button or share the keyboard."
                     : "Press a gamepad button or use WASD and the arrow keys.")
                     : IsOpen(0) || IsOpen(1) ? "The next controller joins the open side. Tilt the stick to swap."

@@ -10,13 +10,13 @@ Puck Duel was tested with **Unity 6000.7.0f1 and Input System 6.7.0** on macOS. 
 
 **Commercial games are welcome.** The [Controller+ SDK Integration License](LICENSE.md) permits you to modify the SDK and distribute it with your game.
 
-## Try a two-player game
+## Try Puck Duel
 
 [Download Puck Duel](https://controller.plus/downloads#puck-duel) · [Complete Unity project and other examples](https://github.com/controller-plus/examples)
 
-![Puck Duel controller picker with split keyboard and side switching](docs/images/puck-duel-picker.png)
+![A gamepad and the bot in the Puck Duel picker](docs/images/puck-duel-picker.png)
 
-[Puck Duel](docs/puck-duel.md) is a complete Unity air hockey sample. Pick a side with the left stick, click a player card to change controllers, or press **Tab** to swap. The next phone takes the open side automatically. Each phone gets a left joystick. You can also share one keyboard with **WASD** and the **arrow keys**. First to five goals wins.
+[Puck Duel](docs/puck-duel.md) is a complete Unity air hockey game. Play against a bot or a friend. Tap **Swap** before the serve. During play, **Smash** lunges at the puck and aims a clean hit toward the open part of the goal. A second player can take the bot’s side mid-match. First to five goals wins.
 
 In Unity Package Manager, select **Install package from disk** and choose [integrations/unity/package.json](integrations/unity/package.json). Then import **Puck Duel** from Samples, open `PuckDuel.unity` and press Play. The [setup guide](docs/puck-duel.md) covers Input System settings and offline play.
 

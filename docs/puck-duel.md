@@ -1,8 +1,8 @@
 # Puck Duel for Unity
 
-Play air hockey with two phones, regular gamepads or one shared keyboard. Mix them in any combination. The first player to score five goals wins.
+Play air hockey against a bot or a friend. Mix phones, regular gamepads and a shared keyboard. The first player to score five goals wins.
 
-![The puck moving across the rink between two players](images/puck-duel-match.png)
+![A phone player fires a Smash shot at the bot](images/puck-duel-match.png)
 
 ## Open the sample
 
@@ -16,27 +16,31 @@ The Mac player was built with Unity 6000.7.0f1 and Input System 6.7.0. The packa
 
 ![An arriving player has taken the open left side during a match](images/puck-duel-join.png)
 
-The two cards start open. Scan the QR with a phone or connect a gamepad. Pick left or right with the stick. A second controller takes the remaining open side automatically, even after a swap or the start of play. The game names the new player, keeps the score and gives both sides time to get ready before the next serve.
+Scan the QR code, press a button on a gamepad or use a keyboard. With one player, the bot takes the other side. To switch sides before the serve, tap **Swap**, tilt the stick toward the other side or press **Tab**. Choose **Play** to serve.
 
-**WASD** and **arrow keys** are available from the start. Each half becomes occupied when someone uses or explicitly selects it. An active player stays on their side when a new controller arrives. To add a phone from the rink, click the open side above the goal or press **C** for the QR.
+A second player can join at any time, even after a swap. They take the bot’s side. Both players keep their scores and get a fresh serve. Press **C** or click **Join here** above the bot’s goal to show the QR code again.
 
-The game requests a compact phone pad with an analog joystick on the left and an action button on the right. Keep **Menu → Layout → Auto** to use that layout. The game respects a manual layout override. Choose **Sides** on the phone to change players during play.
+## Smash
 
-![The phone has a left joystick and a Sides key on the right](images/puck-duel-phone.png)
+![The compact phone controller with a joystick on the left and Smash on the right](images/puck-duel-phone.png)
 
-| Action | What to do |
-| --- | --- |
-| Pick left or right | Push the stick or D-pad toward that side. If another player has it, you exchange places. |
-| Change devices | Click the arrows on a card. Press a key from either half of the keyboard to take it back when unused. |
-| Swap sides | Click the center arrows or press Tab. |
-| Play | Click Play, press Space or Enter, or press the bottom face button on a selected controller. |
-| Move | Use the stick, D-pad or the keys shown over your goal. Your paddle stays on your half. |
-| Change during play | Press C, Escape or Start. Pick again and choose Resume. The score stays. |
-| Sound or rematch | M toggles sound. After five goals, press Space or the bottom face button. |
+Tap **Smash** as the puck reaches your half. Your paddle lunges toward it. A clean forward hit aims for the less guarded part of the goal. A miss leaves the puck alone. The meter beside your score fills in 1.6 seconds. Tap again when it turns green.
+
+| Action | Phone | Gamepad | Keyboard |
+| --- | --- | --- | --- |
+| Switch sides before play | Swap | West face button | Tab |
+| Start or resume | Play or Resume | Bottom face button | Space or Enter |
+| Move | Left joystick | Left stick or D-pad | WASD or arrow keys |
+| Smash | Smash | Bottom face button | F for WASD, Right Shift for arrows |
+| Rematch | Again | Bottom face button | Space |
+
+On the phone, leave **Menu → Layout** on **Auto** for the left joystick. To change players during play, press **C**, **Escape** or a gamepad’s **Start** button. Choose **Resume** to keep the score. **M** toggles sound.
 
 A dropped selected controller returns the match to the picker. Reconnect or choose a replacement. A late controller can take an open side without taking an occupied paddle. The sample opens a Controller+ room for up to two phones. Local gamepads and the keyboard work without the network. Start the standalone player with `--offline` to skip the room entirely.
 
 ## Reuse the picker
+
+For an optional bot, set `picker.AllowSolo = true`. In your movement loop, use `picker.IsBot(side)` to decide when to drive a paddle yourself. The bot never claims a device. A real player can still join the open side. The default picker requires two input sources.
 
 The [picker](../integrations/unity/Runtime/ControllerPlusPicker.cs) is optional. The [panel](../integrations/unity/Runtime/ControllerPlusPickerPanel.cs) draws only when called. Add the following component beside `ControllerPlusInput` and a configured `ControllerPlusLobby`. Your own code opens the room (see [Unity setup](unity.md)). For keyboard and physical pads alone, construct `new ControllerPlusPicker()` and omit the lobby.
 

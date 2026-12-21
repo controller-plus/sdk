@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.27.0 (21 December 2026)
+
+**Unity.** Puck Duel 1.2.0 gives one player a bot opponent. A friend can take its side without losing the score. Swap before play, then tap Smash to lunge toward the puck and fire at the goal. The optional picker supports solo games through `AllowSolo` and `IsBot(side)`.
+
 ## 0.26.2 (21 December 2026)
 
 **Demo games.** Sky Slalom's lobby shows the race's red-rock canyon at noon, with its striped hoops and balloons, instead of the city at dusk it kept from before the 18 December remake.
