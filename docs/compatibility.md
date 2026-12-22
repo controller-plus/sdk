@@ -2,7 +2,7 @@
 
 Protocol version 1 is a long-lived contract. App version, SDK version, desktop version, wire codec and motion meaning are separate values. A newer version number alone does not authorize a new frame, a new binary flag or a different unit.
 
-Checked against SDK 0.26.2 (the compatibility tests pass on this version; the recordings themselves date from the releases named). The recorded conversations below cover browser transports 0.7.1 and 0.8.0, phone apps 1.10.0 and 1.11.0, and desktops 1.9.0 to 1.11.0. They test what they record; they do not certify any particular relay deployment or store build.
+Checked against SDK 0.32.1 (the compatibility tests pass on this version; the recordings themselves date from the releases named). The recorded conversations below cover browser transports 0.7.1 and 0.8.0, phone apps 1.10.0 and 1.11.0, and desktops 1.9.0 to 1.11.0. They test what they record; they do not certify any particular relay deployment or store build.
 
 ## The handshake
 

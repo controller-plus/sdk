@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.32.1 (23 December 2026)
+
+The Unity guide and package README link to the Unity archive for this release. The direct connection and retry behavior is unchanged.
+
 ## 0.32.0 (23 December 2026)
 
 Call `room.retryDirect(playerId)` to ask a connected phone to try a direct connection while the relay keeps carrying input. It returns false when the request cannot be sent, including on older relays. Listen for the route change to confirm a switch. Browser players can also tap the ping and choose Retry. The light turns amber at 120 ms.
