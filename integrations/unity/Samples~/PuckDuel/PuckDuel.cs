@@ -6,6 +6,8 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(ControllerPlusInput))]
 public sealed class PuckDuel : MonoBehaviour
 {
+    // Keep the sample version visible even when imported into another game.
+    public const string SampleVersion = "1.4.2";
     const float W = 1200, H = 700, MinX = 75, MaxX = 1125, MinY = 122, MaxY = 617, MidY = 369.5f;
     const float PadR = 47, DiscR = 23, Mouth = 108;
     public ControllerPlusPicker Picker { get; private set; }
@@ -630,6 +632,12 @@ public sealed class PuckDuel : MonoBehaviour
     }
 
     static bool HasPad(ControllerPlusPicker.Choice d) { return d!=null && !d.IsKeyboard && d.PhoneId==null; }
+    void VersionBadge(float x, float y)
+    {
+        Box(x,y,101,32,Alpha(line,.82f),16);
+        Txt(x,y-1,101,32,"v" + SampleVersion,paper,19,true);
+    }
+
     void OnGUI()
     {
         if(Picker==null)return;
@@ -642,6 +650,7 @@ public sealed class PuckDuel : MonoBehaviour
             for(int i=0;i<3;i++)Box(71+i*11,81+i*16,79-i*11,8,paper,4);
             Disc(173,101,34);
             Txt(226,40,660,113,"PUCK DUEL",paper,91,true,TextAnchor.MiddleLeft);
+            VersionBadge(751,91);
             Txt(833,54,293,42,"CONTROLLER+",green,27,true,TextAnchor.MiddleRight);
             Txt(833,96,293,28,"AIR HOCKEY   /   FIRST TO 5",paper,17,false,TextAnchor.MiddleRight);
             string action=begun&&!Won ? "Resume" : "Play";
@@ -670,7 +679,8 @@ public sealed class PuckDuel : MonoBehaviour
                 Box(463,201,274,54,night,27);
                 Txt(463,200,274,54,scoring==0?"LEFT SCORES":scoring==1?"RIGHT SCORES":"GET READY",scoring==0?blue:scoring==1?red:green,25,true);
             }
-            var controls=new Rect(45,652,235,42);
+            VersionBadge(241,657);
+            var controls=new Rect(45,652,189,42);
             Txt(48,652,246,42,"C    Controllers",paper,20,true,TextAnchor.MiddleLeft);
             if(GUI.Button(controls,GUIContent.none,GUIStyle.none))ChangeSides();
             Txt(354,652,492,42,ShotHint(),Alpha(paper,.84f),18,true);

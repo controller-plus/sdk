@@ -24,6 +24,8 @@ One Pro player upgrades the room’s fallback server for everyone. **Pro server*
 
 Hold a paddle against the puck in a corner. The puck slides along the wall. Vibration fires on contact and ends even if you keep pushing. A fresh hit or a stronger Burst can trigger a new pulse.
 
+Look for **v1.4.2** beside the Puck Duel title or next to **Controllers** at the bottom of the rink. The number identifies the game running in that window.
+
 ## Control your speed
 
 Move the left stick a little to line up the paddle. Push it halfway to follow the puck and to the rim to sprint. Let go to brake. Burst still makes the same short dash at any stick position. The D-pad and keyboard give full-speed directions.

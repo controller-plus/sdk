@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.30.1 (22 December 2026)
+
+Puck Duel 1.4.2 shows the running version beside the game title and along the bottom of the rink. The badge stays visible when choosing a controller, opening the controls guide or starting a rematch.
+
 ## 0.30.0 (22 December 2026)
 
 **Touch sticks.** Use the whole circle in the browser controller. A small deflection gives fine control, and reaching the rim gives full speed. This works on both sticks in compact, full and custom layouts.
