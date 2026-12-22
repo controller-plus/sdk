@@ -2,6 +2,10 @@
 
 **Phones and regular gamepads** · [Unity air hockey and side picker](puck-duel.md) · [Browser picker](choose-sides.md) · [Custom input mapping](sdk-actions.md)
 
+![Puck Duel and its matching joystick and Burst button](images/duel-cover.png)
+
+[Open the Unity walkthrough](puck-duel.md) or [try a web game](https://controller.plus/play).
+
 Choose where your game runs. Every start page ends with phone input changing the shared game screen.
 
 - [Unity](unity.md): for C#. Install the package, import the Phone Dots scene and press Play. `ControllerPlusLobby.OpenRoom` shows a live QR and a typed code; each phone is an Input System `Gamepad`. Your own Node host with a direct `Connect` is the second route. **Beta. Checked with Unity 6000.7.0f1 on macOS (Apple silicon): the Editor in Play mode; a real macOS arm64 Mono player window (the QR in its screenshot decoded to the room, two simulated phones and a separate normal Gamepad played independently, with pause, resume and feedback to one phone only); and a real WebGL player in headless Chrome, also with High managed stripping. Windows x64 and Linux x86_64 players were cross-built, not run. Other Editors, physical phones, physical controllers and hardware are untested.**

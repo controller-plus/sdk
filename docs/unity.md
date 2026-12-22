@@ -18,6 +18,10 @@ This page takes you from an empty project to phones controlling a Unity game, th
 
 ## Install the package
 
+![Puck Duel in Unity with a phone on Left and a wireless gamepad on Right](assets/puck-duel/duel-rally.png)
+
+[Play Puck Duel](https://controller.plus/downloads#puck-duel) to see a phone and a gamepad in the same Unity scene. The input picker can fill the open side when Unity recognizes a new pad.
+
 **Prefer to start from a finished game?** Open [the complete Puck Duel Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel). The package below includes it as the Puck Duel sample, along with the side picker (`ControllerPlusPicker`).
 
 Download [controller-plus-unity-0.26.2.tgz](https://controller.plus/downloads/controller-plus-unity-0.26.2.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:

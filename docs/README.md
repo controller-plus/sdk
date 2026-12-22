@@ -2,6 +2,10 @@
 
 **Phones and regular gamepads** · [Unity air hockey and side picker](puck-duel.md) · [Browser picker](choose-sides.md) · [Custom input mapping](sdk-actions.md)
 
+![Puck Duel announces a gamepad joining Right and keeps the score at 2–1](images/duel-joined.png)
+
+[Try Puck Duel](puck-duel.md). Start with a phone, then let a friend join with a gamepad.
+
 Start with [the guide for your engine or host](index.md). Use [search](search.md) to find an API or topic.
 
 - [Node host](quickstart.md) and [hosted browser rooms](web-games.md).

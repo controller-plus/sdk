@@ -2,6 +2,10 @@
 
 Your phone is a light gun. Hold it like a gun: on its long edge with the screen to the side, one hand under it, your thumb on **FIRE** and its far end towards the screen. Three targets appear, one after the other: in the middle of the screen, at the top left, at the bottom right. Each pops up on a stick and sways until you shoot it. Point your phone at each and press **FIRE**, holding it the way you will play: under the target, two cards show a person doing it from the hip and held up like a gun. Those three shots tell the game which way you hold the phone, where your screen is and how large it looks from where you sit. From then on the crosshair is where your phone points.
 
+![Aiming at cans on a fence across a canyon](images/shooter-demo.webp)
+
+[Play Shooter Demo](https://controller.plus/play#game=shooter-demo)
+
 [Run and Gun Demo](run-and-gun-demo.md) is the same gun in a first-person shooter: the thumb of your other hand walks a western town with a stick, and the phone aims and turns.
 
 Turn the phone to aim, as you would a gun. Moving your hand sideways without turning it does nothing: the phone feels how it is turned, not where it is. Held flat like a TV remote, or upright with the screen towards you, it works too.

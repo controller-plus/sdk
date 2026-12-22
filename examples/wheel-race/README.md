@@ -2,6 +2,8 @@
 
 A canvas 2D top-down race for two phones. GAS advances the car around a short oval; steering changes its lane. Complete three laps, then press START to race again. The phone shows lap, speed and a short instruction on its LCD. Its shift lights use RPM calculated from the game's speed. Starting and completing a lap send a cue and rumble.
 
+![Two phone players on the oval track. The gas pedal controls speed and tilting changes lanes.](../../docs/images/wheel-race.png)
+
 From the SDK root, with Node 22 or newer:
 
 ```sh

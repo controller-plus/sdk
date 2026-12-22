@@ -2,6 +2,10 @@
 
 The SDK includes games and controller playgrounds. Each works with one player; games that need teammates add computer players or a solo puzzle. Game modules contain rules and phone views. Your host supplies the room, player roster and shared display.
 
+| [Bumper Circuit](https://controller.plus/play#game=bumper-circuit) | [Sky Slalom](https://controller.plus/play#game=sky-slalom) | [Orbit Crew](https://controller.plus/play#game=orbit-crew) |
+| --- | --- | --- |
+| ![Karts taking a corner](images/bumper-circuit.webp) | ![A plane in a canyon](images/sky-slalom.webp) | ![Ships defending a reactor](images/orbit-crew.webp) |
+
 
 | Game ID | Players | Phone controls |
 | --- | --- | --- |
@@ -62,6 +66,11 @@ Rally Court also has its own host and 3D scene; use [the tennis guide](rally-cou
 `JSON.stringify(state)` omits the random function but retains its state in `rngBox`. Pass the parsed state to `restoreGame(id, savedState)` to rebuild that function. Save the whole state privately; only `state.public` belongs in broadcasts. Persistence and room credentials remain your host's responsibility.
 
 ## Let the game select its controller
+
+| [Ink Heist](https://controller.plus/play#game=ink-heist) | [Signal Vault](https://controller.plus/play#game=signal-vault) | [Midnight Table](https://controller.plus/play#game=midnight-table) |
+| --- | --- | --- |
+| ![A drawing of a key](images/ink-heist.webp) | ![A combination lock](images/signal-vault.webp) | ![Four players around a table](images/midnight-table.webp) |
+| ![The artist’s canvas](assets/surfaces/artist-720.webp) | ![The player’s dials and code entry](assets/surfaces/vault.webp) | ![Private role and voting controls](assets/surfaces/vampire.webp) |
 
 Car Demo and Bumper Circuit send `modes: ['wheel', 'gamepad']`; Plane Demo and Sky Slalom send `['flight', 'gamepad']`. Orbit Crew sends `['gamepad']`, and Rally Court sends `['remote', 'gamepad']`. On a new title/mode list, the browser selects its first supported mode. A player's MENU choice then stays selected while it remains supported by that same title/list. Keep both stable during readout updates.
 

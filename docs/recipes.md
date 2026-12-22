@@ -14,6 +14,8 @@ Use these patterns with the [browser helper](web-games.md) or [direct host](quic
 
 ## Party game lobby
 
+![Two open player slots, keyboard options and a button for adding phones](images/pick-sides.png)
+
 The lobby below supports names, ready buttons, reconnecting seats and a host-controlled start. Only connected players count as ready. The host decides when to call `startRound`; players cannot start it with an arbitrary event. Export the invitation to your game UI as in the web guide.
 
 <!-- example: lobby -->
@@ -64,6 +66,8 @@ Eight networked SDK players do not imply eight XInput devices: this recipe reads
 
 ## Racing with the wheel
 
+![A steering wheel flanked by the brake and accelerator pedals](images/wheel-controls.webp)
+
 Select Wheel as the game's preferred mode and read steering plus two pedals. The built-in wheel sends ordinary input; the game chooses its throttle/brake model. This example also keeps a face-button brake for gamepad players. Physical pads can join, but do not receive phone views.
 
 <!-- example: racing -->
@@ -100,6 +104,8 @@ For tilt, use [trusted local HTTPS](../examples/local-common/README.md#motion-on
 RPM is normalized from 0 to 1; shift is a boolean prompt. The patch keeps the view's hint, modes, labels and layout. Updates coalesce at 20 Hz. Each LCD line must be printable ASCII and at most 20 characters. Send `{ lcd: null }` to restore the input bars. Keep a shift indicator on the game screen too, for other modes and older clients. For a local host with a shared race screen and phone tests, use [Wheel race](../examples/wheel-race/README.md).
 
 ## Flight with instruments
+
+![The throttle and attitude display in the flight layout](images/flight-controls.webp)
 
 Read roll and pitch from the left axes. Right-stick-up or right trigger provides throttle. This example uses the Sky Slalom convention, with south firing and east braking. It clears controls during connection loss and exports telemetry sending separately from input.
 

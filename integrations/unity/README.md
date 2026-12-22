@@ -1,8 +1,16 @@
 # Unity Input System integration
 
+![Puck Duel for Unity. The phone’s stick and Burst button sit beside the two-player air hockey match.](https://raw.githubusercontent.com/controller-plus/sdk/main/docs/images/duel-cover.png)
+
 **Try Puck Duel.** Import the sample from Package Manager, open PuckDuel.unity and press Play. Play against a bot or a friend using phones, gamepads or a shared keyboard. Use the list on either card to change input or play against a bot. Press X or tap Burst to dash toward the puck. See the [local co-op UX guide](https://github.com/controller-plus/examples/blob/main/docs/local-coop-ux.md). See [the sample](Samples~/PuckDuel/PuckDuel.cs) and [the reusable picker](Runtime/ControllerPlusPicker.cs).
 
 Each phone becomes a regular Input System `Gamepad`. Full steps, versions and what was tested are in [Start a Unity game](../../docs/unity.md). Making a game in Unity Spark? Spark games can't load this package; see [Any game, no code](https://controller.plus/docs/no-code.html).
+
+![Mira’s phone on the teal side and a wireless controller on the orange side](https://raw.githubusercontent.com/controller-plus/sdk/main/docs/images/duel-pair.png)
+
+The QR codes in these pictures open the [Puck Duel downloads](https://controller.plus/downloads#puck-duel). To join a match, scan the code in your own game.
+
+Start a rally against the bot. When a friend connects a gamepad that Unity recognizes, they take the open side. Your paddle stays yours, the score stays put and a fresh serve gives them time to get ready.
 
 ## Install
 
@@ -48,6 +56,8 @@ The optional adapter targets the editor and desktop players. The relay handles j
 Check `hub.CanOfferPeers` for support and `hub.HasPeerInput(playerId)` for the current input path. A WebRTC connection can use a direct route or TURN. Check the phone for its route. `hub.PeerPingMs(playerId)` is nullable and only available when the phone reports a measurement. Keep reading the same Gamepad across path changes. If the package is absent or a peer connection cannot open, input continues over the room socket.
 
 Poll the picker every frame. Send one `Pulse` when an impact starts. A stronger hit can replace a weaker one, while repeats cannot extend the original motor deadline. Call `StopFeedback()` on the picker on pause.
+
+![Mira uses Burst from the left. The player on the gamepad defends the right goal with the score at 2 to 1.](https://raw.githubusercontent.com/controller-plus/sdk/main/docs/assets/puck-duel/duel-rally.png)
 
 ## Analog movement
 

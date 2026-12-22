@@ -2,6 +2,8 @@
 
 A tiny Phaser 3 game with a local `ControllerHost`, QR lobby and two phone controllers. Move with the left stick or D-pad, dash with the bottom face button, and collect the gold disc. Scores survive a phone leaving and resuming.
 
+![Two players chase the gold disc on a dark grid.](../../docs/images/phaser-arena.png)
+
 From the SDK root, with Node 22 or newer:
 
 ```sh

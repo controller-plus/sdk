@@ -35,6 +35,10 @@ Rumble replaces the current motor effect. Renew it only while the game action is
 
 ## Built-in cues
 
+![The gamepad options in Puck Duel include Test rumble and Vibration on](images/duel-options.png)
+
+Puck Duel sends **Test rumble** to the selected device. Keep the vibration setting separate from the sound setting.
+
 The 17 shipped cues are `ui.tap`, `ui.confirm`, `ui.cancel`, `game.jump`, `game.boost`, `game.hit`, `game.explosion`, `game.pickup`, `game.countdown`, `game.ready`, `game.warning`, `game.win`, `game.lose`, `game.heartbeat`, `game.charge`, `game.dial`, `game.unlock`. Each includes original PCM WAV audio and a haptic pattern. See [feedback reference](sdk-feedback.md#built-in-cues) for descriptors and validation.
 
 ## Complete custom-sound server

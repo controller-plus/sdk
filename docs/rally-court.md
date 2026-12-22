@@ -7,6 +7,10 @@ ball goes, and a swing hits it. One player faces a bot; two play singles; choose
 doubles for two teams, with bots filling empty seats. Seats alternate teams: 1 and
 3 face 2 and 4. Bot difficulty is easy, normal or hard.
 
+![A singles match in Rally Court on the blue tennis court](images/tennis.webp)
+
+[Play Rally Court](https://controller.plus/play#game=rally-court)
+
 Run with Node 22 or newer after installing the SDK's dependencies:
 
 ```sh

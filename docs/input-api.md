@@ -2,6 +2,8 @@
 
 **Phones and regular gamepads** · [Unity air hockey and side picker](puck-duel.md) · [Browser picker](choose-sides.md) · [Custom input mapping](sdk-actions.md)
 
+![A compact gamepad view with one analog stick and a button named Burst](images/duel-stick.png)
+
 Use [Connection quality and reconnects](connection-quality.md) for per-player ping, mobile-data warnings that clear on Wi-Fi, and pausing reserved seats without losing scores or roles.
 
 Keep one full input state per player and sample it from the game loop. Phone and physical-controller input use four axes and sixteen buttons. Button identity is positional, so a player's letter-label preference does not change what your game reads.

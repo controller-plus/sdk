@@ -2,6 +2,8 @@
 
 A two-phone party quiz with custom answer pads, private receipts, reveal and scores. Everyone chooses Forest or River on their own phone. Once connected players have answered, any phone can reveal. A correct answer earns one point. NEXT starts another question; scores stay with each player ID.
 
+![The shared screen reveals River as the answer and awards the point after both players have chosen.](../../docs/images/private-choice.png)
+
 From the SDK root, with Node 22 or newer:
 
 ```sh

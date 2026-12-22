@@ -4,6 +4,8 @@ One player can use a phone and the other a controller connected to the computer.
 
 ## Try it from a clone
 
+![The browser picker has two open seats and a button to add phones](images/pick-sides.png)
+
 Run `npm ci` and `node examples/pick-sides/start.mjs` at the root with Node.js 22 or newer. Open the local address it prints. Local gamepads and a split keyboard work immediately. **Add phones** opens a Controller+ room and displays an invitation. Anyone who can see that invitation can join, so keep it out of screenshots and streams.
 
 ## Add it to your game
@@ -32,6 +34,8 @@ frame();
 Use the package built from this checkout with your bundler. For plain HTML see the [running example](../examples/pick-sides/index.html). Call `picker.destroy()` when leaving the scene and `room.close()` when finished with the room. To keep everything local, omit `room` and use `mountPicker(element)`.
 
 ## What the player sees
+
+![The right seat lists Morgan and both keyboard halves. River stays on the left.](images/browser-options.png)
 
 - A new phone or a gamepad exposed by the browser takes an unassigned side or replaces an automatic keyboard choice. Some browsers need a button press before they show a controller.
 - Open a card to see its current controller and available alternatives. Stick movement leaves both assignments alone. Use the middle Swap button or the west face button to trade sides.

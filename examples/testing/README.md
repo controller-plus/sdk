@@ -2,6 +2,8 @@
 
 From the unpacked SDK archive (a source checkout needs `npm ci` first):
 
+![The private quiz after both players answer](../../docs/images/private-choice.png)
+
 ```sh
 node --test examples/testing/private-choice.test.mjs
 ```

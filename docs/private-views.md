@@ -72,6 +72,10 @@ host.on('view-result', ({ playerId, id, status }) => {
 
 ## Complete private-choice round
 
+![The quiz reveals River and the two scores after the players choose](images/private-choice.png)
+
+In the [working quiz](../examples/private-choice/README.md), each phone submits an answer before the shared display reveals the result.
+
 Each player chooses a route once. Only that phone receives its receipt. Public state contains the answer count, not the answers.
 
 <!-- example: private-choices -->

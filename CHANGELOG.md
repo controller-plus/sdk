@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.31.1 (2026-12-22)
+
+Follow Puck Duel from the game QR to a mixed phone and controller match. New screenshots show the picker, private phone views and playable starters in the guides.
+
 ## 0.31.0 (2026-12-22)
 
 **Input.** A physical stick keeps its angle through the dead zone. ControllerManager takes each whole stick from the strongest source. Set `axisMode` to `independent` for the old per-axis behavior. Releasing a stick or pedal and making a decisive reversal send an immediate update.

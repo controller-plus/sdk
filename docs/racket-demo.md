@@ -2,6 +2,10 @@
 
 Hold your phone upright, top up and screen facing you. Face the TV and press **CENTER**. Once the phone shows **CENTERED**, the machine feeds a ball. Turn the phone to aim at a target on the wall, then swing for power. The dot on the wall shows your aim.
 
+![A racket facing targets on a practice court](images/racket-demo.webp)
+
+[Play Racket Demo](https://controller.plus/play#game=racket-demo)
+
 The racket helps you meet the ball. Your return flies over the net to the wall, then comes back in one arc to the other side of your body. Hold the phone still in the ball’s way for a soft **Block**, or swing as the thin ring closes. A swing uses the aim you held before it; its direction does not steer the shot. Tip back for a lob or forward for a lower shot. The game learns your resting lean, so you do not have to hold the phone exactly upright during play.
 
 Each wall hit adds one to **RALLY**. **BEST** keeps the longest rally. A plain wall hit scores 1, a target scores 3 and the lit target scores 5. The middle of a target doubles its points. Hitting the lit target lights another one. Lit targets hit in a row build a chain that multiplies them: 5, 10, 15, then 20 points from the fourth on. Any other spot on the wall keeps the rally but ends the chain, and a fault or a miss ends both. So each shot is a choice: chase the light wherever it moved for the multiplier, or take the safe middle target. Once a chain is going, the lit target shows what it is worth. There is no time limit or winning score.

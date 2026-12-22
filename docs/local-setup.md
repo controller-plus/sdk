@@ -13,6 +13,8 @@ The browser tests import the committed driver from `../../testing/index.mjs` so 
 
 ## Join from a phone
 
+![A game QR gives the phone game-specific controls. A desktop QR sends input through the desktop companion.](images/two-paths.png)
+
 Start the game with `PUBLIC_ORIGIN` set to this computer's reachable Wi-Fi address, including the starter's port. Replace the address in each README with your own. Open that same address on the shared display, then scan its QR with the phones' cameras. You can also open **Open phone controller**. Phones and computer must be on the same network, and the firewall and Wi-Fi must allow connections between them.
 
 The default `127.0.0.1` address is for testing on this computer. A separate phone cannot reach it. These six servers accept `PORT=49700` through `PORT=49799`; set `PUBLIC_ORIGIN` to the same port. An occupied port fails with an error so the QR never silently advertises a different address.

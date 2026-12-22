@@ -2,6 +2,10 @@
 
 A first-person shooter in a little western town, on Shooter Demo's gun. Hold your phone like a gun, as in [Shooter Demo](shooter-demo.md): on its long edge with the screen to the side, one hand round its near end with the thumb on **FIRE**, the other hand under its far end. Held that way the phone shows a controller's stick in the top corner of the far end, under the thumb of that other hand. The stick walks; the phone aims, and FIRE shoots.
 
+![A first-person view of the western town with the sheriff’s bonus](images/run-and-gun-demo.webp)
+
+[Play Run and Gun Demo](https://controller.plus/play#game=run-and-gun-demo)
+
 Five shots line the gun up: the middle of the screen, then its four corners (top left, top right, bottom right, bottom left). Four corners measure each half of the screen on its own, so the aim stays true when you sit to one side of the TV, and each half twice, so one shaky shot counts for less. Each target pops up on a stick and sways until you shoot it. Under it, two cards show a person aiming the phone at that target: one from the hip, one held up like a gun. Shoot the targets the way you will play and from where you will play: the shots show the game where your screen is from there. CALIBRATE on the phone starts the five again. During the count from 3 you can already walk, so that is the moment to try the stick: up walks the way you look, down walks back, left and right step to the side.
 
 The crosshair stays in the middle of the screen, as in any first-person shooter, and the view follows the phone. Point the phone at a spot on the screen and the view turns until that spot is in the middle; point it at the middle of the screen and you look straight ahead. To turn round, point past the left or right side of the screen: the view keeps turning that way, faster the further past. Up and down go as far as looking up at the roofs and down at your feet.

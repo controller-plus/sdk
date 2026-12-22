@@ -2,7 +2,7 @@
 
 # Controller+ SDK
 
-Give each player a choice. One can scan a QR code and steer with a phone while another plays with a USB or Bluetooth gamepad. Your game can also send a private hand of cards, a voting keypad or a drawing surface to one phone.
+**One player has a gamepad. The other has a phone.** Let them play together. Give each phone the controls it needs, from a steering wheel to a private drawing pad.
 
 **[Unity starter](docs/puck-duel.md)** · [Web starter](docs/choose-sides.md) · [All integration guides](docs/index.md) · [Engine compatibility](docs/integrations.md#engine-readiness)
 
@@ -14,13 +14,32 @@ For phone input over WebRTC, use the [complete Unity project](https://github.com
 
 ## Try Puck Duel
 
-[Download Puck Duel](https://controller.plus/downloads#puck-duel) · [Complete Unity project and other examples](https://github.com/controller-plus/examples)
+[Play on a Mac](https://controller.plus/downloads#puck-duel) · [Open the Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel) · [How the picker works](docs/puck-duel.md)
 
-![Left edits the right controller while keeping its own gamepad](docs/images/puck-duel-picker.png)
+![Mira’s phone on the teal side and a wireless controller on the orange side](docs/images/duel-pair.png)
 
-[Puck Duel](docs/puck-duel.md) is a Unity air hockey game for one or two people. [Push the stick a little to aim or all the way to sprint](docs/puck-duel.md#control-your-speed). Open either side’s input list, switch back to a bot at any time and use **Burst** to dash and shoot. [Design a local multiplayer lobby](https://github.com/controller-plus/examples/blob/main/docs/local-coop-ux.md) with the same rules for joining, focus, controller ownership and feedback.
+The QR codes in these pictures open the [Puck Duel downloads](https://controller.plus/downloads#puck-duel). To join a match, scan the code in your own game.
+
+Start against the automatic bot. If the side is open to join, a gamepad that Unity recognizes takes that side, even during a rally. The score stays put and both players get a fresh serve. A bot you chose explicitly stays until you pick **Open to join**.
+
+| **Choose a controller** | **Take the shot** |
+| --- | --- |
+| ![The left phone player opens the right controller list. A teal outline surrounds the orange card.](docs/images/duel-options.png) | ![Mira uses Burst from the left. The player on the gamepad defends the right goal with the score at 2 to 1.](docs/assets/puck-duel/duel-rally.png) |
+| Left can edit Right without losing its phone. Only Swap exchanges players. | Tap Burst on the phone or press X on the pad. A late arrival keeps the score intact. |
 
 In Unity Package Manager, select **Install package from disk** and choose [integrations/unity/package.json](integrations/unity/package.json). Then import **Puck Duel** from Samples, open `PuckDuel.unity` and press Play. The [setup guide](docs/puck-duel.md) covers Input System settings and offline play.
+
+[Design a local multiplayer lobby](https://github.com/controller-plus/examples/blob/main/docs/local-coop-ux.md) · [Read the picker code](integrations/unity/Runtime/ControllerPlusPicker.cs)
+
+## Put a different screen in each hand
+
+| [Draw the clue](docs/custom-controllers.md) | [Guess the word](docs/private-views.md) |
+| --- | --- |
+| ![The artist sees an umbrella prompt and a drawing canvas](docs/assets/surfaces/artist-720.webp) | ![Another phone shows a keyboard for guessing the drawing](docs/assets/surfaces/guess-720.webp) |
+
+[Try Ink Heist](https://controller.plus/play#game=ink-heist). The artist sees the secret word. Other players see the sketch on the shared screen and type their guesses on their phones.
+
+[Sound and vibration](docs/feedback.md) · [Test with simulated phones](docs/testing.md)
 
 ## Choose an integration
 
@@ -45,13 +64,7 @@ Open the address the server prints. Try the two keyboard layouts or press a butt
 
 The picker is optional. [ControllerManager](docs/sdk-actions.md#controllermanager) maps several devices to one player. Unity games can keep their own Input Actions. The ready-made side picker ships for Unity and web games.
 
-## Put a different screen in each hand
-
-| One player draws | Another guesses |
-| --- | --- |
-| ![A phone displaying a drawing canvas and pencil colors](docs/assets/surfaces/artist-720.webp) | ![A phone displaying a hidden word and the guessing keyboard](docs/assets/surfaces/guess-720.webp) |
-
-[Private screens](docs/private-views.md) · [Custom controls](docs/custom-controllers.md) · [Sound and vibration](docs/feedback.md) · [Test with simulated phones](docs/testing.md)
+![In the browser picker, River keeps Left while Morgan chooses an input on Right](docs/images/browser-options.png)
 
 ## Build and contribute
 

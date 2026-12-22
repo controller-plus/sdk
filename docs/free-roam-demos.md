@@ -18,6 +18,10 @@ This local host is for same-computer development and automated browser tests. It
 
 ## Fly
 
+![A plane lining up with a ring above the hills](images/plane-demo.webp)
+
+[Play Plane Demo](https://controller.plus/play#game=plane-demo)
+
 The phone switches to **Flight**. Tap **TAP FOR TILT** to enable motion. Tilt sideways to turn; pull the top of the phone toward you to climb, push it away to dive. The plane levels itself when you hold the phone still. Tilt all the way to one side and hold it to roll; pull all the way back and hold it to loop. The game names each loop and roll. The throttle lever sets the speed.
 
 The first ring waits in a bank of cloud straight ahead and is passed within about four seconds even with no input. After that a new ring always waits a few hundred metres on, following the river valley loosely. A ring you are already heading for draws the plane in; a missed ring gives way to a fresh one just ahead, and the TV says so. Each ring adds a burst of speed; a streak raises the chime.
@@ -42,6 +46,10 @@ The phone LCD shows the speed and the ring count, then the tilt state, the strea
 The TV keeps its words to one line at a time: the controller's state when it needs a hand (for example "Tap TAP FOR TILT on your phone, or drag the dial."), otherwise the next thing to try, from flying through the ring to turning, looping, rolling, boosting and fireworks. Each hint gives way after a few seconds. A small picture of the phone in the corner turns as far as the phone is tilted, with an arrow for a climb or dive, the speed lever and the keys being pressed. An arrow at the edge of the view points to the next ring when it is off screen. Ground, water and rocks still bounce and scrape the plane if it does reach them; hard hits tumble it briefly before it recovers. There is no game over.
 
 ## Drive
+
+![Drifting on a desert road toward a bonus gate](images/car-demo.webp)
+
+[Play Car Demo](https://controller.plus/play#game=car-demo)
 
 The phone switches to **Wheel**. Tap **TAP FOR TILT**, then tilt the phone to steer; dragging the wheel also works with motion off. Hold the phone comfortably and tap **CENTER** to make that hold straight ahead. Hold **GAS** to drive: a boost pad and then a jump ramp are straight ahead, both within the first ten seconds.
 

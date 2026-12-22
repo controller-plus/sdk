@@ -103,6 +103,10 @@ addEventListener('pagehide', () => { alive = false; cancelAnimationFrame(frame);
 
 ## Names, seats and multiple players
 
+![A browser picker keeps River on Left while Right chooses a phone or keyboard](images/browser-options.png)
+
+The [browser picker](choose-sides.md) shows whose input belongs to each side.
+
 Use `playerId`, not `name`, as a map key. Names may repeat. Relay names are at most 24 characters; treat them as text, never HTML. Keep color, score, character and input under that ID. Do not delete round progress on a brief disconnect.
 
 The room defaults to eight phone seats, configurable to 1–16. Offline reserved seats still count. `localControllers: true` also watches physical gamepads on the host computer, with IDs such as `pad1`; those are additional local players. Decide how many players your game permits in total. Physical pads have no private phone display. Turn them off for games that require secret screens or drawings.

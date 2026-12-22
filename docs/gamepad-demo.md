@@ -2,6 +2,10 @@
 
 A free-play controller toy for one to four players. There is no countdown, time limit or losing screen. Each player runs a character around a small island, and every control does something you can see. Each player's card on the TV draws their controller: every control starts grey, takes its colour the first time it is used and glows while held, so anyone can check that every button, both sticks, the triggers and the D-pad work. Trying all of them (18 on a gamepad, 12 on a keyboard) sets off a celebration on the TV and a strong vibration on the phone. A beach ball sits in the middle; kick it through one of the three arches to score.
 
+![The island, beach ball, arch and a live picture of the controller](images/gamepad-demo.webp)
+
+[Play Gamepad Demo](https://controller.plus/play#game=gamepad-demo)
+
 The module is `examples/games/gamepad-demo.mjs`, registered as `gamepad-demo` in `GAMES` and `GAME_LIST`. Its preferred and only phone mode is `gamepad`. It requests the full layout and fixes the face labels to the classic B/A/Y/X arrangement so the phone, TV and instructions agree. The phone shows a caption beside each control.
 
 | Control | Effect |

@@ -14,6 +14,10 @@ The Mac player was built with Unity 6000.7.0f1 and Input System 6.7.0. The packa
 
 ## Check the phone connection
 
+![Puck Duel’s opening screen with both sides open, the Play button and a preview QR linking to downloads](images/duel-join.png)
+
+The QR codes in these pictures open the [Puck Duel downloads](https://controller.plus/downloads#puck-duel). To join a match, scan the code in your own game.
+
 ![The green WebRTC label beside Left shows that Indigo’s phone has switched to a data channel.](images/puck-duel-webrtc.png)
 
 The [complete project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel) includes Unity WebRTC 3.0.0. When importing the sample into your own desktop project, add `com.unity.webrtc` version `3.0.0` in Package Manager to enable the same option. Puck Duel sets `EnablePeerInput` before opening the room. It can still run without that package.
@@ -36,9 +40,11 @@ Puck Duel sets `GamepadDeadzone = 0.04f` on the picker for physical and virtual 
 
 ## Choose sides
 
-![Left edits Right, with the teal border and the orange seat shown together](images/puck-duel-picker.png)
+![Mira’s phone on the teal side and a wireless controller on the orange side](images/duel-pair.png)
 
-Choose **Play** with one player and a bot takes the other side. A friend can join during a rally. Their controller replaces the bot, both scores stay and a fresh serve gives them time to get ready.
+Start a rally against the automatic bot. If a friend connects a gamepad that Unity recognizes, they take the open side. Your paddle stays yours, the score stays put and a fresh serve gives them time to get ready.
+
+![The left phone player opens the right controller list. A teal outline surrounds the orange card.](images/duel-options.png)
 
 Open **Choose controller** on either side to see the current device and available alternatives. The teal or orange border shows who is navigating. The card’s fill shows which side will change. Only **Swap** exchanges the players.
 
@@ -46,7 +52,7 @@ To return to solo play, press **Start** or **C**, open the other side and choose
 
 Tap **Burst** to dash toward the puck. A close forward hit aims for the open part of the goal. Even from far away the paddle moves toward the puck, stopping at the center line. The green meter refills in 0.72 seconds. Release and tap again for the next burst.
 
-![A friend joins during the match](images/puck-duel-join.png)
+![Mira uses Burst from the left. The player on the gamepad defends the right goal with the score at 2 to 1.](assets/puck-duel/duel-rally.png)
 
 ## Burst
 
@@ -71,6 +77,10 @@ Local pads and the keyboard work offline. Launch the player with `--offline` to 
 Read the [local co-op UX guide](https://github.com/controller-plus/examples/blob/main/docs/local-coop-ux.md) for the choices behind the picker, code examples and tests.
 
 ## Reuse the picker
+
+![The controls guide lists different actions for the phone on Left and the pad on Right](images/duel-help.png)
+
+The guide names the actions for each connected device. Press **F1** in the picker to see which controls your players have.
 
 For an optional bot, set `picker.AllowSolo = true`. In your movement loop, use `picker.IsBot(side)` to decide when to drive a paddle yourself. Use `PickBot(side)` to reserve the other side for a bot, and `OpenToJoin(side)` to allow a replacement. An automatic bot yields to a player. An explicitly selected bot stays.
 
