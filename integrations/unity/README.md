@@ -42,7 +42,7 @@ Phones also appear in `Gamepad.all`: an action bound to `<Gamepad>` hears every 
 
 ## Phone input over WebRTC
 
-Puck Duel 1.4.0 includes the setup in the complete Unity project. To enable it in your desktop game, use Controller+ Input 0.29.0 from this folder. In Package Manager install **com.unity.webrtc** by name, version **3.0.0**. Set the option before opening a relay room.
+The complete Puck Duel Unity project includes the setup. To enable it in your desktop game, use the current Controller+ Input package from this folder. In Package Manager install **com.unity.webrtc** by name, version **3.0.0**. Set the option before opening a relay room.
 
 ```csharp
 var lobby = gameObject.AddComponent<ControllerPlusLobby>();

@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 public sealed class PuckDuel : MonoBehaviour
 {
     // Keep the sample version visible even when imported into another game.
-    public const string SampleVersion = "1.4.2";
+    public const string SampleVersion = "1.4.3";
     const float W = 1200, H = 700, MinX = 75, MaxX = 1125, MinY = 122, MaxY = 617, MidY = 369.5f;
     const float PadR = 47, DiscR = 23, Mouth = 108;
     public ControllerPlusPicker Picker { get; private set; }
@@ -43,6 +43,8 @@ public sealed class PuckDuel : MonoBehaviour
     // between just touching and just clear on successive physics steps.
     readonly bool[] touching = new bool[2];
     readonly float[] separated = new float[2];
+    int yieldingPaddle = -1;
+    Vector2 pinOrigin;
     float botThink, streak;
     int lastBot = -1, lastSmash = -1;
     Vector2 botTarget;
@@ -152,7 +154,7 @@ public sealed class PuckDuel : MonoBehaviour
     {
         pos[0]=new Vector2(246,MidY);pos[1]=new Vector2(W-246,MidY);
         dash[0]=dash[1]=cooldown[0]=cooldown[1]=0;
-        botThink=streak=0; lastSmash=-1;
+        botThink=streak=0; lastSmash=-1; yieldingPaddle=-1;
         for(int i=0;i<2;i++) { queued[i]=surge[i]=botDelay[i]=separated[i]=0; touching[i]=false; }
         vel[0]=vel[1]=speed=Vector2.zero;Puck=new Vector2(600,MidY);
         for (int i=0;i<tail.Length;i++) tail[i]=Puck;
@@ -372,25 +374,51 @@ public sealed class PuckDuel : MonoBehaviour
         Pulse(i,power ? .89f : .45f,power ? 1f : .68f,power ? 170 : 115);
     }
 
+    // Give a pinched puck a path back into the rink. A purely tangential
+    // release can run the length of the rail forever, including past a goal.
     void ReleasePin(int i,ref Vector2 point,bool sideRail)
     {
         point.y=Mathf.Clamp(point.y,MinY+DiscR,MaxY-DiscR);
-        float inward=i==0 ? 1 : -1;
-        float away=point.y<MidY ? 1 : -1;
         if (sideRail) point.x=Mathf.Clamp(point.x,MinX+DiscR,MaxX-DiscR);
-        var offset=pos[i]-point;
-        // At the corner the short side rail takes precedence. Give the puck
-        // room to pass the paddle instead of reflecting it back into the wall.
-        if (sideRail) {
-            offset.x=inward*(PadR+DiscR+1);
-            speed=new Vector2(0,away*Mathf.Clamp(Mathf.Abs(speed.y),345,710));
-        } else {
-            offset.y=away*(PadR+DiscR+1);
-            float direction=Mathf.Abs(point.x-W/2)>W*.32f ? inward : (offset.x>0 ? -1 : 1);
-            speed=new Vector2(direction*Mathf.Clamp(Mathf.Abs(speed.x),345,710),0);
-        }
-        pos[i]=OnHalf(i,point+offset);
+        Vector2 inward = sideRail ? (point.x<W/2 ? Vector2.right : Vector2.left)
+                                  : (point.y<MidY ? Vector2.up : Vector2.down);
+        Vector2 along = sideRail ? Vector2.up : Vector2.right;
+        float edge = sideRail ? point.y-MidY : point.x-W/2;
+        float room = (sideRail ? (MaxY-MinY)/2 : (MaxX-MinX)/2)-DiscR-Mathf.Abs(edge);
+        float offset = Vector2.Dot(pos[i]-point,along);
+        // Take the clear side of the paddle, except next to a corner.
+        if (room<PadR+2*DiscR) along *= edge>0 ? -1 : 1;
+        else if (Mathf.Abs(offset)>1) along *= offset>0 ? -1 : 1;
+        else if (Vector2.Dot(speed,along)<0) along = -along;
+
+        Vector2 exit=(along+.42f*inward).normalized;
+        speed=exit*Mathf.Clamp(speed.magnitude,420,710);
+        // Yield only enough to resolve the overlap. On subsequent steps the
+        // separating puck has priority over a paddle still pushing into it.
+        float lead=Vector2.Dot(pos[i]-point,along);
+        float clearance=Mathf.Sqrt(Mathf.Max(0,(PadR+DiscR+.1f)*(PadR+DiscR+.1f)-lead*lead));
+        pos[i]=OnHalf(i,point+along*lead+inward*clearance);
+        yieldingPaddle=i;
+        pinOrigin=point;
         vel[i]=Vector2.zero;
+    }
+
+    // A grazing rebound or a saved straight shot may also leave almost no
+    // motion across a rail. Redirect that glide without increasing its speed.
+    void ClearRail(Vector2 point)
+    {
+        const float strip=4, minCrossSpeed=32;
+        float inwardX=point.x<W/2 ? 1 : -1;
+        float inwardY=point.y<MidY ? 1 : -1;
+        bool side=point.x<=MinX+DiscR+strip || point.x>=MaxX-DiscR-strip;
+        bool end=point.y<=MinY+DiscR+strip || point.y>=MaxY-DiscR-strip;
+        if (!side && !end) return;
+        float magnitude=speed.magnitude;
+        bool enteringGoal=Mathf.Abs(point.y-MidY)<Mouth-DiscR && speed.x*inwardX<0;
+        if (side && !enteringGoal && Mathf.Abs(speed.x)<minCrossSpeed)
+            speed=new Vector2(inwardX*.35f,Mathf.Sign(speed.y)).normalized*magnitude;
+        else if (end && Mathf.Abs(speed.y)<minCrossSpeed)
+            speed=new Vector2(Mathf.Sign(speed.x),inwardY*.35f).normalized*magnitude;
     }
 
     void Tick(float dt)
@@ -410,6 +438,9 @@ public sealed class PuckDuel : MonoBehaviour
         speed *= Mathf.Exp(-.13f*dt);
         if(speed.magnitude<180) speed = speed.sqrMagnitude>.1f ? speed.normalized*180 : new Vector2(180,8);
         var p = Puck + speed*dt;
+        // Once the puck has travelled past the mallet, the next contact
+        // belongs to normal play even if the player has followed it.
+        if (yieldingPaddle>=0 && (p-pinOrigin).sqrMagnitude>Reach*Reach) yieldingPaddle=-1;
         for(int i=0;i<2;i++) {
             var delta=p-pos[i];
             bool contact=delta.sqrMagnitude<=(PadR+DiscR)*(PadR+DiscR);
@@ -418,13 +449,28 @@ public sealed class PuckDuel : MonoBehaviour
             bool pulse=dash[i]>0 && delta.sqrMagnitude<=Reach*Reach && delta.x*(i==0?1:-1)>=0
                 && (p.x-W/2)*(i==0?1:-1)<=DiscR;
             if(!contact && !pulse) {
-                if (delta.sqrMagnitude>(PadR+DiscR+7)*(PadR+DiscR+7)) separated[i]+=dt;
+                float rearmDistance=PadR+DiscR+(yieldingPaddle==i ? DiscR : 7);
+                if (delta.sqrMagnitude>rearmDistance*rearmDistance) separated[i]+=dt;
                 else separated[i]=0;
-                if (separated[i]>=.055f) touching[i]=false;
+                if (separated[i]>=.055f) {
+                    touching[i]=false;
+                    if (yieldingPaddle==i) yieldingPaddle=-1;
+                }
                 continue;
             }
             separated[i]=0;
             var normal=delta.sqrMagnitude<.01f ? new Vector2(i==0?1:-1,0) : delta.normalized;
+            // While the same squeeze continues, let the mallet yield instead
+            // of feeding this puck back into the wall on the next step.
+            if (yieldingPaddle==i && contact && !pulse) {
+                Vector2 retreat=OnHalf(i,p-normal*(PadR+DiscR+.1f));
+                if ((p-retreat).sqrMagnitude >= (PadR+DiscR)*(PadR+DiscR)) {
+                    pos[i]=retreat;
+                    vel[i]=Vector2.zero;
+                    continue;
+                }
+            }
+            if (yieldingPaddle==i) yieldingPaddle=-1;
             if (contact) p=pos[i]+normal*(PadR+DiscR+.1f);
             var relative=Vector2.Dot(speed-vel[i],normal);
             bool newHit=(relative<0 && !touching[i]) || pulse;
@@ -433,7 +479,7 @@ public sealed class PuckDuel : MonoBehaviour
                 touching[i]=true;
             }
             // If the paddle squeezes the puck into a solid rail, give it a
-            // tangent along the rail and yield the paddle. Never clamp inside a goal.
+            // clear angle off the rail. Leave a shot through the open goal alone.
             bool sideRail=(p.x<MinX+DiscR || p.x>MaxX-DiscR) && Mathf.Abs(p.y-MidY)>=Mouth-DiscR;
             bool endRail=p.y<MinY+DiscR || p.y>MaxY-DiscR;
             if (contact && (sideRail || endRail)) ReleasePin(i,ref p,sideRail);
@@ -458,6 +504,7 @@ public sealed class PuckDuel : MonoBehaviour
                 Burst(p,paper,4);Sound(wallHit,.22f);
             }
         }
+        ClearRail(p);
         Puck=p;
     }
 

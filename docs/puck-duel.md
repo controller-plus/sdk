@@ -18,7 +18,7 @@ The Mac player was built with Unity 6000.7.0f1 and Input System 6.7.0. The packa
 
 The QR codes in these pictures open the [Puck Duel downloads](https://controller.plus/downloads#puck-duel). To join a match, scan the code in your own game.
 
-![The green WebRTC label beside Left shows that Indigo’s phone has switched to a data channel.](images/puck-duel-webrtc.png)
+![The green WebRTC label beside Left shows that Mira’s phone has switched to a data channel.](images/puck-duel-webrtc.png)
 
 The [complete project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel) includes Unity WebRTC 3.0.0. When importing the sample into your own desktop project, add `com.unity.webrtc` version `3.0.0` in Package Manager to enable the same option. Puck Duel sets `EnablePeerInput` before opening the room. It can still run without that package.
 
@@ -26,9 +26,9 @@ When you scan the game QR, look next to your side during a rally. **Relay** mean
 
 One Pro player upgrades the room’s fallback server for everyone. **Pro server** describes the room route. A guest keeps their own subscription status. Relay ping only measures the phone’s round trip to that server. [Read about routes and latency](https://controller.plus/docs/connections.html#routes-and-latency).
 
-Hold a paddle against the puck in a corner. The puck slides along the wall. Vibration fires on contact and ends even if you keep pushing. A fresh hit or a stronger Burst can trigger a new pulse.
+Hold a paddle against the puck in a corner. The puck comes off the wall at an angle, even if the bot is pressing against it. Vibration fires on contact and ends even if you keep pushing. A fresh hit or a stronger Burst can trigger a new pulse.
 
-Look for **v1.4.2** beside the Puck Duel title or next to **Controllers** at the bottom of the rink. The number identifies the game running in that window.
+Look for **v1.4.3** beside the Puck Duel title or next to **Controllers** at the bottom of the rink. The number identifies the game running in that window.
 
 ## Control your speed
 

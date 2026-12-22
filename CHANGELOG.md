@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.31.2 (22 December 2026)
+
+Puck Duel 1.4.3 sends a squeezed puck back into play at an angle. A shallow glide along the boards turns inward, while shots between the posts can still cross the line.
+
 ## 0.31.1 (2026-12-22)
 
 Follow Puck Duel from the game QR to a mixed phone and controller match. New screenshots show the picker, private phone views and playable starters in the guides.
