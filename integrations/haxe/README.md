@@ -4,7 +4,7 @@ Haxe externs and a small game-facing API for the Controller+ JavaScript SDK. Pho
 
 This is for Haxe compiled to **JavaScript** (a browser page, or Node). It is not an hxcpp, HashLink or JVM binding, and none of those targets was built or tested.
 
-Status: source only, version 0.31.2, not published to haxelib. Tested with Haxe 4.3.7 and Node 22.
+Status: source only, version 0.32.0, not published to haxelib. Tested with Haxe 4.3.7 and Node 22.
 
 ## What is in it
 

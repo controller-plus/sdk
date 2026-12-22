@@ -166,3 +166,23 @@ test("an older phone's first input still activates a new host", async t => {
   link.input.receive(encodeInput(held, 1));
   assert.equal(room.links.get("p1").link, link); assert.deepEqual(frames, [1]);
 });
+
+test("a host retry checks a relayed path once, survives a duplicate and leaves a live peer alone", async t => {
+  const s = await session(); t.after(() => s.close());
+  s.socket.receive({ type: "ice", iceServers: [] });
+  assert.equal(s.probe, null);
+  s.lastPathCheck = -Infinity;
+  const retry = { type: "peer", retry: true, ice: [] };
+  s.socket.receive(retry);
+  const candidate = s.probe;
+  assert.ok(candidate);
+  s.socket.receive(retry);
+  assert.equal(s.probe, candidate);
+  const link = await readyProbe(s, "lan");
+  link.control.receive({type:"path-drained"});
+  assert.equal(s.peer, link);
+  s.lastPathCheck = -Infinity;
+  s.socket.receive(retry);
+  assert.equal(s.peer, link);
+  assert.equal(s.probe, null);
+});

@@ -105,7 +105,7 @@ export class ConnectionDetails {
   }
 }
 
-export function createStatusUI({ getContext, getPicture, onStatus, onPress = () => {}, onPause = () => {}, onDisconnect = () => {} }) {
+export function createStatusUI({ getContext, getPicture, onStatus, onPress = () => {}, onPause = () => {}, onDisconnect = () => {}, canRetry = () => false, onRetry = () => {} }) {
   const details = new ConnectionDetails(), $ = id => document.getElementById(id);
   // The page's own support address. controller.plus's copy of the controller (the one every hosted
   // room's phones open) reports to Controller+ support rather than telling players to find the game's maker.
@@ -256,6 +256,7 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     $("details-log").hidden = mode !== "details";
     $("connection-details").hidden = mode !== "details";
     $("help-screen").hidden = !["help", "settings", "motion", "pro"].includes(mode);
+    $("connection-retry").hidden = mode !== "details" || !canRetry();
     $("motion-retry").hidden = mode !== "motion";
     $("report-preview").hidden = mode !== "report";
     $("panel-details").hidden = mode === "details";
@@ -310,6 +311,11 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
   }
   $("status-details").onclick = () => open();
   $("status-motion").onclick = () => $("status-motion").classList.contains("status-disconnect") ? onDisconnect() : $("motion-button").click();
+  $("connection-retry").onclick = () => {
+    if (mode !== "details" || !canRetry()) return;
+    onRetry();
+    $("connection-sheet").close();
+  };
   $("close-details").onclick = () => $("connection-sheet").close();
   $("panel-details").onclick = () => screen("details");
   $("panel-help").onclick = () => screen("help");

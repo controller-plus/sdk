@@ -164,3 +164,29 @@ test("path checks react to online, foreground and periodic fallback without a ne
   p.close(); windowEvents.dispatchEvent(new Event('online'));
   assert.equal(checks, before, 'closing removes event listeners and timers');
 });
+
+test("a retry is bound to the current relayed phone and a capable host", async t => {
+  const host = await fixture(t), room = new RelayRoom(host.credentials(), WebSocket, { peer: false, localControllers: false });
+  t.after(() => room.close());
+  await room.session.connect();
+  const p = await phone(t, host);
+  const id = p.playerId;
+  await waitFor(() => room.players.has(id));
+  const sent = [];
+  room.session.command = (command, payload) => { sent.push({command,payload}); return true; };
+  assert.equal(room.retryDirect(id), false);
+  room.acceptsPeerRetry = true;
+  const player = room.players.get(id);
+  player.link = 6;
+  player.route = "relay";
+  assert.equal(room.retryDirect("missing"), false);
+  assert.equal(room.retryDirect(id), true);
+  for (const route of ["p2p", "lan", "local"]) {
+    player.route = route;
+    assert.equal(room.retryDirect(id), false);
+  }
+  player.route = "relay";
+  player.connected = false;
+  assert.equal(room.retryDirect(id), false);
+  assert.deepEqual(sent, [{ command: "retry-peer", payload: { playerId: id, link: 6 }}]);
+});
