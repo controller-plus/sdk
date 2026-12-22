@@ -55,7 +55,7 @@ These are the built-in control IDs. Availability depends on the mode, layout and
 | Wheel/flight extras | `wheel` (wheel), `throttle` (flight), `calibrate` (CENTER/LEVEL), `tilt` (the available tilt chip) |
 
 
-Wheel pedals use `trigger.left` for brake and `trigger.right` for gas. The flight stick uses `stick.left`; FIRE uses `face.south`. Face IDs keep the same meaning when their printed letters change. Stick-press targets are hold gestures at the stick center; allow at least 220 ms before asserting their held button state.
+Wheel pedals use `trigger.left` for brake and `trigger.right` for gas. The flight stick uses `stick.left`; FIRE uses `face.south`. Face IDs keep the same meaning when their printed letters change. To click L3 or R3, tap the stick center. Tap and then press again within 300 ms to hold the click while moving. The test driver performs that gesture for stick-press targets. A resting thumb alone never clicks.
 
 Custom surface keys use their declared key IDs. Give keys distinct IDs. Parts without IDs use their layout paths. Keyboard character IDs are `char:` followed by the character; control IDs are `enter:`, `delete:`, `shift:`, `page:`, `language:` and `space:` when present. Duplicate key IDs are qualified with the part path. IDs based on paths stay stable while the layout stays the same. The old `window.__drawnForTest.targets()` hook remains available for surface captures. Its coordinates now include rotation too.
 
@@ -95,7 +95,7 @@ Driver options are `chromePath`, `tmpRoot`, `timeoutMs` and `noSandbox`. Chrome 
 | `phone.pressAt(id, at)` | Dispatch a real touch now, with `event.timeStamp` set to the supplied phone-clock milliseconds. Equivalent to `press(id, { at })`; release normally afterwards. This stamps the event; it does not wait for that time. |
 | `phone.tap(id)`, `hold(id, ms)` | Touches the control's real viewport position and releases it. |
 | `phone.press(id)`, `release(id?)` | Holds or releases a touch. Omit the release ID to lift all fingers. Releasing an unheld ID or an empty phone does nothing. Multiple controls can be held together; releasing one preserves the others. |
-| `phone.slide(id, value)` | Sets a throttle or pedal through its value track and keeps holding it, alongside other touches. Updates an existing hold. Throttle accepts 0–1; pedals accept 0.35–1, or 0 to lift that pedal. Values between 0 and 0.35 are unreachable on a held pedal and reject. Releasing the flight throttle retains its value, like the real lever. |
+| `phone.slide(id, value)` | Sets a throttle or pedal through its value track and keeps holding it, alongside other touches. Updates an existing hold. The throttle and both pedals accept 0–1. The top is full. Slide to zero for a held idle pedal or use `release()` to lift that finger. Releasing the flight throttle retains its value, like the real lever. |
 | `phone.stick(x, y, id?)` | Drags a stick with real touches and keeps holding. Axes range from −1 to 1. Defaults to `stick.left`, or `wheel` in wheel mode. Wheel steering uses `x` with `y = 0`. |
 | `phone.rotate('portrait' \| 'landscape')` | Lifts held fingers, swaps phone dimensions and waits for layout. |
 | `phone.reload()` | Reloads the page, as a phone's browser does to a background tab. The controller takes the same seat again (it keeps the invitation and resume ticket in the tab). Returns the resumed seat. |
@@ -129,7 +129,7 @@ await phone.reload(); // keeps Ada; no initialization script restores the origin
 // await phone.evaluate("document.getElementById('name-skip').click()");
 ```
 
-`slide()` maps the requested value to the actual value track. The controller rounds throttle/pedal values to hundredths, then the input protocol quantizes them; touch coordinates also have browser precision limits. Compare host values with a small tolerance (for example 0.012), rather than requiring arbitrary floating-point values to survive unchanged. Zero and full throttle reach their endpoints. Other controls remain held throughout a slide.
+`slide()` maps the requested value to the actual value track. The wire carries 255 steps for pedals and 127 in each direction for sticks. Touch coordinates also have browser precision limits. Compare host values with a small tolerance (for example 0.012), rather than requiring arbitrary floating-point values to survive unchanged. Zero and full throttle reach their endpoints. Other controls remain held throughout a slide.
 
 `disconnect()` closes the controller's own WebSocket without calling the session's deliberate-leave operation, and pauses its automatic reconnect. The host emits `leave`, neutralizes that seat's input and keeps its reservation. The phone keeps its page, storage and current control state. `reconnect()` uses the same session and resume ticket: the host emits `join` with `resumed: true`, and the phone sends its current held input again. A finger released during the gap stays released; a retained flight throttle keeps its value. Both operations are safe to repeat. Wait for host observations after each call. An expired or removed reservation cannot resume. This is a controlled session interruption, not an emulation of Wi-Fi loss, packet loss or a whole-tab network outage. `reload()` lifts fingers before reloading and is a separate test.
 
@@ -143,6 +143,10 @@ MENU setting IDs and values are:
 | `layout` | `auto`, `full`, `classic`, `stick`, `two` |
 | `finish` | `classic`, `classic_dual`, `neon`, `indigo`, `crystal`, `afterglow` |
 | `triggers` | `inner`, `stacked` |
+| `stick-origin`, `stick-tick`, `trigger-drag` | `fixed` or `relative`, and `off` or `on` for the two switches |
+| `wheel-turn`, `dead-zone` | Total range `60`, `90`, `135`, `180` and fraction `0`, `0.02`, `0.05`, `0.08` |
+| `pitch`, `sensitivity`, `flight-trigger` | `normal` or `inverted`, full bank at `60`, `40` or `25` degrees, and `off` or `on` for mirroring throttle to R2 |
+| `smoothing` | `0` to `3` in Wheel and Flight |
 | `labels` | `auto`, `standard`, `classic` |
 | `button-sound` | `click`, `retro`, `off` |
 | `button-haptics` | `0`, `1`, `2`, `3` (strings) |

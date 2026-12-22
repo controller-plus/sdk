@@ -2,6 +2,14 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.31.0 (2026-12-22)
+
+**Input.** A physical stick keeps its angle through the dead zone. ControllerManager takes each whole stick from the strongest source. Set `axisMode` to `independent` for the old per-axis behavior. Releasing a stick or pedal and making a decisive reversal send an immediate update.
+
+**Browser controller.** Tap a stick near center to click, then press again to hold. Added optional relative movement, a center tick, trigger dragging and Wheel and Flight settings. Both pedals now give full power at the top and zero at the bottom. Test drivers use the updated tracks. Sensor loss clears the affected axes. The Remote stick now uses the Gamepad curve.
+
+**Games.** Run and Gun carries less rotation past a stop. Driving and flying use the newest pedal value. A game cue with explicit rumble plays its sound without a second vibration pattern.
+
 ## 0.30.1 (22 December 2026)
 
 Puck Duel 1.4.2 shows the running version beside the game title and along the bottom of the rink. The badge stays visible when choosing a controller, opening the controls guide or starting a rematch.

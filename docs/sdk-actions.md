@@ -34,9 +34,9 @@ Axis results clamp to −1…1. Vectors normalize diagonal length to at most 1. 
 | `connect(id, { name = id, source = 'phone', player = null } = {}): Device` | String ID ≤128 characters; reuse or create device, mark connected, optionally assign. New physical devices use deadzone 0.12, others 0. |
 | `assign(id, player): void` | Move device from other players to this key; null unassigns. Unknown device throws. Multiple devices may feed one player. |
 | `update(id, input): void` | Create unknown device, validate 4 axes/16 buttons and ranges, copy input, refresh liveness. Does not retain motion/custom fields. |
-| `configure(id, profile): void` | Merge/validate `{ deadzone, axes, buttons }`; reset input to neutral. Axis map: 4 indices 0–3; button map: 16 indices 0–15; deadzone 0…0.8. Throws for unknown device/bad profile. |
+| `configure(id, profile): void` | Merge/validate `{ deadzone, axes, buttons, axisMode? }`; reset input to neutral. Axis map: 4 indices 0–3; button map: 16 indices 0–15; deadzone 0…0.8. Throws for unknown device/bad profile. |
 | `disconnect(id): void` | Neutralize and mark disconnected; keep device and assignment. Unknown ID ignored. |
-| `state(player): ControlState` | Neutral if no live assigned device. Apply profile once; choose strongest absolute axis and maximum button across live devices. No motion. |
+| `state(player): ControlState` | Neutral if no live assigned device. Apply each profile once. The largest stick vector wins, with ties going to the first assigned device. Buttons use the largest value. No motion. |
 | `actions(player): object` | Evaluate bindings against `state(player)`. |
 | `pollGamepads(gamepads = navigator?.getGamepads?.() \|\| []): void` | Update physical devices as `gamepad:N`, autoassign initially to `physical-N`; disconnect missing pads. Call each game frame. |
 | `bindSession(session): () => void` | Listen to host Session `device-input`, `device-left`, `disconnected`; autoassign phone IDs to same player keys. Return cleanup function. Not a RelayRoom event adapter. |
@@ -69,3 +69,10 @@ manager.disconnect('phone-1'); manager.neutralize(); off();
 ```
 
 [All start pages](index.md) · [Search developer docs](search.md) · [Ship a game](shipping.md)
+
+
+## Choosing a stick source
+
+The default pairs X and Y on the same stick. A physical gamepad uses a radial dead zone when its two axes still form a pair. Touch sticks already have a quiet center. Keep their profile dead zone at zero for small turns and gentle walking. Independent scalar controls such as the Flight throttle stay independent of physical-stick drift correction.
+
+For an assistive setup that combines axes from different devices, configure each contributing device with `axisMode: "independent"`. This preserves the previous per-axis selection and dead zones. Use `"paired"` to restore the default.

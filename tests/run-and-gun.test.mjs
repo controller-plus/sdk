@@ -366,7 +366,7 @@ test('the view follows the phone smoothly, even when its samples come late and i
   assert.ok(bursts.lag < .085 && bursts.rough < 6, `bursts: ${JSON.stringify(bursts)}`);
   assert.ok(relay.lag < .13 && relay.rough < 6, `relay: ${JSON.stringify(relay)}`);
   // A quick pan that stops: the view stops there too, not beyond it.
-  for (const route of [{}, {burst: .06}]) {const stop = followed({...route, hand: 'stop'}); assert.ok(stop.over < 1.5, `stop ${JSON.stringify(route)}: ${JSON.stringify(stop)}`);}
+  for (const route of [{}, {burst: .06}, {burst: .1, base: .07}]) {const stop = followed({...route, hand: 'stop'}); assert.ok(stop.over < 1.5, `stop ${JSON.stringify(route)}: ${JSON.stringify(stop)}`);}
 });
 test('after a quick move the phone falls silent: the view rests where the phone is, not carried beyond it', () => {
   const emitter = new EventEmitter(), host = {players: new Map([['p1', {id: 'p1', connected: true}]]), on(type, fn) {emitter.on(type, fn); return () => emitter.off(type, fn);}, view() {}, state() {}, stopFeedback() {}};

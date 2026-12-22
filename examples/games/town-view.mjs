@@ -33,6 +33,23 @@ export function turningOf(samples, span = .03) {
   const rate = Math.min(12, 2 * Math.atan2(s, d[3]) / dt);
   return [d[0] / s * rate, d[1] / s * rate, d[2] / s * rate];
 }
+// A short estimate is useful only on a clearly slowing turn. Keep the longer
+// estimate for slow, noisy or sparse motion. Never carry a reversal past a stop.
+export function predictionRate(samples) {
+  const mean = turningOf(samples);
+  if (samples.length < 4 || Math.hypot(...mean) < .12) return mean;
+  const dt = samples.at(-1).t - samples.at(-2).t;
+  if (dt < .006 || dt > .022) return mean;
+  const recent = turningOf(samples,.006);
+  const earlier = turningOf(samples.slice(-3,-1),.006);
+  const speed = Math.hypot(...recent);
+  if (speed >= Math.hypot(...earlier) || speed >= Math.hypot(...mean)) return mean;
+  const dot = mean.reduce((n,v,i)=>n+v*recent[i],0);
+  // Project some of the measured braking into the gap, never past zero.
+  const gain = speed > .001 ? Math.max(0, 1 - .6*(Math.hypot(...earlier)/speed-1)) : 0;
+  return dot > 0 ? recent.map(n=>n*gain) : [0,0,0];
+}
+
 /** `q` turned on by `omega` (axis times radians a second, from turningOf) for `seconds`. */
 export function turn(q, omega, seconds) {
   const rate = Math.hypot(...omega), angle = rate * seconds;
@@ -60,7 +77,7 @@ export function followPose(samples, time, state, dt, {cap = .04, most = .05} = {
   // slowly forward again when they come sooner, so the view never jumps in time.
   const want = Math.min(cap, state.need + .006);
   state.delay = state.delay == null ? want : state.delay + (want - state.delay) * (1 - Math.exp(-step / (want > state.delay ? .02 : .5)));
-  const back = time - state.delay, omega = turningOf(samples);
+  const back = time - state.delay, omega = predictionRate(samples);
   if (back <= newest.t) {const pose = poseAt(samples, back); return pose && {q: pose.q, omega: pose.omega || omega};}
   const gap = back - newest.t, carry = gap <= most ? gap : Math.max(0, 2 * most - gap);
   return {q: turn(newest.q, omega, carry), omega: carry > 0 ? omega : [0, 0, 0]};

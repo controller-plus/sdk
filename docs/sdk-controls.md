@@ -39,7 +39,8 @@ Read controls by position, independent of the letters painted on the player's co
 | `deadzone(value, threshold = 0.12): number` | Return zero inside the threshold; rescale the remaining range to full travel. Supply a finite threshold below 1. Does not clamp or validate. |
 | `controlValue(input, id): number` | Find a positional button/axis, then `input.custom[id]`; missing values return zero. Requires an input object. |
 | `movement(input): [number, number]` | Add left stick and D-pad, clamping each axis to −1…1. Does not normalize diagonal length. |
-| `fromGamepad(gamepad, threshold = 0.12): ControlState` | Read four axes and sixteen `.buttons[i].value` values from a browser Gamepad-like object; clamp and apply the axis deadzone. Missing entries become zero. |
+| `physicalStick(x, y, threshold): [number, number]` | Rescale a physical stick by magnitude, preserving direction. Use a threshold from 0 to less than 1. Zero returns the original pair. |
+| `fromGamepad(gamepad, threshold = 0.12): ControlState` | Read four axes and sixteen `.buttons[i].value` values from a browser Gamepad-like object; clamp and apply one radial dead zone to each stick. Missing entries become zero. |
 | `quantize(input): ControlState` | Round supplied axes/buttons to three decimals and clone optional motion. Does not validate length, range or finite values; does not copy `custom`. |
 
 

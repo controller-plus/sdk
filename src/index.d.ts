@@ -74,7 +74,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.30.1';
+export const SDK_VERSION:'0.31.0';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}
@@ -128,6 +128,7 @@ export function clamp(value:number,low?:number,high?:number):number;
 export function deadzone(value:number,threshold?:number):number;
 export function controlValue(state:ControlState,id:string):number;
 export function movement(state:ControlState):[number,number];
+export function physicalStick(x:number,y:number,threshold:number):[number,number];
 export function fromGamepad(gamepad:Pick<PhysicalGamepad,'axes'|'buttons'>,threshold?:number):ControlState;
 export function quantize(state:ControlState):ControlState;
 export class ProtocolError extends Error {code:string;constructor(code:string,message:string);}
@@ -232,7 +233,7 @@ export type ActionValues=Record<string,boolean|number|[number,number]>;
 export const DEFAULT_BINDINGS:Readonly<ActionBindings>;
 export function validateBindings(bindings:ActionBindings):ActionBindings;
 export function evaluateActions(state:ControlState,bindings?:ActionBindings):ActionValues;
-export interface DeviceProfile {deadzone:number;axes:number[];buttons:number[];}
+export interface DeviceProfile {deadzone:number;axisMode?:"paired"|"independent";axes:number[];buttons:number[];}
 export interface ControllerDevice {id:string;name:string;source:string;input:ControlState;lastSeen:number;connected:boolean;profile:DeviceProfile;}
 export class ControllerManager {
  constructor(options?:{bindings?:ActionBindings;timeout?:number;now?:()=>number});devices:Map<string,ControllerDevice>;players:Map<string|number,Set<string>>;bindings:ActionBindings;timeout:number;now:()=>number;

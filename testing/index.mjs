@@ -413,6 +413,12 @@ export class TestPhone {
     if (this.touches.has(id)) throw new Error(`Touch control '${id}' is already pressed`);
     const control = await this.settledControl(id);
     const point = control.arc ? control.arc.center.map((v, i) => v + control.arc.start[i]) : control.center;
+    if (control.gesture === "hold" && control.target) {
+      // Tap then hold is the physical gesture for L3 and R3.
+      const tap = {id: ++this.nextTouchId, point};
+      await this.touch("touchStart", [...this.touches.values(),tap]);
+      await this.touch("touchEnd", [tap]);
+    }
     this.touches.set(id, { id: ++this.nextTouchId, point, control });
     try { await this.touch("touchStart", [...this.touches.values()], { at }); }
     catch (error) { this.touches.delete(id); throw error; }
@@ -442,7 +448,7 @@ export class TestPhone {
     if (!Number.isFinite(value)) throw new RangeError("Slide value must be finite");
     const { track } = await this.settledControl(id);
     if (!track) throw new Error(`Touch control '${id}' has no value track`);
-    // A real pedal has a minimum held pressure; zero means lifting its finger.
+    // Older clients have a nonzero minimum until the pedal is released.
     if (value === 0 && track.min > 0) return this.release(id);
     if (value < track.min || value > track.max) throw new RangeError(`Slide value must be between ${track.min} and ${track.max}${track.min > 0 ? ", or zero to release" : ""}`);
     if (!this.touches.has(id)) await this.press(id);

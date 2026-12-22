@@ -1,3 +1,4 @@
+import {compareVersions} from '../../src/protocol.mjs';
 // Shooter Demo: the phone is a light gun. Hold it like a gun (on its side, a thumb on FIRE),
 // shoot three targets (the middle of the screen and two of its corners) to line it up, then
 // knock tin cans off a fence and keep them in the air. The three shots say which line of the
@@ -397,7 +398,7 @@ function readInput(g, input, dt) {
   // the phone itself, the crosshair fixed in the middle (town-play.mjs).
   if (run) {
     const curve = ([x, y]) => {const size = Math.hypot(x, y), k = size > .12 ? Math.min(1, (size - .12) / .78) / size : 0; return [x * k, y * k];};
-    const [mx, my] = curve(movement(input)), T = RUN_RULES.turn;
+    const [mx, my] = p.shapedStick && s.mode === 'remote' ? movement(input) : curve(movement(input)), T = RUN_RULES.turn;
     // The keyboard's crosshair stays in the middle too: without a turning key held, the view comes
     // round by itself to what is most pressing in sight (town.track).
     if (s.mode === 'keyboard') {p.move = [0, my]; p.turn = mx ? [mx * T.keys, 0] : town.track(g);}
@@ -638,7 +639,14 @@ export function view(g, id) {
 export function connect(host, game, options = {}) {
   const id = game.public.players[0].id, chosen = options.modes?.[id];
   if (MODES.includes(chosen) && chosen !== game.public.mode) {game.public.mode = chosen; if (chosen === 'remote') calibrate(game); else if (game.public.stage === 'centre') countdown(game, 'round');}
-  const status = () => {const p = host.players.get(id); if (p?.motion) event(game, p.id, 'motion-state', p.motion);};
+  const status = () => {
+    const p = host.players.get(id);
+    // Older Remotes reached full throw early and needed a quiet center in the game.
+    const app = p?.app;
+    const minimum = app?.platform === 'web' ? '0.31.0' : ['ios','android'].includes(app?.platform) ? '1.23.0' : null;
+    game.secret.shapedStick = !!minimum && compareVersions(app.version,minimum) >= 0;
+    if (p?.motion) event(game,p.id,'motion-state',p.motion);
+  };
   const binding = connectGame(host, game, {definition: describing(game.public), step(g, inputs, dt) {status(); step(g, inputs, dt);}, event, view}, options);
   // connectGame keeps only the newest input. Keep every sample the phone sends as well, placed
   // on the game's clock by the phone's own time (as Racket Demo does): the crosshair then moves

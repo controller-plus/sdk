@@ -67,6 +67,13 @@ test('Remote DOM motion, controls, permission fallback, settings and gestures re
     await waitFor(()=>events.filter(e=>e.event==='swing').length===2);assert.equal(events.filter(e=>e.event==='swing').at(-1).payload.hand,'left');assert.equal(events.filter(e=>e.event==='swing').at(-1).payload.dir,'forehand');
     await waitFor(async()=>(await phone.diagnostics()).current?.code==='M4',{timeoutMs:2000});assert.equal(host.players.get(seat.playerId).input.motion,undefined,'stopped samples do not retain stale motion');
     await captureActual(phone,'M4-stopped-sensors');
+    // A steady rate stream must not keep one stale orientation live forever.
+    await phone.orientation({alpha:0,beta:0,gamma:0});await motion(phone);
+    await phone.orientation({alpha:30,beta:0,gamma:0});await delay(35);await motion(phone);
+    await waitFor(()=>Math.abs(host.players.get(seat.playerId).input.axes[2])>.3);
+    await stream(phone,Array.from({length:18},(_,i)=>[i*20,[0,0,.5]]));
+    await waitFor(()=>!host.players.get(seat.playerId).input.motion);
+    assert.deepEqual(host.players.get(seat.playerId).input.axes.slice(2),[0,0]);
     await phone.setSetting('tilt',false);await captureActual(phone,'M5-motion-off');await phone.evaluate("(()=>{DeviceMotionEvent.requestPermission=async()=> 'denied';document.getElementById('motion-button').click();return true;})()");
     await waitFor(async()=>(await phone.diagnostics()).current?.code==='M2');await phone.tap('face.south');
     assert.equal(host.players.get(seat.playerId).motion.tilt,'denied');

@@ -213,6 +213,7 @@ export class FeedbackPlayer {
     }
     if (channel !== "sound") {
       this.impactUntil = this.impactPower = 0;
+      this.vibratingUntil = 0;
       navigator.vibrate?.(0);
     }
   }
@@ -335,7 +336,9 @@ export class FeedbackPlayer {
   vibration(pattern) {
     if (!this.preferences.vibration || !navigator.vibrate) return false;
     const steps = vibrationSteps(pattern);
-    return steps.length ? navigator.vibrate(steps) : false;
+    if (!steps.length || !navigator.vibrate(steps)) return false;
+    this.vibratingUntil = performance.now() + steps.reduce((sum,ms)=>sum+ms,0);
+    return true;
   }
   async dispose() {
     clearTimeout(this.catalogTimer);
@@ -420,7 +423,7 @@ export class FeedbackPlayer {
         this.impactUntil=now+f.durationMs+35;
         this.impactPower=power;
       } else this.impactUntil=this.impactPower=0;
-      navigator.vibrate?.(0);
+      // A new Vibration API call replaces the old pattern atomically.
       const supported = this.vibration([
         {
           atMs: 0,

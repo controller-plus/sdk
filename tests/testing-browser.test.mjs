@@ -77,6 +77,26 @@ test("real Chrome touches, isolated seats, feedback, rotation, resume and cleanu
         await waitFor(() => game.inputs.get(seat.playerId)?.axes.every(v => v === 0));
       }
     }
+    // A resting thumb is neutral. Only a deliberate tap followed by another
+    // press holds L3 while the stick moves.
+    const input = () => game.inputs.get(a.playerId);
+    await first.press("stick.left");
+    await new Promise(resolve=>setTimeout(resolve,300));
+    assert.equal(input().buttons[10],0);
+    await first.release();
+    await first.setSetting("stick-origin","relative");
+    await first.setSetting("trigger-drag","on");
+    await first.setSetting("stick-tick","on");
+    await first.press("stick.left.press");
+    await waitFor(()=>input().buttons[10]===1);
+    await first.release();
+    await waitFor(()=>input().buttons[10]===0);
+    await first.press("trigger.right");
+    const hold=first.touches.get("trigger.right");
+    hold.point[1]+=40;await first.touch("touchMove");
+    await waitFor(()=>input().buttons[7]>.05 && input().buttons[7]<.95);
+    await first.release();
+    await waitFor(()=>input().buttons[7]===0);
     await first.hold("face.south", 1100);
     await waitFor(() => game.inputs.get(a.playerId)?.buttons[0] === 0);
     const screenshot = path.join(profile, "phone.png");
@@ -107,9 +127,25 @@ test("real Chrome touches, isolated seats, feedback, rotation, resume and cleanu
       assert.equal((await phone.snapshot()).mode, mode);
       for (const orientation of ["portrait", "landscape"]) {
         await phone.rotate(orientation);
-        await phone.press(mode === "wheel" ? "trigger.right" : "face.south");
-        await waitFor(() => game.inputs.get(seat.playerId)?.buttons[mode === "wheel" ? 7 : 0] > .5);
+        if (mode === "wheel") {
+          for (const value of [1,.75,.5,.25,.1,0]) {
+            await phone.slide("trigger.right",value);
+            await waitFor(() => Math.abs(game.inputs.get(seat.playerId)?.buttons[7]-value)<.015, {message: "pedal at "+value});
+          }
+        } else {
+          await phone.press("face.south");
+          await waitFor(() => game.inputs.get(seat.playerId)?.buttons[0] > .5);
+        }
         await phone.release();
+        if(mode === "flight"){
+          await phone.setSetting("flight-trigger","on");
+          await phone.slide("throttle",.75);
+          await waitFor(()=>Math.abs(game.inputs.get(seat.playerId)?.buttons[7]-.75)<.015);
+          await phone.release();
+          await phone.setSetting("flight-trigger","off");
+          await waitFor(()=>game.inputs.get(seat.playerId)?.buttons[7]===0);
+          assert.ok(Math.abs(game.inputs.get(seat.playerId)?.axes[3]+.75)<.015);
+        }
         await phone.stick(.75, mode === "wheel" ? 0 : -.5);
         await waitFor(() => game.inputs.get(seat.playerId)?.axes[0] > .65);
         await phone.release();

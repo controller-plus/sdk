@@ -58,7 +58,7 @@ export function deliverPhoneCues(game, host, connected = null) {
     if (connected && !connected.has(effect.playerId)) continue;
     if (effect.cue) {
       const send = host.playFeedback || host.feedback;
-      send?.call(host, effect.playerId, effect.cue, {id: `${effect.id}-cue`, volume: .65, ...(effect.silent ? {pattern: []} : {})});
+      send?.call(host, effect.playerId, effect.cue, {id: `${effect.id}-cue`, volume: .65, ...(effect.silent || effect.rumble ? {pattern: []} : {})});
     }
     if (effect.rumble) host.rumble?.(effect.playerId, {...effect.rumble, id: `${effect.id}-rumble`});
   }
@@ -107,14 +107,15 @@ export function connectGame(host, game, module, {autoStart = true, intervalMs = 
     sync();
   });
   // A press that begins and ends between two steps of the game (a quick tap, or a tap that
-  // arrived while the page was busy) must still count. Each button keeps the highest value it
-  // had since the last step, for the first slice of the next one.
+  // arrived while the page was busy) must still count. Analog pedals use the newest value.
+  // Preserve digital trigger taps in games that use them for actions like fire.
+  const pedals = ["car-demo","bumper-circuit","sky-slalom","plane-demo"].includes(game.public.id);
   const latched = {};
   listen('input', ({playerId, input}) => {
     if (!connected.has(playerId)) return;
     inputs[playerId] = {...input, centre:remoteCentre(input.motion,inputs[playerId]?.centre)};
     const held = latched[playerId] ||= [];
-    (input.buttons || []).forEach((value, i) => {if (value > (held[i] || 0)) held[i] = value;});
+    (input.buttons || []).forEach((value, i) => {if (!(pedals && (i === 6 || i === 7)) && value > (held[i] || 0)) held[i] = value;});
   });
   const withPresses = () => {
     let merged = null;

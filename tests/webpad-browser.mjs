@@ -114,7 +114,10 @@ try {
     const f=frames.at(-1); return f && indexes.every(i=>f.buttons[i]>.5) && f.buttons.every((v,i)=>indexes.includes(i)||v===0);
   }, label);
   const neutral = async () => { await touch("touchEnd", []); await pressed([], "all controls release"); await until(()=>frames.at(-1)?.axes.every(v=>v===0),"sticks release"); };
-  const press = async (id, index) => {await touch("touchStart", [await center(id)]);await pressed([index],id);};
+  const press = async (id, index) => {
+    if (index===10 || index===11) { await touch("touchStart",[await center(id)]); await touch("touchEnd",[]); }
+    await touch("touchStart", [await center(id)]);await pressed([index],id);
+  };
   const gameView = (complete=false,labels="classic",hint="Ready") => host.setDefaultView({kind:"gamepad",completeControls:complete,labels,hint});
   for (const [w, h, orientation] of [[844, 390, "landscape"], [390, 844, "portrait"]]) {
     await viewport(w, h);
