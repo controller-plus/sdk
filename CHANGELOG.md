@@ -2,6 +2,14 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.34.0 (23 December 2026)
+
+A phone in the browser notices when its connection goes quiet without closing, as it does when Wi-Fi drops or a computer sleeps. The light turns amber after about four seconds, and the phone returns to its seat as soon as the network answers. Games that call `createRoom` watch their relay connection the same way. See [Connection quality](docs/connection-quality.md).
+
+Racket Demo starts in two steps: tap MOTION, then hold the racket straight until the bar is full. A slow first ball follows. With motion on, move the racket to the ball's side to meet it. See [Racket Demo](docs/racket-demo.md).
+
+The Remote's stick is round in every browser. On an iPhone it was squeezed into an oval. The Remote's edge is also sharp on 3x screens.
+
 ## 0.33.0 (23 December 2026)
 
 The keyboard now provides 90 layouts, including Afrikaans, Catalan, Nepali and Odia, Turkish F and alternative English arrangements. A change of layout on an existing surface keeps its draft and releases the previous keys. See the [keyboard reference](docs/sdk-keyboards.md).

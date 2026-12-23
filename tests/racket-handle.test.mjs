@@ -92,7 +92,20 @@ test('Remote swing detector recognises forehand and backhand with the upright ha
 
 test('first phone readout and TV instructions explain the handle grip and CENTER', () => {
   const g = racket.create([player], 5), v = racket.view(g, 'p');
-  assert.match(v.instruments.lcd.join(' '), /TOP UP.*SCREEN TO YOU.*FACE TV.*CENTER/);
+  assert.match(v.instruments.lcd.join(' '), /STEP 1 OF 2 TAP MOTION THEN THE BALLS START/);
+  assert.equal(v.centre, undefined, 'nobody is asked to face the TV before motion is on');
+  // Motion on, but no reading yet: tapping MOTION again would turn it off.
+  racket.event(g, 'p', 'motion-state', {tilt: 'on', receiving: false}); tick(g, NEUTRAL());
+  assert.match(racket.view(g, 'p').instruments.lcd.join(' '), /STEP 1 OF 2 MOVE YOUR PHONE/);
+  racket.event(g, 'p', 'motion-state', {tilt: 'off', receiving: false});
+  // Motion on but not yet straight: one instruction, the phone's own words, and progress.
+  tick(g, input(multiplyQuaternion(upright, rz(.6))));
+  assert.match(racket.view(g, 'p').instruments.lcd.join(' '), /STEP 2 OF 2 HOLD THE RACKET STRAIGHT \d+%/);
+  assert.equal(racket.view(g, 'p').centre.prompt, 'Top up, screen to you. Face the TV.');
+  // Straight: a countdown to a slow first ball, never an instant one.
+  tick(g, input(upright));
+  assert.equal(g.public.ready, true); assert.equal(g.public.ball, null);
+  assert.deepEqual(racket.view(g, 'p').instruments.lcd, ['BALL COMING', 'FOREHAND SIDE', 'A SLOW ONE FIRST']);
   assert.ok(v.hint.startsWith("Hold your phone like the racket's handle: top up, screen facing you. Face the TV and tap CENTER."));
   assert.ok(racket.definition.instructions.remote.startsWith("Hold your phone like the racket's handle:"));
   assert.ok(v.instruments.lcd.every(line => line.length <= 20));

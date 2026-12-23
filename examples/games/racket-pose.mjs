@@ -58,3 +58,24 @@ export function headPosition(s) {
   const wrist = wristPosition(s), offset = rotateVector(s.drawPose?.q || s.orientation, [0, HEAD_HEIGHT, 0]);
   return {x: wrist[0] + offset[0], y: wrist[1] + offset[1], z: wrist[2] + offset[2]};
 }
+
+/**
+ * What the start of a rally looks like to the player, one step at a time:
+ * `motion` (tap MOTION; `waiting` once it is on but no reading has arrived), or `touch` where
+ * motion was refused (`denied`) or does not exist, `pose` (hold the racket straight; `progress` 0..1 fills as the phone
+ * comes within 12 degrees of upright and facing the TV), then `serve` (the ball machine counts
+ * `in` seconds to the next ball on `side`). Null during play.
+ */
+export const SERVE_DELAY = 1.6, FIRST_FLIGHT = 1.9;
+export function startStage(s) {
+  if (s.paused) return null;
+  if (s.mode === 'remote' && !s.ready) {
+    const tilt = s.motion?.tilt;
+    if (tilt === 'denied' || tilt === 'unavailable') return {stage: 'touch', denied: tilt === 'denied'};
+    if (!s.motion?.receiving) return {stage: 'motion', waiting: tilt === 'on'};
+    const off = Math.max(s.centre?.tiltOff ?? 180, Math.abs(s.centre?.headingOff ?? 180));
+    return {stage: 'pose', progress: Math.max(0, Math.min(1, 1 - (off - 12) / 48))};
+  }
+  if (!s.ball && s.nextFeed > 0 && s.nextFeed <= SERVE_DELAY + 1e-9) return {stage: 'serve', side: s.nextSide, in: s.nextFeed, first: !!s.firstServe};
+  return null;
+}

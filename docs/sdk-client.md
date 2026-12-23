@@ -125,7 +125,7 @@ On an active-peer interruption, channel closure or send failure, the phone first
 
 `{ state, route, label, transport, secure, peer, pairing, roundTripMs, pingLabel }`:
 
-- `state`: `disconnected`, `connecting`, `connected`, `reconnecting`, `degraded` or `moved`.
+- `state`: `disconnected`, `connecting`, `connected`, `reconnecting`, `degraded` or `moved`. `degraded` means two ping intervals passed with nothing heard; see [Connection quality](connection-quality.md).
 - `route`: `local`, `developer`, `peer`, `turn` or `relay`; labels are human-readable. Room per-player events instead use `lan`/`p2p` for the first two peer routes.
 - `transport`: `WebSocket`, `Secure WebSocket` or `WebRTC`; `secure` is a boolean.
 - `peer`: endpoint host including port, not a player's identity. `pairing`: the pairing-method string.

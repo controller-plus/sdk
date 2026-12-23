@@ -52,3 +52,35 @@ test('ordinary faces and measured speeds clear the net even from low contact poi
   assert.ok(point[1]+shot.velocity[1]*t-2.75*t*t>=COURT.netTop+.3-1e-8,`low contact ${y}, speed ${speed}`);
  }
 });
+
+// Side rule (SIDE in racket-assist.mjs): the help never swaps the racket across the body.
+import {feedPose} from '../examples/games/racket-pose.mjs';
+import {SIDE} from '../examples/games/racket-assist.mjs';
+import {multiplyQuaternion} from '../src/remote.mjs';
+function sideRally(holdSide,ballSide,{swing=false}={}){
+ const g=racket.create([{id:'p'}],5),s=g.public,hold={...NEUTRAL(),motion:{orientation:multiplyQuaternion([Math.SQRT1_2,0,0,Math.SQRT1_2],feedPose(holdSide).q),gyro:[0,0,0],accel:[0,0,0]}};
+ s.ready=true;s.nextFeed=99;s.nextSide=ballSide;
+ for(let i=0;i<60;i++)racket.step(g,{p:hold},1/120);
+ racket.step(g,{p:{...hold,buttons:hold.buttons.map((v,i)=>i===1?1:v)}},1/120);
+ let gap=null,swung=false;
+ for(let i=0;i<500 && !s.lastHit && !s.outcome;i++){
+  if(s.arrival)gap=s.arrival.gap;
+  if(swing && !swung && s.arrival?.remaining<.08){racket.event(g,'p','swing',{t:1000+i,dir:'forehand',speed:12,power:.7,hand:'right'});swung=true;}
+  racket.step(g,{p:hold},1/120);
+ }
+ return {g,gap};
+}
+test('racket on the right cannot meet a ball on the left; on the left it can',()=>{
+ for(const swing of [false,true]){
+  const wrong=sideRally('forehand','backhand',{swing});
+  assert.ok(wrong.gap>SIDE.miss,`wrong-side gap ${wrong.gap} m`);
+  assert.equal(wrong.g.public.lastHit,null,'no hit, no shank');
+  assert.equal(wrong.g.public.outcome?.kind,'MISS');assert.equal(wrong.g.public.outcome?.side,'left');
+  for(const side of ['backhand','forehand']){
+   const right=sideRally(side,side,{swing});
+   assert.ok(right.gap<=SIDE.full,`own-side gap ${right.gap} m`);
+   assert.ok(right.g.public.lastHit,`${side} ball met on its own side`);assert.equal(right.g.public.lastHit.fault,null);
+  }
+ }
+ const left=sideRally('backhand','forehand');assert.equal(left.g.public.lastHit,null,'and the other way round');
+});

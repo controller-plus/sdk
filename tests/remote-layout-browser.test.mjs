@@ -52,12 +52,14 @@ const geometry = `(() => {
     const roomy = !circle || Array.from({length:120},(_,i)=>inDeck(cx+Math.cos(i*Math.PI/60)*clearance,cy+Math.sin(i*Math.PI/60)*clearance)).every(Boolean);
     return {id,circle,cx,cy,radius,roomy,x:r.x,y:r.y,w:r.width,h:r.height,inside:points.every(p=>inside(...p)),hit:circle?e.contains(document.elementFromPoint(cx,cy)):true};
   });
-  return { controls, scale, routeFit: (()=>{const r=el.querySelector('.remote-route'),lcd=el.querySelector('.remote-lcd');return r.scrollWidth<=r.clientWidth&&lcd.scrollHeight<=lcd.clientHeight&&[...lcd.querySelectorAll('span:not(.remote-lamp)')].every(e=>e.scrollWidth<=e.clientWidth||(e.matches('.remote-nickname,.remote-route-name')&&getComputedStyle(e).textOverflow==='ellipsis'&&getComputedStyle(e).overflow==='hidden'&&e.clientWidth>0&&lcd.getAttribute('aria-label').includes(e.textContent)))})(), scroll:scrollY, innerHeight, shell:el.getBoundingClientRect().toJSON(), card:card.hidden?null:{scrollWidth:card.querySelector('.status-glass').scrollWidth,clientWidth:card.querySelector('.status-glass').clientWidth} };
+  const cap = el.querySelector('.remote-stick:not([hidden]) .remote-stick-cap');
+  return { controls, scale, cap: cap && [cap.offsetWidth, cap.offsetHeight], routeFit: (()=>{const r=el.querySelector('.remote-route'),lcd=el.querySelector('.remote-lcd');return r.scrollWidth<=r.clientWidth&&lcd.scrollHeight<=lcd.clientHeight&&[...lcd.querySelectorAll('span:not(.remote-lamp)')].every(e=>e.scrollWidth<=e.clientWidth||(e.matches('.remote-nickname,.remote-route-name')&&getComputedStyle(e).textOverflow==='ellipsis'&&getComputedStyle(e).overflow==='hidden'&&e.clientWidth>0&&lcd.getAttribute('aria-label').includes(e.textContent)))})(), scroll:scrollY, innerHeight, shell:el.getBoundingClientRect().toJSON(), card:card.hidden?null:{scrollWidth:card.querySelector('.status-glass').scrollWidth,clientWidth:card.querySelector('.status-glass').clientWidth} };
 })()`;
 function check(g, label) {
   assert.equal(g.scroll, 0, label + ': page does not scroll');
   assert.ok(g.routeFit, label + ': connected route and measured ping fit the main LCD');
   assert.ok(g.shell.top >= 0 && g.shell.bottom <= g.innerHeight + .5, label + ': shell fits');
+  if (g.cap) assert.ok(Math.abs(g.cap[0] - g.cap[1]) <= 1, `${label}: the stick's cap is round: ${g.cap}`);
   for (const c of g.controls) {
     assert.ok(c.inside, `${label}: ${c.id}, including its collar, is inside the shaped shell: ${JSON.stringify(c)}`);
     assert.ok(c.w >= 44 && c.h >= 44, `${label}: ${c.id} has a 44px target`);

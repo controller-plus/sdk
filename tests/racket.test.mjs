@@ -91,11 +91,15 @@ test('readouts are valid, short and explain motion before the first tap', () => 
   const g = racket.create([player], 7), v = racket.view(g,'p');
   validateRemoteView(v);validateInstruments(v.instruments);
   assert.deepEqual(v.buttons.map(b=>b.label),['Swing','Feed']);
-  assert.ok(v.instruments.lcd.includes('TAP MOTION ON PHONE'));
+  assert.ok(v.instruments.lcd.includes('TAP MOTION'));assert.ok(v.instruments.lcd.includes('THEN THE BALLS START'));
   assert.match(v.hint,/MOTION/);
   for(const motion of [{tilt:'denied',receiving:false},{tilt:'unavailable',receiving:false},{tilt:'on',receiving:false}]) {
     racket.event(g,'p','motion-state',motion);run(g,.02);validateInstruments(racket.view(g,'p').instruments);
+    if(motion.tilt!=='on')assert.equal(racket.view(g,'p').instruments.lcd[2],motion.tilt==='denied'?'OR SWING TO START':'SWING TO START');
   }
+  // Without motion, one press of SWING starts the balls.
+  racket.event(g,'p','motion-state',{tilt:'unavailable',receiving:false});run(g,.02);assert.equal(g.public.ready,false);
+  run(g,.1,pad([0]));assert.equal(g.public.ready,true);run(g,2);assert.ok(g.public.feedId>0,'the machine feeds a player without motion');
 });
 test('Remote and Gamepad views carry the current game phase', () => {
   for (const mode of ['remote', 'gamepad']) {
@@ -150,7 +154,7 @@ test('the default simulation timer sees retained motion status on a composed hos
     host.players.get('p').motion={tilt:'unavailable',receiving:false};
     await new Promise(resolve=>setTimeout(resolve,25));
     assert.equal(g.public.motion.tilt,'unavailable');
-    assert.ok(racket.view(g,'p').instruments.lcd.includes('DRAG GLASS OR STICK'));
+    assert.ok(racket.view(g,'p').instruments.lcd.includes('DRAG THE AIM GLASS'));
   } finally {binding.close();}
 });
 test('CENTER between ticks uses the newest input, then preserves the next rotation', () => {

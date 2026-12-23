@@ -114,7 +114,8 @@ test('all four gesture directions send the same saved aim to the same wall spot'
       if(!swung && g.public.arrival?.remaining<.1){
         racket.event(g,'p','swing',{t:1000+i,dir,speed:12,power:.6,hand:'right'});swung=true;
       }
-      step(g,swung?aimedPhone(80*DEG,.6,[20,-15,10]):aimedPhone(-20*DEG),.01);
+      // The whip is tipped far back (a LONG face if it were read) but stays on the ball's side.
+      step(g,swung?aimedPhone(-20*DEG,1.1,[20,-15,10]):aimedPhone(-20*DEG),.01);
     }
     assert.ok(g.public.lastHit);assert.equal(g.public.lastHit.fault,null);
     assert.equal(targetAt(...g.public.lastHit.target.slice(0,2)).target,0);

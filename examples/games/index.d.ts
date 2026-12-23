@@ -20,7 +20,7 @@ export type RacketPublicState=SavedGameState['public'] & {
   face:[number,number];aimFace:[number,number];aimBase:number|null;
   aimPoint:[number,number];aimTarget:number;aimFault:RacketFault|null;
   wallHit:{at:number;x:number;y:number;target:number;bull:boolean;lit:boolean;points:number;chain?:number;broken?:number}|null;
-  outcome:{kind:RacketFault|'MISS';at:number;rally:number;chain?:number}|null;
+  outcome:{kind:RacketFault|'MISS';at:number;rally:number;chain?:number;side?:'left'|'right'}|null;firstServe?:boolean;
 };
 export type RacketGameState=GameState & {public:RacketPublicState};
 export interface RacketModule extends GameModule {

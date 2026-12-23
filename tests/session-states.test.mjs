@@ -42,3 +42,43 @@ test('terminal close codes stop retries while an ordinary joined transport close
     assert.equal(s.reconnect,!terminal);assert.equal(states.at(-1),state);assert.equal(steps.includes('retry'),!terminal);s.close();
   }
 });
+
+// A connection that stops answering without closing (Wi-Fi dropped, computer asleep). Its socket never fires a close event.
+class DeadSocket extends Socket { static made=0; constructor(){super();DeadSocket.made++;this.closing=0;} close(){this.closing++;this.readyState=2;} }
+const joined=async(t,{role='player',answers=true}={})=>{
+  t.mock.timers.enable({apis:['setTimeout','setInterval']});
+  const s=new Session({endpoint:'ws://127.0.0.1:49635/ws',room:'TEST',token:'test-token-placeholder',role,WebSocketImpl:DeadSocket,peer:false});t.after(()=>s.close());
+  const states=[],ended=[];s.on('connection',v=>{if(states.at(-1)!==v.state)states.push(v.state);});s.on('disconnected',v=>ended.push(v));
+  const connected=s.connect();await flush();Socket.latest.frame({type:'welcome',role,room:'TEST',playerId:'p1'});await connected;
+  if(answers)Socket.latest.frame({type:'pong',at:s.nextPing});
+  return {s,states,ended,socket:Socket.latest,made:DeadSocket.made,pass:(n)=>{for(let i=0;i<n;i++)t.mock.timers.tick(2000);}};
+};
+
+test('a socket that stops answering without closing is slow after two pings and replaced after four',async t=>{
+  const {s,states,ended,socket,made,pass}=await joined(t);
+  pass(1);assert.equal(states.at(-1),'connected');
+  pass(1);assert.equal(states.at(-1),'degraded');
+  pass(1);assert.deepEqual(ended,[]);
+  pass(1);assert.deepEqual(ended,[{code:1006,reason:'No answer'}]);assert.equal(states.at(-1),'reconnecting');assert.equal(socket.closing>0,true);
+  t.mock.timers.tick(400);await flush();assert.equal(DeadSocket.made,made+1,'a new socket opens at once');
+  // The old socket's events arrive late and belong to nobody.
+  socket.dispatchEvent(Object.assign(new Event('close'),{code:1006,reason:''}));
+  assert.equal(ended.length,1);
+  Socket.latest.frame({type:'welcome',role:'player',room:'TEST',playerId:'p1'});await flush();assert.equal(s.ready,true);assert.equal(states.at(-1),'connected');
+});
+
+test('anything heard on the socket keeps it, and coming back to the page judges a silent one sooner',async t=>{
+  const {ended,socket,pass}=await joined(t);
+  for(let i=0;i<8;i++){pass(1);socket.frame({type:'state',room:{players:[]}});}
+  assert.deepEqual(ended,[]);
+  globalThis.dispatchEvent?.(new Event('online'));
+  if(typeof globalThis.dispatchEvent==='function'){pass(2);assert.equal(ended.length,1);}
+});
+
+test('a host that never answers pings, and a game whose phones play directly, keep their socket',async t=>{
+  const quiet=await joined(t,{answers:false});quiet.pass(12);assert.deepEqual(quiet.ended,[]);
+  t.mock.timers.reset();
+  const game=await joined(t,{role:'host'});let direct=true;game.s.playsDirectly=()=>direct;
+  game.pass(12);assert.deepEqual(game.ended,[]);assert.equal(game.states.at(-1),'degraded');
+  direct=false;game.pass(1);assert.equal(game.ended.length,1);
+});

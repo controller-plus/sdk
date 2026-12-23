@@ -38,9 +38,10 @@ export function playSeason(kind, {seconds = 600, hz = 100, seed = 117, hand = 'r
         if (!plan) {
           const arrival = s.arrival.at, speed = 12, duration = 3.75 / speed;
           const path = physicalSwing({side: s.feedSide, hand, speed, arrival});
-          // Rotate the complete fixture path so its resting face aims at
-          // the chosen target. Device-frame gyro and acceleration stay intact.
-          const correction = multiplyQuaternion(p.motion.orientation, inverse(path(0).motion.orientation));
+          // Rotate the complete fixture path so its resting face aims at the chosen target. A
+          // backhand rests with the phone turned over, so it stays on the backhand side. Device-frame gyro and acceleration stay intact.
+          const rest = s.feedSide === 'backhand' ? multiplyQuaternion(p.motion.orientation, [0, 1, 0, 0]) : p.motion.orientation;
+          const correction = multiplyQuaternion(rest, inverse(path(0).motion.orientation));
           plan = {arrival, duration, path, correction};
         }
         const start = plan.arrival - plan.duration / 2, end = plan.arrival + plan.duration / 2;

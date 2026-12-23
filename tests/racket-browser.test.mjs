@@ -27,7 +27,7 @@ test('Racket: real browser phone, sensor path, every Remote key, fallback, conta
     await phone.evaluate("document.documentElement.classList.remove('welcoming')");
     assert.equal((await phone.snapshot()).mode,'remote');
     app.advance(.04);app.binding.sync(true);
-    await waitFor(async()=>/TOP UP SCREEN TO YOU/.test(await phone.evaluate("document.querySelector('.remote-readout').textContent")));
+    await waitFor(async()=>/STEP 1 OF 2.*TAP MOTION/.test(await phone.evaluate("document.querySelector('.remote-readout').textContent")));
     await settle(phone);
     assert.deepEqual(await phone.evaluate("[...document.querySelector('.remote-motion-off').children].filter(e=>!e.hidden).map(e=>e.textContent)"),
       ['MOTION OFF','Tap MOTION to turn on.','Drag here to aim.'],'fresh Racket joins show the actual motion state');
@@ -65,11 +65,11 @@ test('Racket: real browser phone, sensor path, every Remote key, fallback, conta
     await waitFor(()=>Math.abs(app.inputs.get(seat.playerId)?.motion?.orientation?.[0]-.7071)>.03);app.advance(.04);
     assert.equal(app.game.public.motion.receiving,true);assert.ok(app.game.public.angles.every(a=>Math.abs(a)>5));
     const tilted=[...app.game.public.orientation];
-    app.binding.sync(true);await waitFor(async()=>/MOTION ON/.test(await phone.evaluate("document.querySelector('.remote-readout').textContent")));
+    app.binding.sync(true);await waitFor(async()=>/MOTION ON|BALL COMING/.test(await phone.evaluate("document.querySelector('.remote-readout').textContent")));
     await page.waitFor('window.racketFrame?.motion.receiving');await save(page,'tv-1280x720-tilt');
     await motion(phone);await save(phone,'phone-390x844-motion-on');
     await phone.rotate('landscape');await motion(phone);await settle(phone);
-    assert.match(await phone.evaluate("document.querySelector('.remote-readout').textContent"),/MOTION ON/);
+    assert.match(await phone.evaluate("document.querySelector('.remote-readout').textContent"),/MOTION ON|BALL COMING/);
     if(captures)await writeFile(path.join(captures,'landscape-lcd.json'),JSON.stringify(await phone.evaluate("(()=>{const e=document.querySelector('.remote-readout');return {text:e.textContent,hidden:e.hidden,rect:e.getBoundingClientRect().toJSON(),font:getComputedStyle(e).font,display:getComputedStyle(e).display}})()"),null,2));
     await save(phone,'phone-844x390-motion-on');
     for(const c of await phone.controls()) assert.ok(c.center[0]>=0&&c.center[0]<=844&&c.center[1]>=0&&c.center[1]<=390,c.id+' fits landscape');
@@ -86,7 +86,8 @@ test('Racket: real browser phone, sensor path, every Remote key, fallback, conta
     await phone.orientation({alpha:0,beta:90,gamma:0});await motion(phone);await phone.tap('calibrate');await delay(40);app.advance(.04);
     const ready=feedPose('forehand').q;
     await phone.orientation(browserAngles(multiplyQuaternion(rx(Math.PI/2),ready)));await motion(phone);
-    await press(app,phone,'face.east',1);app.advance(1.33);
+    // The first ball after CENTER is the slow one; meet it .19 s before it reaches the strings.
+    await press(app,phone,'face.east',1);app.advance((3.41+11.5)/app.game.public.ball.vz-.19);
     const before=app.game.public.hitId;
     await phone.evaluate('clearInterval(window.racketSensorLoop)');
     for(let i=0;i<32;i++) {

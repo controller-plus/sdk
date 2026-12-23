@@ -53,7 +53,7 @@ test('universal CENTER lamp and assisted court through a real local browser cont
   assert.ok(incoming);await show('incoming',s=>display(s,incoming));
   assert.ok(natural.game.public.lastHit);await show('contact',s=>display(s,natural.game.public));
   const block=racket.create([{id:'p',name:'Player'}],117),held={...NEUTRAL(),motion:{orientation:browserOrientation({alpha:0,beta:90,gamma:0}),gyro:[0,0,0],accel:[0,0,0]}};
-  for(let i=0;i<420 && !block.public.lastHit;i++)racket.step(block,{p:held},1/120);
+  for(let i=0;i<600 && !block.public.lastHit;i++)racket.step(block,{p:held},1/120);
   assert.equal(block.public.lastHit?.shot,'Block');await show('block',s=>display(s,block.public));
   const wild=naturalSwing({speed:36}).game;
   for(let i=0;i<420 && !wild.public.wallHit;i++)racket.step(wild,{p:held},1/120);

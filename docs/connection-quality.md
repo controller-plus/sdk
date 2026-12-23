@@ -116,6 +116,8 @@ The phone refreshes the relay watchdog with the first fallback state, sends a re
 
 If every usable route drops, the usual reconnect happens: input clears, the same ID remains reserved, and `join` with `resumed: true` restores play. Reloading the game page still requires your own game-state persistence.
 
+A connection can also go quiet without closing, for example when Wi-Fi drops or a computer sleeps. While input uses the socket, the phone counts ping intervals in which nothing arrives. After two, its state is `degraded`. After four, about eight seconds with the default pacing, it closes the quiet socket and reconnects to the same seat. A page that returns to the foreground waits two intervals instead of four. Direct links keep their own checks. A host that has never answered a ping is left alone, so answer `ping` with `pong` if you write your own host.
+
 ## Example games
 
 [Bumper Circuit](../examples/games/racer.mjs) and [Orbit Crew](../examples/games/arena.mjs) expose `connections(gameState, api, inputs)`, returning an unsubscribe function. Call it once per round:

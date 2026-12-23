@@ -6,6 +6,16 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const DEG=Math.PI/180;
 export const ASSIST={reach:.9,fade:.45,plane:3.2,early:.25,late:.2,keyEarly:.65,keyLate:.2};
+/**
+ * Side rule for a motion racket, in metres across the court (x only), measured from the
+ * player's own racket head (before any help) to where the ball arrives. Up to `full` the
+ * game closes the gap; between `full` and `miss` the help fades; past `miss` there is no
+ * contact at all, so a racket held on the forehand side cannot meet a backhand ball.
+ * Forehand and backhand feeds arrive about 0.86 m apart, so the wrong side is always past `miss`.
+ */
+export const SIDE={full:.4,miss:.6};
+/** Across-court gap in metres between the player's own racket head and the ball. */
+export function sideGap(point,head){return Math.abs(point[0]-head.x)/SCENE_SCALE;}
 export const GRAVITY=5.5,FLOOR=.1,BOUNCE=.64;
 /** The practice wall's face, the net, and the three painted targets. Scene units. */
 export const COURT={wall:-13.38,wallHalf:7.5,wallTop:4,net:-2.6,netTop:1.05,
@@ -37,8 +47,10 @@ export function assistRacket(s,dt) {
     const distance=Math.hypot(...delta)/SCENE_SCALE;
     const reach=clamp((ASSIST.reach+ASSIST.fade-distance)/ASSIST.fade,0,1);
     const closing=clamp((1.05-(a.at-s.time))/.55,0,1);
-    desired=delta.map(v=>v*reach*closing);
-    s.arrival=a.follow?null:{...a,remaining:a.at-s.time,reach};
+    // A real racket must be on the ball's side. Keys and touch keep the full help.
+    const gap=sideGap(a.point,head),side=s.motion?.receiving?clamp((SIDE.miss-gap)/(SIDE.miss-SIDE.full),0,1):1;
+    desired=delta.map(v=>v*reach*side*closing);
+    s.arrival=a.follow?null:{...a,remaining:a.at-s.time,reach:reach*side,gap};
   } else s.arrival=null;
   const k=1-Math.exp(-dt/(a && a.at-s.time<.3?.008:.055)),old=s.assistOffset||[0,0,0];
   s.assistOffset=old.map((v,i)=>v+(desired[i]-v)*k);

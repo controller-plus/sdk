@@ -2,8 +2,8 @@
 import {base, buttonEdges, clamp, connectGame, inputFor, movement, phoneCue} from './common.mjs';
 import {multiplyQuaternion, remoteSwing, createRemoteHand, updateRemoteHand, centerRemoteHand, remoteCentre, rotateVector} from '../../src/remote.mjs';
 import {createRacketRenderer} from './racket-scene.mjs';
-import {sceneOrientation, handleAngles, headPosition, wristPosition, sceneHand, sceneVelocity, feedPose, HOLD_HINT, HAND_HINT, HEAD_HEIGHT, SCENE_SCALE} from './racket-pose.mjs';
-import {assistRacket, arrival, measuredHead, fly, faceAngles, lift, wallAim, wallShot, wallReturn, targetAt, chainMultiplier, LIT_POINTS, ASSIST, COURT} from './racket-assist.mjs';
+import {sceneOrientation, handleAngles, headPosition, wristPosition, sceneHand, sceneVelocity, feedPose, HOLD_HINT, HAND_HINT, HEAD_HEIGHT, SCENE_SCALE, startStage, SERVE_DELAY, FIRST_FLIGHT} from './racket-pose.mjs';
+import {assistRacket, arrival, measuredHead, fly, faceAngles, lift, wallAim, wallShot, wallReturn, targetAt, chainMultiplier, LIT_POINTS, ASSIST, COURT, SIDE} from './racket-assist.mjs';
 import {sweptContact, poseAt, POSE_DELAY} from './racket-contact.mjs';
 
 export const definition = {
@@ -14,7 +14,7 @@ export const definition = {
   features: ['tilt', 'rumble', 'lcd', 'sound'],
   controls: {primary: 'Swing', secondary: 'Feed', aim: 'Tilt and twist, drag or left stick', center: 'CENTER'},
   instructions: {
-    remote: `${HOLD_HINT} Tap MOTION and allow motion access. The racket reaches the ball for you. Turn the phone left or right to pick a target on the wall, tip it back to lob, and swing for power. Hitting the lit target scores most. Feed sends a new ball. You can also drag the aim glass or use the stick, then tap SWING. MENU opens settings.`,
+    remote: `${HOLD_HINT} Tap MOTION and allow motion access. Move the racket to the ball’s side and it meets the ball for you. Turn the phone left or right to pick a target on the wall, tip it back to lob, and swing for power. Hitting the lit target scores most. Feed sends a new ball. You can also drag the aim glass or use the stick, then tap SWING. MENU opens settings.`,
     gamepad: 'Aim at a wall target with the left stick or D-pad. A swings. B feeds a ball. X centres the racket. START pauses the ball machine.',
     keyboard: 'Arrow keys aim at a wall target. Space swings. Shift feeds a ball. X centres the racket. Enter pauses the ball machine.',
   },
@@ -33,7 +33,7 @@ export function create(players, seed, options = {}) {
   Object.assign(s, {
     ready:['gamepad','keyboard'].includes(options.mode), centre:{centred:false}, offCentreSince:null, assistOffset:[0,0,0], phase: 'play', countdown: 0, mode: ['gamepad', 'keyboard'].includes(options.mode) ? options.mode : 'remote',
     paused: false, connected: true, machine: true, nextFeed: 1.1, feedId: 0, hitId: 0, feedSide: 'forehand', nextSide: 'forehand',
-    ball: null, trail: [], lastHit: null, lastSwing: null,
+    ball: null, firstServe: false, trail: [], lastHit: null, lastSwing: null,
     score: 0, rally: 0, best: 0, streak: 0, bestChain: 0, lit: 1, wallHit: null, outcome: null,
     face: [0, 0], aimFace: [0, 0], aimBase: null, aimPoint: [0, 2.1], aimTarget: 1, aimFault: null,
     aim: [0, 0], orientation: [...IDENTITY], angles: [0, 0, 0],
@@ -66,9 +66,9 @@ function center(g, fromPhone = false) {
   p.pendingUntil = -1; p.poses = []; p.poseClock = null;
   s.hand = centerRemoteHand(motion ? {...s.hand, orientation:p.lastInput.motion.orientation} : s.hand); s.drawPose = null;
   if (s.mode === 'remote') {s.ball = null; s.trail = [];}
-  s.nextSide = s.feedSide = 'forehand'; s.nextFeed = .8; s.ready = s.mode !== 'remote'; s.assistOffset=[0,0,0];
+  s.nextSide = s.feedSide = 'forehand'; s.nextFeed = SERVE_DELAY; s.firstServe = true; s.ready = s.mode !== 'remote'; s.assistOffset=[0,0,0];
   s.aimBase = null; p.settled = null; if (s.mode === 'remote') {s.rally = 0; s.streak = 0;}
-  say(g, 'Heading centred. An easy forehand comes first.');
+  say(g, 'Centred. A slow first ball comes to your forehand.');
 }
 function swing(g, shot, source) {
   const s = g.public;
@@ -89,11 +89,11 @@ function feed(g) {
   if (!s.connected || s.paused || s.mode==='remote' && !s.ready) return;
   s.feedSide = s.nextSide; s.nextSide = s.nextSide === 'forehand' ? 'backhand' : 'forehand';
   const target = meetPoint(s, s.feedSide);
-  const flight = 1.52, jitter = (g.rng() - .5) * .12;
+  const flight = s.firstServe ? FIRST_FLIGHT : 1.52, jitter = (g.rng() - .5) * .12;
   s.ball = {x: -.75, y: .88, z: -11.5, vx: (target.x + jitter + .75) / flight,
     vy: (target.y - .88 + 2.75 * flight * flight) / flight, vz: (target.z + 11.5) / flight,
     phase: 'incoming', age: 0, at: s.time};
-  s.lastMotionSwing=null; s.outcome=null; s.trail = []; s.feedId++; s.nextFeed = 3.8;
+  s.lastMotionSwing=null; s.outcome=null; s.trail = []; s.feedId++; s.nextFeed = 3.8; s.firstServe = false;
   s.rally = 0; s.streak = 0;
   say(g, `${s.feedSide === 'forehand' ? 'Forehand' : 'Backhand'}. Turn the racket to aim, swing for power.`);
 }
@@ -152,7 +152,10 @@ function readInput(g, input, dt) {
   const motion = s.mode === 'remote' && validQ(input.motion?.orientation);
   s.motion = motion ? {tilt: 'on', receiving: true} : {...(p.motionReported || {tilt: 'off', receiving: false}), receiving: false};
   s.centre=remoteCentre(motion?input.motion:null,s.centre);
+  const wasReady=s.ready;
   if(s.centre.centred || !motion && s.mode!=='remote')s.ready=true;
+  // The moment the racket is straight, the machine counts down to a slow first ball.
+  if(!wasReady && s.ready && s.mode==='remote'){s.nextFeed=SERVE_DELAY;s.firstServe=true;say(g,'Ready. A slow first ball is coming.');}
   if(s.centre.still && s.centre.tiltOff<=12 && !s.centre.centred)s.offCentreSince??=s.time;else s.offCentreSince=null;
   s.angularSpeed = motion && validVector(input.motion.gyro) ? Math.hypot(...input.motion.gyro) : 0;
   if(motion && !p.timedMotion)recordPose(g,input,s.time+p.accumulator+Math.min(dt,.25));
@@ -225,11 +228,12 @@ function strike(s, point, {normal, headVelocity = [0, 0, 0], source = 'motion', 
 }
 function endRally(g, kind) {
   const s = g.public;
-  s.outcome = {kind, at: s.time, rally: s.rally, chain: s.streak}; s.rally = 0; s.streak = 0;
+  const side = kind === 'MISS' ? s.ball?.side ?? null : null;
+  s.outcome = {kind, at: s.time, rally: s.rally, chain: s.streak, ...(side ? {side} : {})}; s.rally = 0; s.streak = 0;
   if (s.ball) {s.ball.phase = 'dead'; s.ball.deadAt = s.time;}
   s.nextFeed = Math.min(s.nextFeed, 1.25);
   if (kind !== 'MISS') phoneCue(g, s.players[0].id, 'game.warning', {low: .25, high: 0, durationMs: 90});
-  say(g, {NET: 'Into the net. Keep the strings facing the wall.', WIDE: 'Wide. Turn the racket less.', LONG: 'Over the wall. Tip the racket forward a little.', MISS: 'Missed. A new ball is coming.'}[kind]);
+  say(g, {NET: 'Into the net. Keep the strings facing the wall.', WIDE: 'Wide. Turn the racket less.', LONG: 'Over the wall. Tip the racket forward a little.', MISS: side ? `Wrong side. The ball came on your ${side}. Move the racket to it.` : 'Missed. A new ball is coming.'}[kind]);
 }
 /** The ball met the wall: score it, light the next target, and send it back to be met. */
 function wallHit(g) {
@@ -297,7 +301,11 @@ function physics(g, dt) {
     if(live && (!s.lastMotionSwing || headSpeed>s.lastMotionSwing.speed))s.lastMotionSwing={at:s.time,speed:headSpeed,headVelocity,normal:rotateVector(pose?.q||s.orientation,[0,0,1]),
       aimFace:s.lastMotionSwing?.aimFace || [...s.aimFace],aimBase:s.lastMotionSwing?.aimBase ?? s.aimBase};
     const measured=s.lastMotionSwing && s.lastMotionSwing.at>=a.at-ASSIST.early && s.lastMotionSwing.at<=a.at+ASSIST.late;
-    const close=s.arrival?.reach>0 || Math.hypot(b.x-r.x,b.y-r.y)<1.05;
+    // Motion: the racket must be on the ball's side (SIDE in racket-assist.mjs) when the ball
+    // arrives. A ball that reaches you with the racket on the other side has passed for good.
+    const wrongSide=s.motion.receiving && s.arrival && s.arrival.gap>SIDE.miss;
+    if(wrongSide && until<=0)b.side??=b.x<r.x?'left':'right';
+    const close=!wrongSide && !b.side && (s.arrival?.reach>0 || Math.hypot(b.x-r.x,b.y-r.y)<1.05);
     if(close && until<=0 && until>=-ASSIST.keyLate-dt) {
       const peakReady=measured && (until<=-.12 || headSpeed<s.lastMotionSwing.speed*.75 && s.time-s.lastMotionSwing.at>.02);
       if(swing || peakReady) {
@@ -343,20 +351,20 @@ export function step(g, inputs, dt) {
 export function view(g, id) {
   const s = g.public, on = s.mode === 'remote' && s.motion.receiving;
   const unavailable = s.motion.tilt === 'unavailable', denied = s.motion.tilt === 'denied', waiting = s.motion.tilt === 'on' && !on;
-  const guide = s.mode === 'remote' && !s.ready && !unavailable && !denied;
+  const stage = startStage(s);
   const recent=s.lastHit && s.time-s.lastHit.at<3 && !unavailable && !denied;
   const count=n=>String(n).length<=14?String(n):n.toExponential(2);
-  const rally=`RALLY ${count(s.rally)}`,score=`SCORE ${count(s.score)}`,tally=`${rally} ${score}`, fault=s.outcome && s.time-s.outcome.at<2.2 ? {NET:'INTO THE NET',WIDE:'WIDE',LONG:'OVER THE WALL',MISS:'MISSED'}[s.outcome.kind] : null;
+  const rally=`RALLY ${count(s.rally)}`,score=`SCORE ${count(s.score)}`,tally=`${rally} ${score}`, fault=s.outcome && s.time-s.outcome.at<2.2 ? (s.outcome.side ? 'WRONG SIDE' : {NET:'INTO THE NET',WIDE:'WIDE',LONG:'OVER THE WALL',MISS:'MISSED'}[s.outcome.kind]) : null;
   const struck=s.wallHit && s.time-s.wallHit.at<1.6 && s.wallHit.target>=0 ? (s.wallHit.chain>1?`${s.wallHit.bull?'BULL':'LIT'} CHAIN X${s.wallHit.chain} +${s.wallHit.points}`:`${s.wallHit.bull?'BULLSEYE':'TARGET'} +${s.wallHit.points}`) : null;
   const side = (s.ball ? s.feedSide : s.nextSide).toUpperCase();
   const shot=recent?`${s.lastHit.shot.toUpperCase()} - POWER ${Math.round(s.lastHit.power*100)}`:'';
-  const lcd = recent ? [fault || struck || (shot.length<=20?shot:s.lastHit.shot.toUpperCase()),...(tally.length<=20?[tally,fault?'TURN TO AIM':side]:[rally,score])] : guide ? ['TOP UP SCREEN TO YOU', 'FACE TV, TAP CENTER', on ? side : 'TAP MOTION ON PHONE'] : [on ? 'MOTION ON' : s.mode === 'remote' ? 'MOTION OFF' : s.mode === 'keyboard' ? 'KEYBOARD CONTROL' : 'STICK CONTROL',
+  const lcd = recent ? [fault || struck || (shot.length<=20?shot:s.lastHit.shot.toUpperCase()),...(tally.length<=20?[tally,fault?(s.outcome.side?'MOVE TO THE BALL':'TURN TO AIM'):side]:[rally,score])] : stage?.stage === 'motion' ? ['STEP 1 OF 2', waiting ? 'MOVE YOUR PHONE' : 'TAP MOTION', 'THEN THE BALLS START'] : stage?.stage === 'touch' ? denied ? ['ALLOW MOTION', 'IN YOUR BROWSER', 'OR SWING TO START'] : ['NO MOTION HERE', 'DRAG THE AIM GLASS', 'SWING TO START'] : stage?.stage === 'pose' ? ['STEP 2 OF 2', 'HOLD THE RACKET', `STRAIGHT ${Math.round(stage.progress * 100)}%`] : stage?.stage === 'serve' ? ['BALL COMING', `${stage.side.toUpperCase()} SIDE`, stage.first ? 'A SLOW ONE FIRST' : 'GET READY'] : [on ? 'MOTION ON' : s.mode === 'remote' ? 'MOTION OFF' : s.mode === 'keyboard' ? 'KEYBOARD CONTROL' : 'STICK CONTROL',
     on ? side : s.mode === 'remote' ? unavailable ? 'DRAG GLASS OR STICK' : denied ? 'ALLOW IN BROWSER' : waiting ? 'MOVE PHONE TO START' : 'TAP MOTION ON PHONE' : s.mode === 'keyboard' ? 'SPACE SWING / SHIFT' : 'A SWING / B FEED',
     s.paused ? 'BALL MACHINE PAUSED' : on ? 'TURN TO AIM, SWING' : side];
   const shared = {id: definition.id, title: definition.name, playerId: id, phase: s.phase, modes: definition.modes, motion: 'remote', labels: 'standard',
     captions: {'face.south':'Swing', 'face.east':'Feed', 'face.west':'Centre', 'menu.start':'Pause'},
     hint: `${HOLD_HINT} ${HAND_HINT} ${on ? 'CENTER sets forward and keeps your tilt.' : unavailable ? 'No motion sensors on this page. Drag the aim glass or use the stick, then tap Swing.' : denied ? 'Allow motion in your browser, then tap MOTION. You can also drag the aim glass and tap Swing.' : waiting ? 'Move your phone to start motion. You can also drag the aim glass and tap Swing.' : 'Tap MOTION on your phone. You can also drag the aim glass and tap Swing.'}`, instruments: {lcd}};
-  return s.mode === 'remote' ? {...shared, kind: 'remote', autoCentre:true, ...(!s.ready?{centre:{prompt:'Top up, screen to you. Face the TV.'}}:{}), hand: s.hand.hand, stick: true,
+  return s.mode === 'remote' ? {...shared, kind: 'remote', autoCentre:true, ...(stage?.stage==='pose'?{centre:{prompt:'Top up, screen to you. Face the TV.'}}:{}), hand: s.hand.hand, stick: true,
     buttons: [{id: 'face.south', label: 'Swing'}, {id: 'face.east', label: 'Feed'}]} : {...shared, kind: 'gamepad', labels: 'standard', layout: 'full', start: true,
     completeControls: true, hint: definition.instructions[s.mode], faceLabels: {'face.south': 'A', 'face.east': 'B', 'face.west': 'X', 'face.north': 'Y'}};
 }

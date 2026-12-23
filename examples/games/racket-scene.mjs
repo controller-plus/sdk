@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three/three.module.min.js';
-import {GRIP_BASE, wristPosition, headPosition} from './racket-pose.mjs';
+import {GRIP_BASE, wristPosition, headPosition, startStage, SERVE_DELAY} from './racket-pose.mjs';
 import {COURT, GRAVITY, LIT_POINTS, chainMultiplier} from './racket-assist.mjs';
 
 const FONT = '"Avenir Next", "Trebuchet MS", sans-serif';
@@ -34,6 +34,59 @@ function drawGrip(ctx, x, y) {
   panel(ctx, -23, -20, 46, 83, '#294a43', 9); panel(ctx, -18, -12, 36, 62, '#b8c6a2', 4);
   panel(ctx, -7, -17, 14, 3, '#fff3d8', 1); panel(ctx, -7, 55, 14, 3, '#fff3d8', 1);
   ctx.restore();
+}
+
+/**
+ * The start of a rally, one instruction per screen: tap MOTION, hold the racket straight
+ * (with a bar that fills as it straightens), then a countdown to the ball. Drawn in the
+ * 1280x720 (wide) or 390x844 (compact) layout space.
+ */
+function drawStart(ctx, stage, s, compact) {
+  const right = (s.hand?.hand || 'right') === 'right';
+  const sideWord = stage.side === 'backhand' ? (right ? 'left' : 'right') : (right ? 'right' : 'left');
+  if (stage.stage === 'serve') {
+    const [x, y, w, h] = compact ? [24, 96, 342, 128] : [390, 110, 500, 132];
+    panel(ctx, x, y, w, h, '#173c36f0', 18);
+    const n = Math.max(1, Math.ceil(stage.in)), r = compact ? 24 : 36, cx = x + w - (compact ? 42 : 62), cy = compact ? y + 40 : y + h / 2;
+    ctx.save(); ctx.lineWidth = compact ? 5 : 7; ctx.strokeStyle = '#fff4bf44'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#ffe98a'; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(stage.in / SERVE_DELAY, 0, 1)); ctx.stroke();
+    ctx.fillStyle = '#fffdf2'; ctx.font = `800 ${compact ? 24 : 34}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), cx, cy + 1); ctx.restore();
+    text(ctx, 'BALL COMING', x + 24, y + 30, 13, 800, '#d8e5b8');
+    text(ctx, `Meet it on your ${sideWord}`, x + 24, y + 64, compact ? 21 : 28, 800, '#fffdf2');
+    const note = !s.motion?.receiving ? 'Swing as it reaches you.' : stage.first ? 'A slow one first. Just hold the racket in its way.' : `${stage.side === 'backhand' ? 'Backhand' : 'Forehand'} side. Move the racket there.`;
+    if (compact) wrap(ctx, note, x + 24, y + 94, w - 48, 13, '#d1deb8'); else text(ctx, note, x + 24, y + 100, 16, 600, '#d1deb8');
+    return;
+  }
+  if (stage.stage === 'touch') {
+    // No motion on this phone, or it was refused: the glass and SWING play the whole game.
+    const [x, y, w, h] = compact ? [24, 96, 342, stage.denied ? 214 : 146] : [370, 120, 540, stage.denied ? 214 : 150];
+    panel(ctx, x, y, w, h, '#fffdf2f4', 20);
+    text(ctx, 'Press SWING to start', x + 28, y + 48, compact ? 23 : 32, 800);
+    const below = wrap(ctx, 'Drag the aim glass on your phone to aim.', x + 28, y + 94, w - 56, compact ? 16 : 19);
+    if (stage.denied) wrap(ctx, 'To play with motion, allow it in your browser, then tap MOTION.', x + 28, below + 10, w - 56, compact ? 14 : 16, MUTED);
+    return;
+  }
+  const step = stage.stage === 'motion' ? 1 : 2;
+  const [x, y, w, h] = compact ? [24, 96, 342, step === 1 ? 226 : 300] : [370, 120, 540, step === 1 ? 212 : 330];
+  panel(ctx, x, y, w, h, '#fffdf2f4', 20);
+  text(ctx, `STEP ${step} OF 2`, x + 28, y + 34, 13, 800, MUTED);
+  for (let i = 0; i < 2; i++) panel(ctx, x + w - 92 + i * 34, y + 28, 26, 8, i < step ? INK : '#c9d3bd', 4);
+  if (stage.stage === 'motion') {
+    text(ctx, stage.waiting ? 'Move your phone a little' : 'Tap MOTION on your phone', x + 28, y + 80, compact ? 21 : 32, 800);
+    const below = wrap(ctx, stage.waiting ? 'Motion is on. The racket follows as soon as your phone moves.' : 'Your phone becomes the racket. Then the balls start.', x + 28, y + 124, w - 56, compact ? 16 : 19);
+    wrap(ctx, 'No motion? Drag the aim glass and press SWING.', x + 28, below + 10, w - 56, compact ? 14 : 16, MUTED);
+    return;
+  }
+  text(ctx, 'Hold the racket straight', x + 28, y + 80, compact ? 23 : 32, 800);
+  const gx = x + 70, gy = y + 200;
+  drawGrip(ctx, gx, gy);
+  const tx = x + 140, tw = w - 168;
+  wrap(ctx, 'Top up, screen to you. Face the TV.', tx, y + 130, tw, compact ? 16 : 19);
+  wrap(ctx, 'The first ball comes when the bar is full.', tx, y + (compact ? 188 : 178), tw, compact ? 14 : 16, MUTED);
+  const by = y + h - 50, bw = w - 56;
+  panel(ctx, x + 28, by, bw, 18, '#dfe6d3', 9);
+  if (stage.progress > 0) panel(ctx, x + 28, by, Math.max(18, bw * stage.progress), 18, stage.progress >= 1 ? '#3c8f5a' : '#e0a93a', 9);
+  text(ctx, `${Math.round(stage.progress * 100)}% straight`, tx, by - 18, 14, 800, MUTED);
 }
 
 /** Local geometry, shaders and textures only. One WebGL surface per shared-screen canvas. */
@@ -266,15 +319,17 @@ export function createRacketRenderer() {
     // Landscape and portrait share readable type; the court keeps the full frame.
     ctx.save();
     const compact=width/height<1.2;
-    const status=s.paused?'PAUSED':!s.ready?'FIND CENTER':s.mode==='gamepad'?'GAMEPAD':s.mode==='keyboard'?'KEYBOARD':s.motion.receiving?'MOTION ON':'TOUCH';
-    const shot=fault?{NET:'Into the net',WIDE:'Wide',LONG:'Over the wall',MISS:'Missed'}[fault]
+    const status=s.paused?'PAUSED':!s.ready?'GETTING READY':s.mode==='gamepad'?'GAMEPAD':s.mode==='keyboard'?'KEYBOARD':s.motion.receiving?'MOTION ON':'TOUCH';
+    const shot=fault?fault==='MISS'&&s.outcome.side?`Missed: the ball came on your ${s.outcome.side}`:{NET:'Into the net',WIDE:'Wide',LONG:'Over the wall',MISS:'Missed'}[fault]
       :s.wallHit && wallAge<1.6 && s.wallHit.target>=0?`${s.wallHit.bull?'Bullseye':s.wallHit.lit?'Lit target':'Target'}${s.wallHit.chain>1?` · chain x${s.wallHit.chain}`:''}  +${s.wallHit.points}`
       :s.lastHit?`${s.lastHit.shot}  ·  power ${Math.round(s.lastHit.power*100)}%`:s.mode==='keyboard'?'Arrow keys aim. Space swings.':s.mode==='gamepad'?'Stick aims. A swings.':'Turn the racket to aim. Swing for power.';
+    const start=fault?null:startStage(s),waiting=!!start;
     // The chain: lit targets in a row multiply; the help line names what the next one is worth.
     const next=LIT_POINTS*chainMultiplier((s.streak||0)+1),lost=fault&&s.outcome?.chain>=2?` Chain x${chainMultiplier(s.outcome.chain)} ended.`:'';
     const broke=!fault&&s.wallHit?.broken>=2&&wallAge<2.4;
-    const help=s.paused?'Feed paused. Move the racket freely.':!s.ready?'Hold your phone upright, screen facing you. Face the TV.'
+    const help=s.paused?'Feed paused. Move the racket freely.':!s.ready?'The ball machine is waiting for your racket.'
       :fault==='NET'?'Keep the strings facing the wall.'+lost:fault==='WIDE'?'Turn the racket a little less.'+lost:fault==='LONG'?'Tip the racket forward a little.'+lost
+      :fault==='MISS'&&s.outcome.side?'Your racket was on the other side. Move it to the ball.'+lost
       :fault?`A new ball is coming.${lost}`
       :broke?`Chain ended. Hit the lit target to start a new one.`
       :s.streak>0?`Chain x${chainMultiplier(s.streak)}. The lit target is worth +${next} now.`
@@ -284,22 +339,18 @@ export function createRacketRenderer() {
       ctx.scale(width/390,height/844);
       panel(ctx,14,14,362,54,'#173c36e8',12);text(ctx,'Racket Demo',28,34,20,800,'#fffdf2');text(ctx,status,28,54,11,700,'#d8e5b8');
       tally(214,26,'RALLY',s.rally,20);tally(270,26,'SCORE',s.score,20);tally(332,26,'BEST',s.best,20);
-      panel(ctx,14,760,362,66,'#173c36ed',12);
-      text(ctx,shot,26,783,18,800,'#fff4bf');text(ctx,help,26,808,11,500,'#d1deb8');
-      if(!s.ready){panel(ctx,24,88,342,126,'#fffdf2f2',14);text(ctx,'Top up. Screen facing you.',40,113,19,800);wrap(ctx,'Face the TV. Hold still until CENTERED shows on your phone.',40,148,302,17);}
+      if(!waiting){panel(ctx,14,760,362,66,'#173c36ed',12);
+      text(ctx,shot,26,783,18,800,'#fff4bf');text(ctx,help,26,808,11,500,'#d1deb8');}
+      if(start)drawStart(ctx,start,s,true);
     }else{
       ctx.scale(width/1280,height/720);
       panel(ctx,28,24,236,60,'#173c36e8',14);text(ctx,'Racket Demo',46,46,24,800,'#fffdf2');text(ctx,status,47,69,11,800,'#d1deb8');
       panel(ctx,962,24,290,60,'#173c36e8',14);
       tally(984,38,'RALLY',s.rally,24);tally(1078,38,'SCORE',s.score,24);tally(1172,38,'BEST',s.best,24);
-      panel(ctx,28,640,620,56,'#173c36ef',14);
-      text(ctx,shot,46,660,20,800,'#fff4bf');text(ctx,help,46,682,13,500,'#d1deb8');
-      if(!s.ready){
-        panel(ctx,28,112,302,370,'#fffdf2f2',18);text(ctx,'Find your ready pose',49,143,23,800);
-        drawGrip(ctx,178,265);text(ctx,'TOP UP · SCREEN TO YOU',49,357,13,800,MUTED);
-        const below=wrap(ctx,'Face the TV. Hold still until CENTERED shows on your phone.',49,385,258,18);
-        text(ctx,'Press CENTER to set forward.',49,Math.max(below+6,450),15,700);
-      }else if(s.offCentreSince!==null && s.time-s.offCentreSince>2.5){panel(ctx,400,105,480,42,'#173c36e8',12);text(ctx,'Face the TV, then press CENTER.',421,126,19,700,'#fff4bf');}
+      if(!waiting){panel(ctx,28,640,620,56,'#173c36ef',14);
+      text(ctx,shot,46,660,20,800,'#fff4bf');text(ctx,help,46,682,13,500,'#d1deb8');}
+      if(start)drawStart(ctx,start,s,false);
+      else if(s.offCentreSince!==null && s.time-s.offCentreSince>2.5){panel(ctx,400,105,480,42,'#173c36e8',12);text(ctx,'Face the TV, then press CENTER.',421,126,19,700,'#fff4bf');}
     }
     ctx.restore();
     ctx.save();

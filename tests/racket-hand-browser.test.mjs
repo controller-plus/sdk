@@ -16,7 +16,7 @@ test('racket alone, retained hand model, named feeds and contact match the TV at
   const forehand=naturalSwing({capture:true}),backhand=racket.create([{id:'p',name:'Player'}],117),block=racket.create([{id:'p',name:'Player'}],117);
   backhand.public.ready=true;backhand.public.nextSide='backhand';racket.step(backhand,{p:input(feedPose('backhand').q)},.01);
   racket.step(block,{p:input([0,0,0,1])},.01);
-  for(let i=0;i<300&&!block.public.lastHit;i++)racket.step(block,{p:input(feedPose('forehand').q)},.01);
+  for(let i=0;i<450&&!block.public.lastHit;i++)racket.step(block,{p:input(feedPose('forehand').q)},.01);
   assert.equal(block.public.lastHit.shot,'Block');
   const high=racket.create([{id:'p',name:'Player'}],117),q=feedPose('forehand').q;
   for(let i=0;i<=40;i++){
@@ -62,7 +62,7 @@ test('racket alone, retained hand model, named feeds and contact match the TV at
     const phone=await driver.openPhone(app.host.credentials().joinURL,{name:'Player',width:390,height:844,orientation:'portrait'});
     const seat=await phone.ready();await phone.evaluate("document.documentElement.classList.remove('welcoming')");
     app.advance(.04);app.binding.sync(true);
-    await waitFor(()=>phone.evaluate("document.querySelector('.remote-readout')?.textContent.includes('FACE TV, TAP CENTER')"));
+    await waitFor(()=>phone.evaluate("document.querySelector('.remote-readout')?.textContent.includes('TAP MOTION')"));
     await phone.evaluate("(()=>{DeviceOrientationEvent.requestPermission=async()=>'granted';DeviceMotionEvent.requestPermission=async()=>'granted';document.getElementById('motion-button').click();})()");
     await waitFor(async()=>(await phone.motion())?.tilt==='on');
     await phone.orientation({alpha:0,beta:90,gamma:0});
