@@ -2,6 +2,20 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.34.2 (23 December 2026)
+
+On the phone's browser page, MENU › Scan QR code keeps the game you are in. The scan screen stays open until you scan another code, and its BACK key returns to the controller. Before, a game with live readouts closed the screen at once, and other games left no way back.
+
+One finger draws on a `canvas` part, as in the phone apps. A palm or a second finger on the paper no longer adds lines.
+
+The page works where a browser blocks site storage. Joining raises no errors and a game's own sounds play.
+
+On an iPhone, button sounds come back after a call or a locked screen.
+
+A phone or gamepad that drops out of the side picker gets the same side when it returns, unless someone took it. `ControllerManager` emits `connected` again, with `resumed: true`, when a device comes back.
+
+In Unity, phones stay connected while a scene loads. Before, a game that was busy for about a second while four players moved their sticks dropped every phone for a moment. In a browser build, a tab that was in the background no longer misses players who joined or left. The Unreal package also keeps more messages while a level loads.
+
 ## 0.34.1 (23 December 2026)
 
 A malformed WebSocket request no longer ends a game that uses `ControllerHost`, and neither does one for another path whose connection resets. Update if your game listens on a local network or the internet.

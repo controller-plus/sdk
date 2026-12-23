@@ -39,6 +39,22 @@ test('R1: opening settings must finish an active drawing stroke',{timeout:15000}
   assert.ok(firstStroke.length>0,'stroke 1 must reach the game; only the subsequent stroke 2 is sent');
 }));
 
+test('one finger draws: a palm on the paper is not in the line',{timeout:15000},async t=>fixture(t,async({phone,events,show})=>{
+  await show(surface({id:'palm',root:row([lcd({id:'screen',size:240,text:'Draw'}),canvas({id:'paper',event:'ink'})])}));
+  const [x,y,w,h]=(await phone.controls()).find(c=>c.id==='paper').rect,at=(u,v,id)=>({x:x+u*w,y:y+v*h,id});
+  const touch=(type,...touchPoints)=>phone.send('Input.dispatchTouchEvent',{type,touchPoints});
+  await touch('touchStart',at(.1,.3,1));
+  for(let u=.15;u<.5;u+=.05)await touch('touchMove',at(u,.3,1));
+  await touch('touchStart',at(.5,.3,1),at(.9,.9,2));
+  for(let u=.55;u<.8;u+=.05)await touch('touchMove',at(u,.3,1),at(.9-u/50,.9,2));
+  await touch('touchEnd');
+  await waitFor(()=>events.some(e=>e.event==='ink'));await delay(100);
+  const strokes=events.filter(e=>e.event==='ink').map(e=>e.payload),points=strokes.flatMap(s=>s.points);
+  assert.deepEqual([...new Set(strokes.map(s=>s.stroke))],[1],'the palm does not start another line');
+  assert.ok(points[0][0]<.15&&points.at(-1)[0]>.7,'the whole line arrives: '+JSON.stringify([points[0],points.at(-1)]));
+  assert.ok(points.every(p=>Math.abs(p[1]-.3)<.05),'and it stays straight: '+JSON.stringify(points));
+}));
+
 test('same-page resume welcomes the player on LCD glass without moving custom controllers',{timeout:20000},async t=>fixture(t,async({phone,seat,show})=>{
   await show(surface({id:'welcome-layout',root:row([lcd({title:'CORAL · COIL PARTY',text:'Ready'}),canvas({event:'ink'})])}));
   const geometry=`(()=>({turn:document.documentElement.dataset.turn,parts:[...document.querySelectorAll('#turn,#drawn,#drawn canvas,#drawn .surface-control')].map(e=>e.getBoundingClientRect().toJSON())}))()`;

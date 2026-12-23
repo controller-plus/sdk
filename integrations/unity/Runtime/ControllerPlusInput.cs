@@ -244,6 +244,17 @@ namespace ControllerPlus
             public ReceivedFrame(int epoch, string json) { Epoch=epoch; Json=json; At=System.Diagnostics.Stopwatch.GetTimestamp(); }
         }
         private readonly ConcurrentQueue<ReceivedFrame> incoming = new ConcurrentQueue<ReceivedFrame>();
+        // A game that loads a scene reads nothing for a while and the phones keep sending: four moving sticks are about 250 frames
+        // a second. The frames wait here, limited by their size, and input older than a second is skipped when the game reads again.
+        private const int MaxWaiting = 4 * 1024 * 1024;
+        private int waiting;
+        private bool HasRoom(string json) { return System.Threading.Volatile.Read(ref waiting) + json.Length <= MaxWaiting; }
+        private void Hold(ReceivedFrame frame) { System.Threading.Interlocked.Add(ref waiting, frame.Json.Length); incoming.Enqueue(frame); }
+        private bool Take(out ReceivedFrame frame)
+        {
+            if (!incoming.TryDequeue(out frame)) return false;
+            System.Threading.Interlocked.Add(ref waiting, -frame.Json.Length); return true;
+        }
         private long acceptInputAfter;
         private readonly ConcurrentQueue<OutgoingMessage> outgoing = new ConcurrentQueue<OutgoingMessage>();
         private readonly ConcurrentQueue<OutgoingMessage> priorityOutgoing = new ConcurrentQueue<OutgoingMessage>();
@@ -395,15 +406,16 @@ namespace ControllerPlus
                         } while (!packet.EndOfMessage);
                         // A link that is ending keeps reading (and drops what it reads) so its end task sees the relay close the socket.
                         if (current != generation) { if (!owner.Ending) return; continue; }
-                        if (incoming.Count > 256) throw new IOException("The game is not consuming controller frames.");
-                        incoming.Enqueue(new ReceivedFrame(current, Encoding.UTF8.GetString(message.ToArray())));
+                        string json = Encoding.UTF8.GetString(message.ToArray());
+                        if (!HasRoom(json)) throw new IOException("The game is not consuming controller frames.");
+                        Hold(new ReceivedFrame(current, json));
                     }
                 }
                 // The loop ended without an error (the socket left the open state). Report it so Unity reconnects.
-                if (current == generation && !stop.IsCancellationRequested) incoming.Enqueue(new ReceivedFrame(current, "{\"type\":\"transport-closed\"}"));
+                if (current == generation && !stop.IsCancellationRequested) Hold(new ReceivedFrame(current, "{\"type\":\"transport-closed\"}"));
             }
             catch (OperationCanceledException) { }
-            catch (Exception) { if (current == generation) incoming.Enqueue(new ReceivedFrame(current, "{\"type\":\"transport-closed\"}")); }
+            catch (Exception) { if (current == generation) Hold(new ReceivedFrame(current, "{\"type\":\"transport-closed\"}")); }
         }
         private int sendingEpoch = -1;
         private async void FlushOutgoing()
@@ -456,17 +468,21 @@ namespace ControllerPlus
         [UnityEngine.Scripting.Preserve]
         public void WebGLMessage(string message) {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if (message == null || message.Length > 262160 || incoming.Count >= 256) return;
+            if (message == null || message.Length > 262160) return;
             int split = message.IndexOf('|'), id;
             if (split < 1 || !int.TryParse(message.Substring(0, split), out id) || id != webId || closed) return;
-            incoming.Enqueue(new ReceivedFrame(generation, message.Substring(split + 1)));
+            string json = message.Substring(split + 1);
+            if (HasRoom(json)) { Hold(new ReceivedFrame(generation, json)); return; }
+            // A tab left in the background for minutes. A dropped frame could be a phone that joined, so start over with a fresh roster.
+            ControllerPlusClose(webId); webId = 0;
+            Hold(new ReceivedFrame(generation, "{\"type\":\"transport-closed\"}"));
 #endif
         }
         [UnityEngine.Scripting.Preserve]
         public void WebGLClosed(string value) {
 #if UNITY_WEBGL && !UNITY_EDITOR
             int id; if (!int.TryParse(value, out id) || id != webId || closed) return;
-            incoming.Enqueue(new ReceivedFrame(generation, "{\"type\":\"transport-closed\"}"));
+            Hold(new ReceivedFrame(generation, "{\"type\":\"transport-closed\"}"));
 #endif
         }
         // Receive network data without waiting a render frame per socket read.
@@ -482,7 +498,7 @@ namespace ControllerPlus
         private void DrainNetwork()
         {
             string raw; ReceivedFrame queued;
-            while (incoming.TryDequeue(out queued))
+            while (Take(out queued))
             {
                 if (queued.Epoch != generation) continue; raw = queued.Json;
                 Frame frame;
@@ -679,7 +695,7 @@ namespace ControllerPlus
 #endif
             foreach (string id in new List<string>(phones.Keys)) Remove(id);
             ClearPeers(); ClearDiagnostics(); roster.Clear(); pendingInputs.Clear(); heldThrough.Clear(); hasRoster = false; snapshotPending = false; InvitationToken = ""; JoinURL = "";
-            ReceivedFrame ignoredFrame; while (incoming.TryDequeue(out ignoredFrame)) { } ClearOutgoing(); hostToken = null; endpoint = null; room = null; if (wasReady) ConnectionChanged?.Invoke(false);
+            ReceivedFrame ignoredFrame; while (Take(out ignoredFrame)) { } ClearOutgoing(); hostToken = null; endpoint = null; room = null; if (wasReady) ConnectionChanged?.Invoke(false);
         }
         private void OnDestroy() { Close(); foreach (var phone in phones.Values) if (phone.pad.added) InputSystem.RemoveDevice(phone.pad); phones.Clear(); }
     }

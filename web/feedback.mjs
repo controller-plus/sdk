@@ -40,15 +40,18 @@ export class FeedbackCache {
     this.limit = limit;
     this.memory = new Map();
     this.bytes = 0;
-    this.db = globalThis.indexedDB
-      ? new Promise((resolve) => {
-          const r = indexedDB.open("controller-plus-feedback", 1);
-          r.onupgradeneeded = () =>
-            r.result.createObjectStore("audio", { keyPath: "key" });
-          r.onsuccess = () => resolve(r.result);
-          r.onerror = () => resolve(null);
-        })
-      : Promise.resolve(null);
+    this.db = new Promise((resolve) => {
+      // Without a database, or where the browser blocks it (open throws), sounds stay in memory.
+      try {
+        const r = indexedDB.open("controller-plus-feedback", 1);
+        r.onupgradeneeded = () =>
+          r.result.createObjectStore("audio", { keyPath: "key" });
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
   }
   remember(key, data) {
     if (data.byteLength > this.limit) return;

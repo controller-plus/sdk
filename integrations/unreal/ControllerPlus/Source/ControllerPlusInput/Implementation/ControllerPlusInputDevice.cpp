@@ -37,7 +37,8 @@ void FControllerPlusInputDevice::Open()
     Socket->OnConnected().AddLambda([Weak, Epoch]() {
         if(auto Self=Weak.Pin()){Self->Pending.Increment();Self->Incoming.Enqueue(FQueuedFrame(Epoch,TEXT("{\"type\":\"transport-open\"}")));}
     });
-    Socket->OnMessage().AddLambda([Weak, Epoch](const FString& Message) { if (auto Self=Weak.Pin()) if (Self->Generation.GetValue()==Epoch && Message.Len() <= 262144 && Self->Pending.GetValue() < 256) { Self->Pending.Increment(); Self->Incoming.Enqueue(FQueuedFrame(Epoch,Message)); } });
+    // Phones keep sending while a level loads: four moving sticks are about 250 messages a second.
+    Socket->OnMessage().AddLambda([Weak, Epoch](const FString& Message) { if (auto Self=Weak.Pin()) if (Self->Generation.GetValue()==Epoch && Message.Len() <= 262144 && Self->Pending.GetValue() < 8192) { Self->Pending.Increment(); Self->Incoming.Enqueue(FQueuedFrame(Epoch,Message)); } });
     Socket->OnClosed().AddLambda([Weak, Epoch](int32, const FString&, bool) { if (auto Self=Weak.Pin()) { Self->Pending.Increment(); Self->Incoming.Enqueue(FQueuedFrame(Epoch,TEXT("{\"type\":\"transport-closed\"}"))); } });
     Socket->OnConnectionError().AddLambda([Weak, Epoch](const FString&) { if (auto Self=Weak.Pin()) { Self->Pending.Increment(); Self->Incoming.Enqueue(FQueuedFrame(Epoch,TEXT("{\"type\":\"transport-closed\"}"))); } });
     Socket->Connect();

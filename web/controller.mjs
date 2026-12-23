@@ -325,6 +325,11 @@ let surface = null;
 let gameName = "Not connected", gameVersion = "Not provided", playerNumber = null, connectionStep = "Opening connection", connectionStarted = performance.now(), terminalCode = null;
 const reportNames = new Set();
 let entryStatusCode = "", keepEntryScroll = false;
+// MENU > Scan QR code during a game: the game goes on underneath. Its next screens do not close
+// the scan screen, and BACK returns to it, until another game is joined or this one ends.
+let scanningInGame = false;
+const keepScanScreen = () => scanningInGame && !!session?.established && !session.closed && !terminalCode;
+const showScanBack = () => $("entry").classList.toggle("in-game", keepScanScreen());
 const entryScroll = bindLCDScroll($("entry-viewport"), $("entry-up"), $("entry-down"), { keepPosition: () => keepEntryScroll });
 // With nothing to report, or only a passing message, the scan screen asks for its one job in big
 // letters, SCAN QR CODE, with an arrow at the lime key that does it (Kaan, 18 Dec 2026: people
@@ -340,6 +345,7 @@ function entryStatus(value) {
   $("join-message").textContent = value?.text || "ON YOUR GAME OR COMPUTER";
   $("camera-note").textContent = value?.action || "";
   if (!keepEntryScroll) entryScroll.reset();
+  showScanBack();
 }
 // The arrow on the glass stands straight above SCAN QR, wherever the key row puts the key.
 const entryGlass = document.querySelector(".entry-glass");
@@ -505,8 +511,8 @@ function showGamepad() {
   const suggested = (latestView?.modes || []).find((m) => ["wheel","flight","remote"].includes(m)) || (latestView?.kind === "remote" || latestView?.motion === "remote" ? "remote" : null);
   $("mode-button").hidden = false;
   $("mode-button").classList.toggle("suggest", !!suggested && controlMode === "gamepad");
-  if (suggested && controlMode === "gamepad" && !latestView?.modes?.includes("gamepad") && !sessionStorage.getItem("mode-tip:" + suggested)) {
-    try { sessionStorage.setItem("mode-tip:" + suggested, "1"); } catch {}
+  if (suggested && controlMode === "gamepad" && !latestView?.modes?.includes("gamepad") && !storeRead("sessionStorage", "mode-tip:" + suggested)) {
+    storeWrite("sessionStorage", "mode-tip:" + suggested, "1");
     setStatus(`This game is made for ${suggested} mode. Choose it in MENU.`);
     $("mode-button").dataset.next = suggested;
   }
@@ -784,7 +790,7 @@ function renderView(view) {
   }
   if (approval && !terminalCode) showWaitingStatus();
   if (["surface","desktop",...PRIVATE_VIEW_KINDS].includes(view.kind) && !approval && session?.ready && !terminalCode && navigator.onLine) surfaceNeedsView = false;
-  $("entry").hidden = true;
+  if (!keepScanScreen()) $("entry").hidden = true;
   renderViewContent(view, id);
   warnGameFeedback(feedback, view);
   if (resendAfterView && !waitingForController) { resendAfterView = false; sendInput(true); }
@@ -910,6 +916,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
   if (cameraStream || cameraPending) stopCamera();
   // Any join (a link opened in this tab, say) shows its progress on the scan screen.
   if (enteringCode()) leaveCode();
+  scanningInGame = false; showScanBack();
   computerPeer = false;
   endSettingsConsent();
   desktopEvents.reset();desktopController="";
@@ -1039,7 +1046,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
       feedbackPlayer?.setActive(true);
       if (!testConnectionPaused) neutralize();
       remember();
-      if (latestView && latestView.kind !== "waiting") $("entry").hidden = true;
+      if (latestView && latestView.kind !== "waiting" && !keepScanScreen()) $("entry").hidden = true;
       if (!testConnectionPaused) viewKey = "";
       else resendAfterView = true;
       reportMotionState(true);
@@ -1362,8 +1369,16 @@ $("entry-remote").onclick = () => {
 $("scan-button").addEventListener("click", () => {
   neutralize();
   $("options").close();
+  scanningInGame = true; showScanBack();
   $("entry").hidden = false;
   scan();
+});
+$("entry-back").addEventListener("click", () => {
+  stopCamera();
+  scanningInGame = false; showScanBack();
+  // What the camera or a wrong code had to say does not follow the player into the game.
+  if (["S1", "S2", "S4"].includes(statusUI.current?.code)) { if (waitingForController) showWaitingStatus(); else statusUI.show(null); }
+  $("entry").hidden = true;
 });
 // MENU opens the list on its first row; BACK from a row's own screen (Enter code) reopens it there.
 function openMenu(at = "") {

@@ -6,6 +6,7 @@ export class SidePicker {
     this.devices = new Map();
     this.sides = [null, null];
     this.fixed = [false, false];
+    this.dropped = [null, null]; // who last left each side
     this.change = change;
     this.playing = false;
     if (keyboard) {
@@ -27,6 +28,12 @@ export class SidePicker {
     const previous = this.devices.get(id);
     if (previous) { previous.name = name; return; }
     this.devices.set(id, { id, name, source, input: NEUTRAL() });
+    // A phone or pad that lost its connection gets its own side back while nobody else has it.
+    const side = this.dropped.indexOf(id);
+    if (side !== -1) {
+      this.dropped[side] = null;
+      if (this.isOpen(side)) { this.sides[side] = id; this.fixed[side] = false; }
+    }
     this.fill();
     this.change(this);
   }
@@ -42,7 +49,7 @@ export class SidePicker {
   leave(id) {
     if (!this.devices.delete(id)) return;
     const side = this.sides.indexOf(id);
-    if (side !== -1) { this.sides[side] = null; this.fixed[side] = false; this.playing = false; }
+    if (side !== -1) { this.sides[side] = null; this.fixed[side] = false; this.dropped[side] = id; this.playing = false; }
     if (!this.playing) this.fill();
     this.change(this);
   }

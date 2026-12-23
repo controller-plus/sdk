@@ -429,6 +429,8 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     const point = toDesign(e), t = target(point);
     if (!t) return;
     if (blocked(t)) return;
+    // One finger draws, as in the apps: a palm or a second finger on the paper is not in the line.
+    if (t.kind === "draw" && local.drawing) return;
     live.setPointerCapture?.(e.pointerId);
     if (t.kind === "pad") {
       padDown(e.pointerId, t, point);

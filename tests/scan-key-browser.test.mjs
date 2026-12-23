@@ -59,6 +59,52 @@ test('the scan screen says SCAN QR CODE in big letters and points at its lime ke
   });
 });
 
+test('scanning from MENU during a game keeps that game: its next screens leave the scan screen open, and BACK returns to it', {timeout: 60000}, async t => {
+  if (!await findChrome()) return t.skip('Install Chrome or set CHROME_PATH.');
+  const server = await assets(t);
+  const host = new ControllerHost({server, origin: `http://127.0.0.1:${server.address().port}`, game: {id: 'laps', name: 'Laps', controls: {}}});
+  t.after(() => host.close());
+  // A game with live readouts sends its screen again many times a second.
+  let lap = 0;
+  const readouts = setInterval(() => { for (const p of host.players.values()) host.instruments(p.id, {lcd: ['LAP ' + ++lap]}); }, 50);
+  t.after(() => clearInterval(readouts));
+  const camera = "(()=>{const c=document.createElement('canvas');c.width=c.height=64;c.getContext('2d').fillRect(0,0,64,64);window.tracks=[];Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{const s=c.captureStream();window.tracks.push(...s.getTracks());return s}}});return true})()";
+  const state = "(()=>{const seen=id=>document.getElementById(id).getClientRects().length>0,back=document.getElementById('entry-back').getBoundingClientRect();return {scan:!document.getElementById('entry').hidden,back:seen('entry-back'),remote:seen('entry-remote'),size:[back.width,back.height],filming:window.tracks.some(t=>t.readyState==='live')}})()";
+  const openScan = async p => {
+    await p.evaluate("(()=>{document.getElementById('settings-button').click();return true})()");
+    await waitFor(() => p.evaluate("document.getElementById('options').open"));
+    // The first press selects the row, the second opens it.
+    for (let press = 0; press < 2; press++) await p.evaluate("(()=>{[...document.querySelectorAll('#console-pad .menu-spoken button')].find(b=>/Scan QR code/.test(b.textContent)).click();return true})()");
+  };
+  await withControllerTest({}, async driver => {
+    const p = await driver.openPhone(host.credentials().joinURL, {width: 390, height: 844, name: 'Ada'});
+    const seat = await p.ready();
+    await p.evaluate(camera);
+    await openScan(p);
+    await waitFor(() => p.evaluate("!document.getElementById('camera-area').hidden"));
+    const from = lap;
+    await waitFor(() => lap > from + 6);
+    let now = await p.evaluate(state);
+    assert.deepEqual([now.scan, now.filming, now.back, now.remote], [true, true, true, false], 'the scan screen stays while the game goes on');
+    assert.ok(now.size.every(v => v >= 44), 'BACK is a full key: ' + now.size);
+    await p.evaluate("(()=>{document.getElementById('entry-back').click();return true})()");
+    await settle(p);
+    now = await p.evaluate(state);
+    assert.deepEqual([now.scan, now.filming], [false, false], 'BACK closes the scan screen and the camera');
+    assert.equal(host.players.size, 1);
+    const pressed = new Promise(resolve => host.on('input', e => e.playerId === seat.playerId && e.input.buttons[0] === 1 && resolve(true)));
+    await p.tap('face.south');
+    assert.equal(await pressed, true, 'the controller plays on');
+    // The game ends while the player scans: there is nothing to go back to.
+    await openScan(p);
+    await waitFor(async () => (await p.evaluate(state)).back);
+    host.remove(seat.playerId);
+    await waitFor(async () => { const s = await p.evaluate(state); return s.scan && !s.back && s.remote; });
+    assert.deepEqual(p.errors(), []);
+    await p.close();
+  });
+});
+
 test('before a game the menu starts with Scan QR code and Enter code, and its MENU key is BACK', {timeout: 60000}, async t => {
   if (!await findChrome()) return t.skip('Install Chrome or set CHROME_PATH.');
   const server = await assets(t);

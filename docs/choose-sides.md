@@ -39,7 +39,7 @@ Use the package built from this checkout with your bundler. For plain HTML see t
 
 - A new phone or a gamepad exposed by the browser takes an unassigned side or replaces an automatic keyboard choice. Some browsers need a button press before they show a controller.
 - Open a card to see its current controller and available alternatives. Stick movement leaves both assignments alone. Use the middle Swap button or the west face button to trade sides.
-- **Play** keeps active players on their sides. A keyboard half stays open to new controllers until someone uses it or chooses it explicitly. A second phone can join an open side even after play starts. Swapping sides moves the players and preserves any vacancy. **Change controllers** or Escape brings the picker back. Losing a selected controller pauses play. Use the game's own state to keep the score.
+- **Play** keeps active players on their sides. A keyboard half stays open to new controllers until someone uses it or chooses it explicitly. A second phone can join an open side even after play starts. Swapping sides moves the players and preserves any vacancy. **Change controllers** or Escape brings the picker back. Losing a selected controller pauses play. When it comes back it gets the same side, unless someone else took it. Use the game's own state to keep the score.
 - WASD and the arrow keys are two independent controls on the same keyboard. Pass `keyboard: false` to leave the keyboard to your game.
 
 ## API

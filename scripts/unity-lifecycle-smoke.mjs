@@ -3,7 +3,8 @@
 // with a TCP stall proxy in front of the game's WebSocket and an HTTP front in front of room creation. It proves that
 //   1. tearing down a room never stalls a frame, even when the outbound socket cannot drain, and the end reaches the right room only;
 //   2. a late create answer never takes over a connection the game made itself, and a room nobody owns is ended;
-//   3. odd, oversized or unsafe relay answers fail the lobby cleanly without leaking the answer into logs or a QR code.
+//   3. odd, oversized or unsafe relay answers fail the lobby cleanly without leaking the answer into logs or a QR code;
+//   4. phones keep their seats and controls while the game reads nothing for seconds, as in a scene load.
 //
 //   node scripts/unity-lifecycle-smoke.mjs --unity "<Unity.app>/Contents/MacOS/Unity" --relay /path/to/relay.mjs [--work DIR] [--port 49250]
 //        [--inputsystem-version V]
@@ -17,6 +18,8 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { WebSocket } from "ws";
 import { fileURLToPath } from "node:url";
+import { Session } from "../src/client.mjs";
+import { NEUTRAL } from "../src/controls.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -205,6 +208,38 @@ try {
     const g = await gaps();
     return `room opened and closed; relay rooms ${base}; largest frame gap so far ${g.maxGapMs} ms over ${g.frames} frames`;
   });
+
+  await check("four phones keep their seats and controls while the game is busy for three seconds", async () => {
+    await unityCommand({ cmd: "make", name: "Load" });
+    await open("Load"); await ready("Load");
+    const { joinURL } = await unityCommand({ cmd: "state", name: "Load" });
+    const phones = [];
+    let moving;
+    try {
+      for (let n = 1; n <= 4; n++) { const phone = Session.fromQR(joinURL, { WebSocketImpl: WebSocket, reconnect: false, peer: false, name: "Phone " + n }); phones.push(phone); await phone.connect(); }
+      await until(() => events().filter(e => e.ev === "joined" && e.name === "Load").length === 4, 10000, "four phones");
+      const m = mark();
+      let step = 0;
+      moving = setInterval(() => { step++; for (const phone of phones) { const input = NEUTRAL(); input.axes[0] = Math.sin(step / 9) * 0.9; phone.input(input); } }, 16);
+      await sleep(500);
+      const sent = step;
+      await unityCommand({ cmd: "block", name: "Load", frames: 3000 }, 30000);
+      const during = step - sent;
+      clearInterval(moving);
+      const last = NEUTRAL(); last.axes[0] = 0.5;
+      for (const phone of phones) phone.input(last, true);
+      await sleep(600);
+      const { sticks } = await unityCommand({ cmd: "sticks", name: "Load" });
+      const dropped = events().slice(m).filter(e => e.name === "Load" && (e.ev === "left" || e.ev === "connection"));
+      if (dropped.length) throw new Error(`the phones were thrown out: ${dropped.map(e => e.ev + (e.id ? " " + e.id : " " + e.connected)).join(", ")} (${during * 4} samples were sent meanwhile)`);
+      if (sticks.split(" ").filter(s => s.endsWith("=0.5")).length !== 4) throw new Error("sticks read " + sticks);
+      return `${during * 4} samples sent while the game was busy; sticks read ${sticks}`;
+    } finally {
+      clearInterval(moving); for (const phone of phones) phone.close();
+      await unityCommand({ cmd: "destroy", name: "Load" }); await settle().catch(() => {});
+    }
+  });
+  if (args.includes("--busy")) throw Object.assign(new Error("busy"), { quiet: true });
 
   // 1. Teardown under a stalled outbound drain.
   async function stalledLobby(name) {

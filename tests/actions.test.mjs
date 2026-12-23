@@ -100,3 +100,23 @@ test("route policy keeps a working developer connection direct and blocks unappr
     validateConnectionManifest({ ...m, policy: { allowOurRelay: false } }),
   );
 });
+test("a phone or gamepad that comes back is announced again and keeps its player", () => {
+  const manager = new ControllerManager({ now: () => 0 }), heard = [], listeners = {};
+  manager.onChange((event) => heard.push(event.type === "connected" ? `${event.device.id} ${event.resumed ? "back" : "new"}` : `${event.id} ${event.type}`));
+  manager.bindSession({ on: (type, fn) => { listeners[type] = fn; return () => {}; } });
+  const input = (buttons = []) => { const s = NEUTRAL(); for (const i of buttons) s.buttons[i] = 1; return s; };
+  listeners["device-input"]({ playerId: "ana", name: "Ana", input: input() });
+  listeners["device-left"]({ playerId: "ana" });
+  listeners["device-input"]({ playerId: "ana", name: "Ana", input: input([0]) });
+  listeners["device-input"]({ playerId: "ana", name: "Ana", input: input() });
+  assert.deepEqual(heard, ["ana new", "ana assigned", "ana disconnected", "ana back"], "each change is heard once");
+  listeners["device-input"]({ playerId: "ana", input: input([0]) });
+  assert.equal(manager.actions("ana").primary, true, "the same player acts on");
+  heard.length = 0;
+  const pad = { id: "Pad", index: 0, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) };
+  for (const pads of [[pad], [pad], [], [], [pad], [pad]]) manager.pollGamepads(pads);
+  assert.deepEqual(heard, ["gamepad:0 new", "gamepad:0 assigned", "gamepad:0 disconnected", "gamepad:0 back"]);
+  heard.length = 0;
+  manager.disconnect("ana"); manager.connect("ana", { player: "ana" });
+  assert.deepEqual(heard, ["ana disconnected", "ana back", "ana assigned"], "connecting it by hand says so too");
+});

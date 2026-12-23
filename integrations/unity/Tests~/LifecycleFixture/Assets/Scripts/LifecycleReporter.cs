@@ -71,12 +71,21 @@ public sealed class LifecycleReporter : MonoBehaviour
                 case "flood": floodName = c.name; floodUntil = Time.realtimeSinceStartup + c.frames / 1000f; floodPerFrame = c.count; break; // frames = milliseconds
                 case "gaps": extra = ",\"maxGapMs\":" + (maxGap * 1000).ToString("0.0", CultureInfo.InvariantCulture) + ",\"frames\":" + frame; maxGap = 0; break;
                 case "insecure": extra = ",\"set\":" + B(SetInsecure(c.flag)); break;
+                case "block": System.Threading.Thread.Sleep(c.frames); break; // frames = milliseconds, as a scene load does
+                case "sticks": extra = ",\"sticks\":" + Q(Sticks(lobby.Input)); break;
                 case "state": break;
                 default: ok = false; extra = ",\"unknown\":true"; break;
             }
         }
         catch (Exception ex) { ok = false; extra = ",\"threw\":" + Q(ex.GetType().Name + ": " + ex.Message); }
         Write("result", "\"cmd\":" + Q(c.cmd) + ",\"name\":" + Q(c.name) + ",\"ok\":" + B(ok) + extra + "," + Snapshot(Lobby(c.name)));
+    }
+
+    private static string Sticks(ControllerPlusInput input)
+    {
+        var parts = new List<string>();
+        foreach (var pad in input.PhoneGamepads) parts.Add(pad.Key + "=" + pad.Value.leftStick.ReadUnprocessedValue().x.ToString("0.0", CultureInfo.InvariantCulture));
+        parts.Sort(StringComparer.Ordinal); return string.Join(" ", parts);
     }
 
     private static bool SetInsecure(bool blocked)

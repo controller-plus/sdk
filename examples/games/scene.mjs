@@ -337,7 +337,7 @@ export function createSound() {
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === "suspended") ac.resume().catch(() => {});
+    if (ac.state !== "running") ac.resume().catch(() => {});
     if (music) startMusic();
     return true;
   }

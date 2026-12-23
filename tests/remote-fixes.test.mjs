@@ -30,6 +30,17 @@ test('centre haptic obeys vibration setting without playing sound',()=>{
  const f=createPressFeedback({read:()=>null,write:()=>{},vibrate:ms=>pulses.push(ms),AudioContextImpl:Audio});f.unlock();
  f.haptics=0;f.tap();assert.deepEqual(pulses,[]);f.haptics=2;f.tap();assert.equal(pulses.length,1);assert.equal(sounds,0);
 });
+test('key sounds come back after a call or a locked screen',()=>{
+ // Browsers start sound suspended; an iPhone also interrupts it, and only resume() brings it back.
+ let sounds=0,audio;
+ class Audio {constructor(){audio=this;}state='suspended';sampleRate=44100;resume(){this.state='running';return Promise.resolve();}
+  createBuffer(){return {copyToChannel(){}};}createBufferSource(){return {connect(){},start(){sounds++;}};}}
+ const f=createPressFeedback({read:()=>null,write:()=>{},vibrate:null,AudioContextImpl:Audio});
+ for(const state of ['suspended','interrupted']){
+  f.unlock();audio.state=state;f.press();assert.equal(sounds,0,state+' plays nothing');
+  f.unlock();f.press();assert.equal(sounds,1,'the next touch brings sound back from '+state);sounds=0;
+ }
+});
 test('512 orientations expose at most three sides and never an opposite pair',()=>{
  for(const q of orientations()){const sides=visiblePhoneSides(q);assert.ok(sides.length>=1&&sides.length<=3);for(const [a,b]of [[0,5],[1,3],[2,4]])assert.ok(!(sides.includes(a)&&sides.includes(b)));}
 });

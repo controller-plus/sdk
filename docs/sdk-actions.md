@@ -43,7 +43,7 @@ Axis results clamp to −1…1. Vectors normalize diagonal length to at most 1. 
 | `neutralize(): void` | Zero all device input without changing connections/assignments. |
 
 
-Device shape: `{ id, name, source, input, lastSeen, connected, profile: { deadzone, axes, buttons } }`. Connect can emit `{ type: 'connected', device }`, assignment emits `{ type: 'assigned', id, player }`, disconnect emits `{ type: 'disconnected', id }`. There is no input-update change event.
+Device shape: `{ id, name, source, input, lastSeen, connected, profile: { deadzone, axes, buttons } }`. A new device emits `{ type: 'connected', device }`, assignment emits `{ type: 'assigned', id, player }`, disconnect emits `{ type: 'disconnected', id }`. A device that comes back emits `connected` again with `resumed: true` and keeps its player. There is no input-update change event.
 
 Do not feed change-only RelayRoom events into a one-second manager timeout without handling freshness separately: a held physical pad can emit no changes for much longer. Use `bindSession` for the direct host's refresh stream, or keep RelayRoom state in your own Map and clear it on leave/disconnect.
 

@@ -67,3 +67,15 @@ test("a waiting player cannot start or steal either seat",()=>{
  p.update("standby",button);assert.deepEqual(p.sides,["p1","pad1"]);assert.equal(p.playing,false);
  for(let n=0;n<8;n++){p.cycle(1);assert.equal(p.sides[0],"p1");assert.ok(!p.optionsFor(1).some(d=>d.id==="p1"));}
 });
+test("a controller that drops comes back to its own side, unless someone took it",()=>{
+  const p=new SidePicker();p.join(phone);p.swap();p.start();
+  p.leave(phone.id);assert.equal(p.playing,false);assert.equal(p.ready,true,"the keyboard covers the empty side");
+  p.join(phone);assert.equal(p.sides[1],phone.id,"River played on the right and still does");
+  // Both drop, and the second one is back first.
+  p.join(pad);assert.deepEqual(p.sides,["pad1","p1"]);p.leave("pad1");p.leave("p1");
+  p.join(phone);p.join(pad);assert.deepEqual(p.sides,["pad1","p1"]);
+  // Someone sat down on that side meanwhile: the late player takes the open one.
+  const q=new SidePicker({keyboard:false});q.join(phone);q.join(pad);q.leave("p1");
+  q.join({id:"p2",name:"Drew"});assert.deepEqual(q.sides,["p2","pad1"]);
+  q.leave("pad1");q.join(phone);assert.deepEqual(q.sides,["p2","p1"]);
+});
