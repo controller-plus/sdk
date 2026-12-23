@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.34.5 (23 December 2026)
+
+Rooms open near your players. controller.plus now runs six relays: three in Europe, two in Canada and one in Singapore. `createRoom` picks the one that answers fastest, and phones find the room there with the same QR code. Games on SDK 0.10.0 and later need no change. See the [room guide](docs/sdk-relay-host.md#createroom).
+
 ## 0.34.4 (23 December 2026)
 
 The Unity guide and the package's README link the Unity package of the current release, and will do so with every release from now on.
