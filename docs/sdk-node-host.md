@@ -20,7 +20,7 @@ Accept phones on your own Node 22+ HTTP(S) server. Import `ControllerHost` and `
 
 | Parameter | Meaning |
 | --- | --- |
-| `server` | Existing Node HTTP/HTTPS server. The host adds an upgrade handler; it does not call `listen()`. |
+| `server` | Existing Node HTTP/HTTPS server. The host adds an upgrade handler; it does not call `listen()`. A WebSocket request for another path gets a 404 answer, unless your server has a second upgrade handler, which then receives it. |
 | `origin` | Phone-reachable HTTP(S) origin including port. Constructor throws if missing or not HTTP(S). `localhost` on a phone means the phone. |
 | `game` | `{ id, name, controls, privateView? }`; used in roster/manifest/default view. |
 | `path` | WebSocket path handled by this host. Use a valid join-link path; credentials and welcome manifests advertise the same path. |

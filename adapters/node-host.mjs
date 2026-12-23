@@ -158,7 +158,19 @@ export class ControllerHost extends EventEmitter {
     });
     const origins = new Set([this.origin, ...allowedOrigins]);
     this.upgrade = (req, socket, head) => {
-      if (new URL(req.url, this.origin).pathname !== path) return;
+      // Node leaves an upgrade's errors to its listeners, and one that nobody handles ends the
+      // game's process. A connection that resets and an address no URL parser accepts ("//")
+      // are ordinary things to receive on a network.
+      socket.on("error", () => {});
+      let address = null;
+      try { address = new URL(req.url, this.origin).pathname; } catch {}
+      if (address !== path) {
+        // The game may have WebSockets of its own on this server. If not, answer here.
+        if (server.listenerCount("upgrade") > 1) return;
+        socket.once("finish", () => socket.destroy());
+        socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        return;
+      }
       if (
         (req.headers.origin && !origins.has(req.headers.origin)) ||
         this.sockets.size > maxPlayers + 8

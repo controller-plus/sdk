@@ -1,6 +1,6 @@
 {
   "name": "@controller-plus/sdk",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "private": true,
   "type": "module",
   "description": "Controller+ SDK: phone and physical input, QR pairing, private views, sound and rumble.",
