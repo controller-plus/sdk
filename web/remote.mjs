@@ -399,6 +399,8 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
   abort.signal.addEventListener("abort", stopSensor);
   window.addEventListener("deviceorientation", e => { if (enabled && !paused && performance.now() - sensorAt > 250) pose = browserOrientation(e); }, { signal: abort.signal });
   window.addEventListener("devicemotion", sample, { signal: abort.signal });
+  // Browsers stop the sensors of a hidden page.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) detector.restart(); }, { signal: abort.signal });
   const updateTouch = (e, touch) => {
     if (touch.id === "stick.left") {
       const r = stick.getBoundingClientRect(), travel = r.width * .2;

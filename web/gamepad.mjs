@@ -11,6 +11,8 @@ import { watchPixelFonts } from "./pixel-font.mjs";
 import { testViewportPoint } from "./surface.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
 
+/** What a screen reader calls a control that neither the game nor its lettering names. */
+const DESCRIPTIONS = {options:"MENU · Controller options","menu.select":"Select","menu.start":"Start","shoulder.left":"L · Left shoulder","shoulder.right":"R · Right shoulder","trigger.left":"L2 · Left trigger","trigger.right":"R2 · Right trigger","stick.left.press":"L3 · Press left stick","stick.right.press":"R3 · Press right stick","stick.left":"Left analog stick","stick.right":"Right analog stick"};
 /** The kind of key a newly pressed button is, for its click and tap (as in the apps). */
 export function pressKind(index) { return index < 4 ? "button" : index < 8 ? "shoulder" : index < 12 ? "small" : "dpad"; }
 
@@ -279,6 +281,12 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     }
     return boxes;
   }
+  function spokenName(t) {
+    if (!t.control) return l.compactLabels?.[t.id] || captions[t.id] || spokenLabel(labels()[t.id]) || DESCRIPTIONS[t.id] || t.id;
+    // A part's control: its printed name, with what the part is for a button that shows none.
+    const c = l.controls.find(c => c.id === t.control), name = c.kind === "button" ? spokenLabel(controlName(c, labels())) : "";
+    return c.kind === "stick" ? (t.id === "stick.left" ? "Left analog stick" : "Right analog stick") : captions[t.id] || name || PART_NAMES[c.part] + " " + c.slot;
+  }
   // `press`: what Space or Enter holds on a focused stick (its click), or null when it has none.
   function accessible(id, label, stick = false, press = stick && !compact ? id + ".press" : null) {
     const button = document.createElement("button"); button.type = "button";
@@ -318,13 +326,10 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
       continue;
     }
     if(t.control){
-      // A part's control: its printed name, with what the part is for a button that shows none.
-      const c=l.controls.find(c=>c.id===t.control),name=c.kind==="button"?spokenLabel(controlName(c,labels())):"";
-      accessible(t.id,c.kind==="stick"?(t.id==="stick.left"?"Left analog stick":"Right analog stick"):captions[t.id]||name||PART_NAMES[c.part]+" "+c.slot,t.kind==="stick",t.press||null);
+      accessible(t.id,spokenName(t),t.kind==="stick",t.press||null);
       continue;
     }
-    const descriptions={options:"MENU · Controller options","menu.select":"Select","menu.start":"Start","shoulder.left":"L · Left shoulder","shoulder.right":"R · Right shoulder","trigger.left":"L2 · Left trigger","trigger.right":"R2 · Right trigger","stick.left.press":"L3 · Press left stick","stick.right.press":"R3 · Press right stick","stick.left":"Left analog stick","stick.right":"Right analog stick"};
-    accessible(t.id,l.compactLabels?.[t.id]||captions[t.id]||spokenLabel(labels()[t.id])||descriptions[t.id]||t.id,t.kind==="stick");
+    accessible(t.id,spokenName(t),t.kind==="stick");
   }
   const statusNode=document.createElement("div");statusNode.id="pad-status";statusNode.className="pad-status-accessible";statusNode.setAttribute("role","status");element.append(statusNode);
   const readoutNode=document.createElement("div");readoutNode.id="pad-readout";readoutNode.className="pad-status-accessible";element.append(readoutNode);
@@ -360,6 +365,15 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     get active(){return pointers.size>0||keys.size>0;},
     setTheme(value,effects=animation){theme=value;animation=effects;skin=theme.bodyId||skin;sizeKey="";resize();dirty=true;schedule();},
     setTurn(value){turn=value;sizeKey="";resize();},
+    /** New names or colours for the controls this pad already has, printed in place: a stick or a
+     *  button that is held stays held. Other controls need another pad. */
+    rename(next){
+      captions=next.captions||{};compact=next.compact||null;parts=next.parts||null;
+      sizeKey="";resize();
+      const targets=new Map(padTargets(l).filter(t=>t.kind!=="dpad").map(t=>[t.id,t]));
+      for(const [node,id] of access)if(targets.has(id)&&!(id==="menu.select"&&status.hostMissing))node.setAttribute("aria-label",spokenName(targets.get(id)));
+      dirty=true;schedule();
+    },
     /** True when the look's light follows the phone (polished metal, gold keys, a glossy or see-through sheen). */
     get shiny(){return reactsToTilt(theme);},
     /** The phone's tilt for a shiny look, from look-tilt.mjs; REST_LIGHT (or null) brings back the still look. */

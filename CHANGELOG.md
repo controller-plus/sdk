@@ -2,6 +2,16 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.34.3 (23 December 2026)
+
+A game can change the names, captions and colours on the controller during play, and the player keeps holding what they hold. Before, a new name on the browser page let go of the stick and every button until the thumb came down again. The phone apps do the same from 1.26.2. See [Compact controllers and captions](docs/input-api.md).
+
+Fast typing keeps every letter. On a drawn keyboard, the letter pressed right after a Shift letter was lost.
+
+The flight throttle is back where the player left it after a lost connection or a look at another window. Before, the lever stayed up while the game read zero.
+
+The Remote points straight ahead when the player returns from another app or browser tab. Before, it could come back turned to one side until CENTER was pressed. `RemoteMotion` has a new method for this, `restart()`.
+
 ## 0.34.2 (23 December 2026)
 
 On the phone's browser page, MENU › Scan QR code keeps the game you are in. The scan screen stays open until you scan another code, and its BACK key returns to the controller. Before, a game with live readouts closed the screen at once, and other games left no way back.

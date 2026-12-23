@@ -45,7 +45,7 @@ PHONE 3D applies the transmitted centred quaternion directly to a phone and a tr
 
 **CENTER is always CENTER**, including without a game. Tap on release, or hold for 500 ms to fire once before release; the release after a hold cannot fire again. It sets heading, retains tilt/gravity, resets touch and pointer aim, updates the preview and next input immediately, and emits one `remote-center` when connected. It gives one button haptic tick when supported and enabled. **MENU → SCAN QR** opens pairing; **MENU → DISCONNECT** leaves the game.
 
-Tilt never drifts: gravity anchors it. Heading comes from the gyro and can creep slowly over minutes, as on any camera-less motion controller; CENTER resets it on every platform. The iPhone app uses Apple's compass-corrected frame, which keeps long-term heading steadier. The Android app and browsers use the gyro alone, like Daydream-style controllers, because indoor magnetic jumps cannot be told apart from slow creep reliably.
+Tilt never drifts: gravity anchors it. Heading comes from the gyro and can creep slowly over minutes, as on any camera-less motion controller; CENTER resets it on every platform. The phone apps and browsers use no compass, like Daydream-style controllers, because indoor magnetic jumps cannot be told apart from slow creep reliably.
 
 Current numeric readings use at least 12 CSS px; essential units, scales, page counts and instructions use at least 10. Physical keys have at least 44×44 CSS px targets. Controls keep their collars and clearance inside the raised deck on small phones, with an optional stick and one or two buttons.
 
@@ -109,6 +109,8 @@ A flick is a linear pulse, not an additional event for the same swing. In center
 ### Rearming and delivery
 
 After an accepted gesture or CENTER, cancel both candidates and block detection for **300 ms from completion/CENTER**. Rearm only after both that time has passed and speed has stayed **below 2** and flick strength **below 0.35** for **100 continuous ms**. A sensor gap over **250 ms** cancels candidates and requires that same quiet period; it does not change the pointer center. A hand change cancels candidates. Pausing, backgrounding or losing sensor samples cancels candidates and requires a quiet period before gestures resume.
+
+Sensors that stop and start again, as when the player answers a message and returns, measure heading from a new, arbitrary zero. Take the next sample's heading as straight ahead and keep the center's elevation, which gravity holds. `RemoteMotion.restart()` does this.
 
 Emit events as soon as their ending condition is observed by the next sensor sample. No extra network-frame wait or gesture timer. Event t identifies the peak, so detection latency (40 ms swing / 20 ms flick low interval) does not move the recorded hit. Debounce is shared between both gesture types. Input uses the existing InputPacer; do not add another input timer or force a frame on every sample. Events use the ordinary reliable event channel. This stays within the existing 180-message/s limit at ordinary sensor rates.
 

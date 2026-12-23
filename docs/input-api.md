@@ -104,6 +104,8 @@ The names and colours follow button positions. Jump above is button 0; Dash is b
 
 Any gamepad view can add `captions`, for example `{ 'stick.left': 'Move', 'stick.right': 'Aim', 'face.south': 'Jump' }`. The full and classic pads print these names beside the controls. Caption keys include the face buttons, sticks, `dpad` (the whole cross), shoulders, triggers, Select and Start. Keep names short; the browser shrinks and narrows them to fit. Captions do not change input or the player's button lettering preference.
 
+Change names, captions and colours whenever the game needs it, such as Jump turning into Open beside a door. The stick and buttons the player holds stay held. A view with other controls (another `layout`, `move`, set of buttons or `parts`) is a new controller, and everything on the old one is let go first.
+
 In MENU, Layout **Auto** follows the game, including compact requests. Full, Classic, Stick and 2 buttons keep the player's chosen layout. Mode remains the player's choice too; a compact request does not switch a wheel or flight controller into gamepad mode.
 
 On the first QR/link join, the browser asks for a name before connecting. Play remembers it; Skip remembers “Player”. Players can change it under **Change your name** in MENU. A returning seat briefly shows “Welcome back, NAME” on the controller's status LCD after reload or a same-page reconnect.

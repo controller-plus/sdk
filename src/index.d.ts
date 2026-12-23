@@ -29,6 +29,8 @@ export function remoteCentre(pose?:Motion|Quaternion|null,options?:{centred?:boo
 export class RemoteMotion {
  constructor(options?:{hand?:'left'|'right'});autoCentre:boolean;pointer:[number,number];
  setHand(hand:'left'|'right'):void;reset():void;cancel():void;
+ /** After the sensors start again: the next sample is straight ahead, the centred tilt stays. */
+ restart():void;
  center(t?:number):{event:'remote-center';payload:{t:number}};
  sample(sample:RemoteSample):{centre:RemoteCentre&{easing:boolean};pointer:[number,number];motion:{orientation:Quaternion;gyro:Vector3;accel:Vector3};events:RemoteEvent[]}|null;
 }
@@ -74,7 +76,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.34.2';
+export const SDK_VERSION:'0.34.3';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}

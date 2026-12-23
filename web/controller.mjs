@@ -187,11 +187,19 @@ function setStatus(text, { local = true } = {}) {
   updatePadStatus({ hint, notice: local && !!hint });
   if (padStatus.hint && !activeStatus) lcdTimer = setTimeout(() => updatePadStatus({ hint: "", notice: false }), Math.max(7000, text.length * 100));
 }
+// The flight throttle stays where the player left it. After everything was let go, the game gets
+// its position again as soon as it can: with the first view of a new connection, or back in this window.
+let surfaceReleased = false;
+function resendSurface() {
+  if (!surfaceReleased || !surface || $("surface").hidden || document.hidden) return;
+  surfaceReleased = false; surface.resend();
+}
+window.addEventListener("focus", resendSurface);
 function neutralize() {
   if (latestView?.kind === "desktop")
     sendControllerEvent("system", { action: "release" });
   gamepad?.neutral();
-  surface?.neutral();
+  surface?.neutral(); surfaceReleased = true;
   remote?.neutral();
   input.axes.fill(0);
   input.buttons.fill(0);
@@ -268,9 +276,8 @@ function sendParts(held) {
     session.input(input, true); sendControllerEvent("part-keys", { held: heldParts });
   }, 400);
 }
-function renderPad() {
-  neutralize();
-  gamepad?.destroy();
+/** What the pad is made of now: the player's layout or the game's, and the names the game gives its controls. */
+function padBuild() {
   const compact = layoutStyle === "auto" && latestView?.layout === "compact" ? latestView : null;
   let parts = layoutStyle === "parts" ? ownParts : layoutStyle === "auto" ? normalizeParts(latestView?.parts) : null;
   // A built-in combination without names or colours of its own is today's layout, on today's path.
@@ -278,13 +285,24 @@ function renderPad() {
   if (named) parts = null;
   const style = named || layoutStyle;
   const complete = !compact && (style === "auto" ? autoComplete() : style === "full");
+  return { compact, parts, complete, style, captions: latestView?.captions || {} };
+}
+/** The pad's controls without their names and colours. */
+const padShape = ({ compact, parts, complete, style }) => JSON.stringify([complete, style,
+  compact && [compact.move, compact.start, (compact.buttons || []).map(b => b.id)], parts && [parts.left, parts.right, parts.shoulders]]);
+let shownShape = "";
+function renderPad() {
+  neutralize();
+  gamepad?.destroy();
+  const build = padBuild(), { compact, parts, complete, style, captions } = build;
+  shownShape = padShape(build);
   const pad = $("pad");
   pad.dataset.skin = skin;
   pad.dataset.layout = parts ? "parts" : compact ? "compact" : complete ? "complete" : "classic";
   const own = latestState?.room?.players.find(p => p.id === session?.playerId);
   padStatus.name = own?.name || session?.playerId || "PLAYER";
   gamepad = createGamepad({
-    element: pad, feel, onTick: kind => pressFeedback.tap(kind), complete, compact, parts, onParts: sendParts, captions: latestView?.captions || {}, twoButtons: !complete && style === "two", analog: !complete && style === "stick",
+    element: pad, feel, onTick: kind => pressFeedback.tap(kind), complete, compact, parts, onParts: sendParts, captions, twoButtons: !complete && style === "two", analog: !complete && style === "stick",
     triggerStyle: storeRead("localStorage", "controller-triggers") || "inner",
     skin: skin === "classic_dual" ? "classic" : skin, theme:mixTheme(looks.look), labels, animation,
     onChange: (next, timing) => {
@@ -444,6 +462,7 @@ function showSurface() {
   surface.setView(latestView);
   surface.setStatus({...controllerStatus(), attract: !session?.ready});
   surface.setPaused($("options").open || !$("entry").hidden);
+  resendSurface();
 }
 function hideSurface() {
   if ($("surface").hidden) return;
@@ -851,7 +870,11 @@ function renderViewContent(view, requestId = view.id) {
       else if (!modes.includes(controlMode)) setControlMode(modes[0], { game: true });
     } else if (gameModesKey && (view.title || "") !== gameModesTitle) endGameMode();
     reportControlMode();
-    if(changedControls&&!$("pad").hidden)renderPad();
+    if (changedControls && !$("pad").hidden) {
+      const build = padBuild();
+      // Other names or colours on the same controls: what the player holds stays held.
+      if (gamepad && padShape(build) === shownShape) gamepad.rename(build); else renderPad();
+    }
     showGamepad();
     // Readouts resend the whole view up to 20 times a second: set the hint only when it changes
     // (or the gamepad is new), so its own timer and local messages are not reset.

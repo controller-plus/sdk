@@ -187,3 +187,20 @@ test('Remote v2 motion glass and physical keys fit the requested portrait and la
     if(captures)await writeFile(path.join(captures,'motion-layout.json'),JSON.stringify(measurements,null,2)+'\n');
   });
 });
+
+test('a page that was hidden points straight ahead again, at the tilt the player centred', {skip:!chrome&&'Chrome unavailable',timeout:45000}, async t=>{
+  await fixture(t,async({driver,host,events})=>{
+    const phone=await driver.openPhone(host.credentials().joinURL,{width:390,height:844,name:'Ada'}),seat=await phone.ready();
+    const aim=()=>host.players.get(seat.playerId).input.axes.slice(2);
+    // A gap of more than 250 ms makes the pointer follow at once.
+    const hold=async angles=>{await new Promise(resolve=>setTimeout(resolve,300));await motion(phone,angles);};
+    const page=async away=>{await phone.evaluate(`(()=>{window.away=${away};Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.away});document.dispatchEvent(new Event('visibilitychange'));return true})()`);await settle(phone);};
+    await enable(phone);await hold({alpha:30,beta:10,gamma:0});await hold({alpha:30,beta:19,gamma:0});
+    await waitFor(()=>Math.abs(aim()[1]+.5)<.02,{message:'nine degrees up'});assert.ok(Math.abs(aim()[0])<.02);
+    // The browser stopped its sensors meanwhile, so its heading starts from another zero.
+    await page(true);await page(false);await hold({alpha:220,beta:19,gamma:0});
+    await waitFor(()=>Math.abs(aim()[1]+.5)<.02,{message:'the tilt centre stays'});assert.ok(Math.abs(aim()[0])<.02,'straight ahead, not at the edge');
+    await hold({alpha:232.5,beta:19,gamma:0});await waitFor(()=>Math.abs(aim()[0]-.5)<.02||Math.abs(aim()[0]+.5)<.02,{message:'and it follows from there'});
+    assert.equal(events.length,0,'no CENTER was pressed');
+  });
+});

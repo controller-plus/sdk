@@ -26,6 +26,19 @@ for(const c of vectors.cases)test('Remote vectors: '+c.id,()=>{
   }
   close(events,c.expectedEvents); for(const event of events)validateEvent(event);
 });
+test('sensors that start again have a new heading zero: the next sample is straight ahead and the centred tilt stays',()=>{
+  const detector=new RemoteMotion(),read=(t,alpha,beta)=>detector.sample({t,orientation:browserOrientation({alpha,beta,gamma:0}),gyro:[0,0,0],accel:[0,0,0]});
+  close(read(0,30,10).pointer,[0,0]);
+  close(read(1000,30,19).pointer,[0,-.5]);                 // nine degrees up
+  close(read(5000,30,10).pointer,[0,0]);                   // a gap alone keeps the centre
+  detector.restart();
+  const back=read(9000,-140,19);
+  close(back.pointer,[0,-.5]);
+  const top=rotateVector(back.motion.orientation,[0,1,0]);close(top[0],0);assert.ok(top[1]>.9);
+  // CENTER before the first sample: that sample is the centre, in both directions.
+  detector.restart();detector.center(9500);close(read(9600,77,40).pointer,[0,0]);
+  detector.reset();close(read(1,5,5).pointer,[0,0]);
+});
 test('CENTER keeps gravity and removes heading through both upright poles, with either quaternion sign',()=>{
   for(const beta of [-110,-91,-90,-89,-80,80,89,90,91,110])for(const alpha of [-170,-90,0,90,170])for(const sign of [-1,1]) {
     const detector=new RemoteMotion(),q=browserOrientation({alpha,beta,gamma:0}).map(v=>v*sign);
