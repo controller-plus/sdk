@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.34.4 (23 December 2026)
+
+The Unity guide and the package's README link the Unity package of the current release, and will do so with every release from now on.
+
 ## 0.34.3 (23 December 2026)
 
 A game can change the names, captions and colours on the controller during play, and the player keeps holding what they hold. Before, a new name on the browser page let go of the stick and every button until the thumb came down again. The phone apps do the same from 1.26.2. See [Compact controllers and captions](docs/input-api.md).
