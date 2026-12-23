@@ -11,7 +11,9 @@ import { inputTime } from "./input-time.mjs";
 import { SHAPE_OF, shapeSVG, spokenLabel } from "./face-shapes.mjs";
 import { validateInstruments } from "../src/protocol.mjs";
 
-export function createRemote({ element, read, onChange, onEvent, onMotion, onStatus, onMenu, onDetails, onMotionHelp, onPress = () => {}, onCentre = () => {}, onDisconnect = () => {}, demonstration = false, labelSet = () => "standard" }) {
+// The room is over for this phone, unlike a game that is away for a moment.
+const ENDED = { J2: "REMOVED FROM GAME", J4: "GAME CLOSED" };
+export function createRemote({ element, read, onChange, onEvent, onMotion, onMotionChoice = () => {}, onStatus, onMenu, onDetails, onMotionHelp, onPress = () => {}, onCentre = () => {}, onDisconnect = () => {}, demonstration = false, labelSet = () => "standard" }) {
   const detector = new RemoteMotion(), state = NEUTRAL(), abort = new AbortController();
   let paused = true, enabled = false, receiving = false, pose = null, watchdog = null, view = null, touches = new Map(), flashTimer, lastReport = "", sampling = "off";
   // Chrome's orientation sensor while it delivers (startSensor, below), and when it last did.
@@ -237,7 +239,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     // remain available on MENU's connection screen.
     const ping = routeParts.slice(1).find(part => /^(?:<\s*)?\d+(?:\.\d+)?\s*ms$/i.test(part));
     // In a room whose game is gone, the screen names the red key; with no room, the way to one.
-    routeName.textContent = leaves ? "GAME NOT RESPONDING" : noGame ? "NO GAME CONNECTED" : routeParts[0].toUpperCase();
+    routeName.textContent = status.ended ? ENDED[status.ended] || "NOT CONNECTED" : leaves ? "GAME NOT RESPONDING" : noGame ? "NO GAME CONNECTED" : routeParts[0].toUpperCase();
     routePing.textContent = !noGame && ping ? " · " + ping.toUpperCase() : "";
     notice.textContent = leaves ? "DISCONNECT TO LEAVE" : noGame ? "MENU → SCAN QR" : code ? `${code} · MENU FOR DETAILS` : shortNotice || centrePrompt || (hasNotice && status.hint ? "MENU → DETAILS" : "");
     notice.hidden = false; notice.style.visibility = notice.textContent ? "visible" : "hidden";
@@ -272,15 +274,16 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onSta
     detector.raw = null; detector.cancel(); detector.pointer = [0,0]; detector.lastT = null; detector.armed = false; detector.calmSince = null;
     paintCentre(); emit(); report();
   }
-  async function toggleMotion({ retry = false, enabled: requested } = {}) {
-    if (requested === false || requested !== true && enabled && receiving) { enabled = false; permission = "off"; stopSensor(); clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return; }
+  // allowed: motion is already in use on this page, so it starts without asking again.
+  async function toggleMotion({ retry = false, enabled: requested, allowed = false } = {}) {
+    if (requested === false || requested !== true && enabled && receiving) { onMotionChoice(false); enabled = false; permission = "off"; stopSensor(); clearTimeout(watchdog); loseSamples(); sampling = "off"; report(); return; }
     if (!available()) { enabled = false; stopSensor(); receiving = false; pose = null; delete state.motion; emit(); return report(); }
-    if (permission === "denied" && !retry) return onMotionHelp?.();
+    if (permission === "denied" && !retry && !allowed) return onMotionHelp?.();
     try {
       // Start both requests in this user gesture, before awaiting either result (Safari).
-      const results = await Promise.all([globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map(api => typeof api?.requestPermission === "function" ? api.requestPermission() : "granted"));
+      const results = allowed ? [] : await Promise.all([globalThis.DeviceOrientationEvent, globalThis.DeviceMotionEvent].map(api => typeof api?.requestPermission === "function" ? api.requestPermission() : "granted"));
       if (results.some(result => result !== "granted")) throw new Error("denied");
-      enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset(); startSensor();
+      onMotionChoice(true); enabled = true; permission = "off"; receiving = false; sampling = "starting"; pose = null; detector.reset(); startSensor();
       clearTimeout(watchdog); watchdog = setTimeout(loseSamples, 1200);
     } catch { enabled = false; stopSensor(); permission = "denied"; sampling = "off"; pose = null; delete state.motion; }
     report();

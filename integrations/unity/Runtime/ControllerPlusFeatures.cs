@@ -8,7 +8,7 @@ namespace ControllerPlus
 {
     public sealed partial class ControllerPlusInput
     {
-        private static readonly string[] SupportedFeatures = { "input-time", "surface-patch", "motion-state", "view-result" };
+        private static readonly string[] SupportedFeatures = { "input-time", "surface-patch", "motion-state", "view-result", "connection-info" };
         private readonly HashSet<string> features = new HashSet<string>();
         private readonly Dictionary<string, InputClock> clocks = new Dictionary<string, InputClock>();
         private readonly Dictionary<string, bool> hostClocks = new Dictionary<string, bool>();
@@ -39,7 +39,7 @@ namespace ControllerPlus
         private void ClearDiagnostics() { clocks.Clear(); hostClocks.Clear(); motions.Clear(); features.Clear(); }
         private static bool Finite(double value) { return !double.IsNaN(value) && !double.IsInfinity(value); }
         private static bool Stamp(double value) { return Finite(value) && value >= 0 && value <= 9007199254740991.0; }
-        private double SampleTime(Frame frame)
+        private double SampleTime(InputFrame frame)
         {
             double arrival = frame.receivedAt * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             if (!features.Contains("input-time")) return arrival;
@@ -62,7 +62,7 @@ namespace ControllerPlus
             Player player;
             if (hasRoster && (!roster.TryGetValue(frame.playerId, out player) || !player.Connected)) return;
             var motion = new MotionState(tilt, frame.motion.receiving); motions[frame.playerId] = motion;
-            if (roster.TryGetValue(frame.playerId, out player)) roster[frame.playerId] = new Player(player.Id, player.Name, player.Connected, motion);
+            if (roster.TryGetValue(frame.playerId, out player)) roster[frame.playerId] = player.With(motion, player.Connection);
             Status?.Invoke(frame.playerId, motion);
         }
         private sealed class InputClock
@@ -90,7 +90,15 @@ namespace ControllerPlus
                 while (arrivals.Count > 0 && received - arrivals[0] > 10000) { arrivals.RemoveAt(0); offsets.RemoveAt(0); }
                 arrivals.Add(received); offsets.Add(received - source);
                 if (offsets.Count > 128) { arrivals.RemoveAt(0); offsets.RemoveAt(0); }
-                return Math.Min(received, source + Read().OffsetMs);
+                return Math.Min(received, source + Least());
+            }
+            private double Least() { double least = offsets[0]; for (int i = 1; i < offsets.Count; i++) if (offsets[i] < least) least = offsets[i]; return least; }
+            /// Another stamp of the same phone clock, such as a gesture's own time.
+            internal double Place(double at, double received)
+            {
+                if (offsets.Count == 0) return received;
+                double delta = at % 4294967296.0 - raw; if (delta < -2147483648.0) delta += 4294967296.0; else if (delta > 2147483648.0) delta -= 4294967296.0;
+                double time = source + delta + Least(); return time <= received && received - time <= 1000 ? time : received;
             }
             internal ClockEstimate Read()
             {
@@ -99,7 +107,7 @@ namespace ControllerPlus
                 return new ClockEstimate(sorted[0], sorted[(int)Math.Ceiling((sorted.Length - 1) * .9)] - sorted[0], sorted.Length);
             }
         }
-        private static string Quote(string value)
+        internal static string Quote(string value)
         {
             var result = new StringBuilder("\"");
             foreach (char c in value) { if (c == '"' || c == '\\') result.Append('\\').Append(c); else if (c < 32) result.Append("\\u").Append(((int)c).ToString("x4")); else result.Append(c); }

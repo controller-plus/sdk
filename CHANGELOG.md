@@ -2,6 +2,18 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.35.0 (24 December 2026)
+
+**Unity games can use the whole phone.** In a Unity game a phone can now be a light gun, a racket, a steering wheel, a flight stick, a keypad, a drawing pad or a private screen. `ControllerPlusView` builds the view and `SetView` sends it to one phone. `MotionReceived` brings every motion reading, and `ControllerPlusAim` turns them into a crosshair on the screen. `Swing`, `Flick`, `RemoteCentred` and `PlayerEvent` bring racket strokes, the keys you named and the lines players draw. Start with [guns, wheels, keypads and private screens](integrations/unity/README.md#guns-wheels-keypads-and-private-screens).
+
+**Phones stay on the quicker connection to a Unity game.** The package compares the direct link with the relay and leaves a link that answers later than the relay, for example behind a hotspot or a VPN. Direct links now also work in players built with Managed Stripping. Before, the build left out the WebRTC adapter and every phone went through the relay.
+
+Call `EndBeforeQuit()` in `OnApplicationQuit`, and every phone knows at once that the game has ended.
+
+**Tilt stays on when a game changes the controller.** On the phone's browser page, a player who allowed motion once keeps it when your game turns a Remote into a wheel or a flight stick. The wheel stays straight until the phone is held level, and the flight stick counts from the way the player first holds it. A player who turned tilt off keeps it off. See [tilt readiness](docs/input-api.md#tilt-readiness).
+
+When a game closes its room, the phone reads GAME CLOSED. Before, it read GAME NOT RESPONDING.
+
 ## 0.34.7 (24 December 2026)
 
 The QR code of the [developer host sample](examples/developer-host/server.mjs) opens on phones even when WSL, Docker, a virtual machine or a VPN is installed. It names your Wi-Fi or Ethernet address first. Before, it could name a network no phone reaches.

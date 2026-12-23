@@ -169,7 +169,7 @@ test('the shared table covers every browser code with one meaning and maps termi
   for(const code of Object.keys(STATUS_CODES))assert.equal((text.match(new RegExp('\\*\\*'+code+'\\*\\* \\|','g'))||[]).length,1,code+' appears exactly once');
   for(const [error,c]of finals)assert.equal(statusForError(error),c);
   assert.match(STATUS_CODES.N6[0],/Connecting/);assert.match(STATUS_CODES.G2[0],/Game not responding/);
-  assert.equal(statusForClose(4003,'Removed'),'J2');assert.equal(statusForClose(4003),'S3');assert.equal(statusForClose(4004),'J4');assert.equal(statusForClose(4005),'J6');
+  assert.equal(statusForClose(4003,'Removed'),'J2');assert.equal(statusForClose(4003,'Session ended'),'J4');assert.equal(statusForClose(4003),'S3');assert.equal(statusForClose(4004),'J4');assert.equal(statusForClose(4005),'J6');
 });
 
 test('every notice word and the full DISCONNECT ink fit their measured LCD and label boxes',browser,async t=>{

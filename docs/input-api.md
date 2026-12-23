@@ -171,6 +171,8 @@ host.on('status', ({ playerId, motion }) => {
 
 `on` means enabled; `receiving` means samples are arriving now. They answer different questions. Before a report arrives, show an unknown state rather than assuming tilt is off. Clear cached guidance on leave/resume and keep touch steering available. The latest report is `host.players.get(id).motion`; RelayRoom emits the same motion fields. See [motion negotiation](protocol.md#motion-state-and-view-results).
 
+In a browser, a player allows motion once. When your game then changes the controller in their hands, for example from a Remote to a wheel, tilt stays on. The wheel stays straight until the phone is held about level. The flight stick also waits until the phone rests in a flying hold, and that hold becomes level. A player who turned tilt off keeps it off.
+
 ## Errors and reconnects
 
 Invalid arrays/ranges produce `invalid_axes` or `invalid_buttons`; motion errors produce `invalid_motion`. Fix serialization at the sender rather than clamping untrusted data after it has affected the simulation. Relay binary stale input releases after about 1.2 seconds plus its sweep interval; the direct host uses one second plus its sweep. Always clear on explicit leave/host loss too.

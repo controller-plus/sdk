@@ -121,6 +121,7 @@ let session = null,
   scanFrame = null,
   tilt = false,
   tiltValue = 0,
+  motionWanted = false,
   selectedDial = 0;
 const capabilities = [
   "input.touch",
@@ -142,7 +143,7 @@ const node = (tag, className, text) => {
 // Status messages go to the screen-reader line and, briefly, onto the pad's LCD.
 let lcdTimer = 0;
 function controllerStatus() {
-  return { ...padStatus, onNoticePage: page => statusUI.noticePage(page), hostMissing: hostPresent === false || !!terminalCode,
+  return { ...padStatus, onNoticePage: page => statusUI.noticePage(page), hostMissing: hostPresent === false || !!terminalCode, ended: terminalCode,
     ...(hostPresent === false ? { route: "WAITING FOR GAME", connected: false, link: "lost", quality: 0 } : {}) };
 }
 function updatePadStatus(values = {}) {
@@ -404,6 +405,9 @@ $("motion-retry").onclick = () => {
   applyTurn();
   remote?.toggleMotion({ retry: true });
 };
+// Motion that the player allowed stays on when a game changes the controller in their hands: a wheel that
+// asks again in the middle of a race costs the corner. Whoever turned it off keeps it off.
+function onMotionChoice(on) { motionWanted = on; }
 function showRemote() {
   $("remote").hidden = false;
   // Release a fullscreen lock inherited from the gamepad when entering Remote.
@@ -411,7 +415,7 @@ function showRemote() {
   if (!remote) remote = createRemote({ element: $("remote"), read: key => storeRead("localStorage", key), labelSet: activeLabels,
     onChange: (next, timing) => { if (controlMode !== "remote" || !["gamepad","remote"].includes(latestView?.kind)) return; input.axes = next.axes; input.buttons = next.buttons; if (next.motion) input.motion = next.motion; else delete input.motion; sendInput(false,timing); },
     onEvent: (event,payload) => { if (session?.ready && hostPresent !== false && !waitingForController) sendControllerEvent(event,payload); },
-    onMotion: motion => { if (controlMode === "remote") publishMotion(motion); },
+    onMotion: motion => { if (controlMode === "remote") publishMotion(motion); }, onMotionChoice,
     onStatus: code => { if (controlMode === "remote") statusUI.show(code,"","motion"); },
     onDisconnect: leaveFromControl,
     onMenu: () => $("settings-button").click(), onDetails: () => statusUI.open(), onMotionHelp: () => statusUI.open("motion"), onPress: kind => pressFeedback.press(kind), onCentre: () => pressFeedback.tap("small"),
@@ -420,6 +424,7 @@ function showRemote() {
   remote.setTheme(mixTheme(looks.look),animation);
   remote.setVisible(true);
   remote.setView(latestView); remote.setStatus(controllerStatus());
+  if (motionWanted && !remote.enabled) remote.toggleMotion({ enabled: true, allowed: true });
   remote.setPaused($("options").open || $("connection-sheet").open || !$("entry").hidden || document.hidden);
   syncRemoteSettings();
   reportSettings();
@@ -453,12 +458,13 @@ function surfaceInput({ axes, buttons }, timing) {
 function showSurface() {
   $("surface").hidden = false;
   if (!surface) {
-    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveFromControl(); }, insets: safeAreaReader() });
+    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveFromControl(); }, insets: safeAreaReader() });
     // A wheel or flight surface made while the page is already turned (portrait) starts turned too:
     // applyTurn only reaches renderers when the angle changes (playtest QA2-02).
     surface.setTurn(turn);
   }
   else if (surface.mode !== controlMode) surface.setMode(controlMode);
+  if (motionWanted) surface.keepTilt();
   surface.setView(latestView);
   surface.setStatus({...controllerStatus(), attract: !session?.ready});
   surface.setPaused($("options").open || !$("entry").hidden);
@@ -1660,7 +1666,7 @@ $("motion-button").addEventListener("click", async () => {
       for(const api of [globalThis.DeviceOrientationEvent,globalThis.DeviceMotionEvent])if(typeof api?.requestPermission==="function"&&(await api.requestPermission())!=="granted")throw new Error();
       motionPermission=null;
     }
-    tilt=!tilt;motionReceiving=false;clearTimeout(motionWatchdog);
+    tilt=!tilt;onMotionChoice(tilt);motionReceiving=false;clearTimeout(motionWatchdog);
     tiltValue = 0; gravitySign=0; lastPoseAt=-Infinity;
     if(!tilt){input.axes[0]=0;delete input.motion;sendInput(true);}
   } catch {

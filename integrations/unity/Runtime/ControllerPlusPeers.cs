@@ -16,6 +16,13 @@ namespace ControllerPlus
         bool SendInput(byte[] bytes);
     }
 
+    /// Optional for a transport: how long the network route of its link takes now, there and back in
+    /// milliseconds, or null when unknown. Called on the main thread, answered there within a moment.
+    public interface IControllerPlusPeerRoute
+    {
+        void Route(Action<int?> found);
+    }
+
     public sealed partial class ControllerPlusInput
     {
         public delegate IControllerPlusPeer CreatePeer(ControllerPlusInput game,
@@ -67,13 +74,15 @@ namespace ControllerPlus
             internal bool usingPeer;
             internal PeerPath live,pending;
             internal double lastOffer=-10;
+            internal int? relay;
         }
         private sealed class PeerPath
         {
             internal string player,id;
             internal int epoch;
             internal IControllerPlusPeer pipe;
-            internal bool handoff,probed,drained,ended;
+            internal bool handoff,probed,drained,ended,asking,waiting;
+            internal int slow;
             internal double deadline,lastHeard;
             internal int? ping;
             internal int candidates;
@@ -174,8 +183,8 @@ namespace ControllerPlus
                 try { m=JsonUtility.FromJson<Marker>(Encoding.UTF8.GetString(bytes)); } catch (ArgumentException) { return; }
                 if (m==null) return;
                 if (m.type=="path-probe" && tr.pending==link) {
-                    link.handoff=true;
-                    link.probed=link.pipe.SendControl("{\"type\":\"path-ready\"}");
+                    link.handoff=link.waiting=true;
+                    Judge(link);
                 } else if (m.type=="path-drain" && tr.live==link) Drained(tr.pending,m.link);
                 else if (m.type=="path-active" && link.drained) Promote(link,tr);
                 return;
@@ -184,17 +193,77 @@ namespace ControllerPlus
                 link.pipe.SendInput(new byte[]{3,bytes[1],bytes[2]});
                 int rtt=bytes[3]|bytes[4]<<8;
                 link.lastHeard=OutputNow; link.ping=rtt==65535 ? (int?)null : rtt;
+                // The phone's figure holds one picture of the game and one of the phone as well.
+                if (tr.live==link) { if (Slower(tr,link.ping-20)) Judge(link); else link.slow=0; }
                 return;
             }
-            if (paused || !link.pipe.Open || !TryPeerInput(bytes,link.player,out Frame input)) return;
+            if (paused || !link.pipe.Open || !arriving.Decode(bytes,features.Contains("input-time"))) return;
+            arriving.playerId=link.player; arriving.receivedAt=System.Diagnostics.Stopwatch.GetTimestamp();
             if (tr.pending==link && !link.handoff) Promote(link,tr);
             if (tr.live!=link) return;
             link.lastHeard=OutputNow;
-            Apply(input,true);
+            Apply(arriving,true);
+        }
+        // A direct link is worth having only while it is not slower than the way through the relay.
+        // Behind a phone's hotspot, a VPN or a strict firewall it can lead out of the house and back,
+        // several times slower than the relay. A phone cannot see that: it knows its own half of the
+        // relay's way only. Both halves are known here.
+        private const int RouteMargin=15;
+        private double relayAsked,relayNext;
+        private int? relayOwn;
+        private bool Slower(PeerTrack tr,int? ms)
+        {
+            if (ms==null) return false;
+            return tr.relay==null ? ms>250 : ms>tr.relay+(relayOwn??tr.relay)+RouteMargin;
+        }
+        private void Judge(PeerPath link)
+        {
+            if (link.asking) return;
+            var route=link.pipe as IControllerPlusPeerRoute;
+            if (route==null) { Judged(link,null); return; }
+            link.asking=true;
+            route.Route(ms=>{ link.asking=false; if (Owns(link)) Judged(link,ms); });
+        }
+        private void Judged(PeerPath link,int? ms)
+        {
+            var tr=tracks[link.player];
+            bool slower=Slower(tr,ms);
+            if (tr.pending==link) {
+                if (!link.waiting) return;
+                link.waiting=false;
+                // Without an answer the phone keeps the relay and offers a fresh link later.
+                if (!slower) link.probed=link.pipe.SendControl("{\"type\":\"path-ready\"}");
+                return;
+            }
+            if (tr.live!=link) return;
+            link.slow=slower ? link.slow+1 : 0;
+            if (link.slow<2) return;
+            SendSignal(link,"{\"bye\":true}");
+            link.ended=true;
+        }
+        // The game's own half of the relay's way, asked for only while a phone has or tries a direct link.
+        private void AskRelay()
+        {
+            if (!ready || OutputNow<relayNext) return;
+            bool any=false;
+            foreach (var tr in tracks.Values) if (tr.live!=null || tr.pending!=null) { any=true; break; }
+            if (!any) return;
+            relayAsked=OutputNow; relayNext=relayAsked+(relayOwn==null ? 2 : 10);
+            Enqueue("{\"v\":1,\"type\":\"ping\",\"at\":"+relayAsked.ToString("R",System.Globalization.CultureInfo.InvariantCulture)+"}",true);
+        }
+        private void RelayAnswered(double at,double heard)
+        {
+            if (at!=relayAsked) return;
+            int ms=(int)Math.Round((heard-at)*1000);
+            relayOwn=relayOwn==null ? ms : (int)Math.Round(relayOwn.Value*.7+ms*.3);
+        }
+        private void PhoneToRelay(string id,PhoneConnection connection)
+        {
+            if (EnablePeerInput && connection!=null && connection.Route=="relay" && connection.PingMs!=null) Track(id).relay=connection.PingMs;
         }
         // The session has one 16-bit input sequence across peer and socket. Repeats
         // refresh liveness, but must not fire a second press or rewind the stick.
-        private bool AcceptSequence(Frame f,Phone phone,bool peer)
+        private bool AcceptSequence(InputFrame f,Phone phone,bool peer)
         {
             var tr=Track(f.playerId);
             if (f.wire==1 && !double.IsNaN(f.seq)) {
@@ -211,36 +280,6 @@ namespace ControllerPlus
             tr.usingPeer=peer;
             return true;
         }
-        private bool TryPeerInput(byte[] b,string player,out Frame frame)
-        {
-            frame=null;
-            if (b.Length<6 || b[0]!=1 || (b[3]&192)!=0) return false;
-            int flags=b[3];
-            bool timed=(flags&32)!=0;
-            if (timed && !features.Contains("input-time")) return false;
-            int length=6+((flags&1)!=0?4:0)+((flags&2)!=0?2:0)+((flags&4)!=0?6:0)+
-                ((flags&8)!=0?6:0)+((flags&16)!=0?8:0)+(timed?4:0);
-            if (b.Length!=length) return false;
-            var controls=new Controls { axes=new float[4],buttons=new float[16] };
-            int mask=b[4]|b[5]<<8, offset=6;
-            for(int i=0;i<16;i++) controls.buttons[i]=(mask>>i)&1;
-            if ((flags&1)!=0) for(int i=0;i<4;i++) {
-                int value=unchecked((sbyte)b[offset++]);
-                if (value==-128) return false;
-                controls.axes[i]=value/127f;
-            }
-            if ((flags&2)!=0) {controls.buttons[6]=b[offset++]/255f;controls.buttons[7]=b[offset++]/255f;}
-            int motionEnd=length-(timed?4:0);
-            for(;offset<motionEnd;offset+=2) {
-                int value=unchecked((short)(b[offset]|b[offset+1]<<8));
-                int limit=(flags&16)!=0 && offset>=motionEnd-8 ? 32767 : 32700;
-                if (Math.Abs(value)>limit) return false;
-            }
-            frame=new Frame {v=1, type="device-input",playerId=player,wire=1,seq=b[1]|b[2]<<8,input=controls,
-                receivedAt=System.Diagnostics.Stopwatch.GetTimestamp()};
-            if (timed) frame.at=(uint)(b[offset]|b[offset+1]<<8|b[offset+2]<<16|b[offset+3]<<24);
-            return true;
-        }
         private bool TryPeerFeedback(string player,string json)
         {
             return HasPeerInput(player) && tracks[player].live.pipe.SendControl(json);
@@ -254,6 +293,7 @@ namespace ControllerPlus
         }
         private void TickPeers()
         {
+            AskRelay();
             retire.Clear();
             foreach (var pair in tracks) {
                 var tr=pair.Value;

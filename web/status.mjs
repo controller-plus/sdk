@@ -73,6 +73,8 @@ export function statusForError(code) {
 }
 export function statusForClose(code, reason = "") {
   if (reason === "Removed") return "J2";
+  // The game said goodbye and took its room along. Any other 4003 is a code that no longer works.
+  if (code === 4003 && reason === "Session ended") return "J4";
   return ({4001:"J6",4005:"J6",4003:"S3",4004:"J4",1009:"V1"})[code] || null;
 }
 /** Defense in depth for user-supplied names/notices. Logs never receive raw frames/URLs. */

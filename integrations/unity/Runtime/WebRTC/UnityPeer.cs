@@ -5,10 +5,13 @@ using System.Collections.Generic;
 using Unity.WebRTC;
 using UnityEngine;
 
+// Nothing in a game refers to this assembly, it registers itself. Without this line, code stripping leaves it out of the build and every phone falls back to the relay.
+[assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+
 namespace ControllerPlus
 {
     // Optional desktop adapter. No media tracks, camera or microphone permissions.
-    internal sealed class UnityPeer : IControllerPlusPeer
+    internal sealed class UnityPeer : IControllerPlusPeer, IControllerPlusPeerRoute
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register()
@@ -96,6 +99,29 @@ namespace ControllerPlus
         {
             try { using(var c=new RTCIceCandidate(value)) pc.AddIceCandidate(c); }
             catch (Exception) { /* Other ICE candidates can still establish the connection. */ }
+        }
+        // WebRTC times its own checks of the route. No message of ours, no picture of the game is in it.
+        public void Route(Action<int?> found)
+        {
+            if (disposed || !game.isActiveAndEnabled) { found(null); return; }
+            game.StartCoroutine(Ask(found));
+        }
+        private IEnumerator Ask(Action<int?> found)
+        {
+            RTCStatsReportAsyncOperation asked;
+            try { asked=pc.GetStats(); } catch (Exception) { asked=null; }
+            if (asked==null) { found(null);yield break; }
+            yield return asked;
+            int? ms=null;
+            if (!disposed && !asked.IsError) using (var report=asked.Value) {
+                string chosen=null; RTCStats pair;
+                foreach (var one in report.Stats.Values)
+                    if (one is RTCTransportStats transport && !string.IsNullOrEmpty(transport.selectedCandidatePairId)) chosen=transport.selectedCandidatePairId;
+                if (chosen!=null && report.Stats.TryGetValue(chosen,out pair) && pair is RTCIceCandidatePairStats route && route.responsesReceived>0)
+                    ms= // 0 is an answer too: less than a millisecond, in the same room
+                        (int)Math.Round(route.currentRoundTripTime*1000);
+            }
+            found(ms);
         }
         public bool SendControl(string json)
         {
