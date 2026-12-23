@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.34.7 (24 December 2026)
+
+The QR code of the [developer host sample](examples/developer-host/server.mjs) opens on phones even when WSL, Docker, a virtual machine or a VPN is installed. It names your Wi-Fi or Ethernet address first. Before, it could name a network no phone reaches.
+
 ## 0.34.6 (23 December 2026)
 
 Phones stay connected while a C#, Python, C, C++ or Lua game loads a level, as they already do in Unity and Unreal. Before, a game that read nothing for about two seconds while four players moved their sticks dropped every phone for a moment. Messages now wait until the game reads again, up to 4 MB, which is over a minute of four players moving their sticks. A press made more than a second before the game reads it is not counted, so taps on a loading screen do nothing in the next level. The Java package keeps more events waiting: `maxQueuedEvents` is 16384 unless you set it.

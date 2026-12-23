@@ -6,7 +6,10 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {ControllerHost,serveControllerAssets} from '../../adapters/node-host.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),port=Number(process.env.PORT||4340);
-const interfaces=Object.entries(os.networkInterfaces()).sort(([a],[b])=>a==='en0'?-1:b==='en0'?1:0).flatMap(([,entries])=>entries||[]);
+// Phones reach this computer over its Wi-Fi or Ethernet. The networks of a VPN, WSL or a virtual machine come last.
+const virtual=/^(bridge|utun|vmnet|vboxnet|docker|podman|veth|br-|virbr|tailscale|zt|zerotier|ham\d|hamachi|radmin|wg|wireguard|openvpn|tun|tap|llw|awdl|vEthernet|VirtualBox|VMware|Hyper-V)/i,home=/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./;
+const rank=(name,address)=>(virtual.test(name)?4:0)+(home.test(address)?0:2)+(name==='en0'?0:1);
+const interfaces=Object.entries(os.networkInterfaces()).flatMap(([name,entries])=>(entries||[]).map(a=>({...a,rank:rank(name,a.address)}))).sort((a,b)=>a.rank-b.rank);
 const lan=interfaces.find(a=>a.family==='IPv4'&&!a.internal&&!a.address.startsWith('169.254.'))?.address||'127.0.0.1';
 const origin=process.env.PUBLIC_ORIGIN||`http://${lan}:${port}`,ownIPs=new Set(['127.0.0.1','::1',...interfaces.map(a=>a.address)]);
 const server=http.createServer(async(req,res)=>{

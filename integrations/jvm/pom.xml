@@ -7,7 +7,7 @@
 
   <groupId>plus.controller</groupId>
   <artifactId>controller-plus-host</artifactId>
-  <version>0.34.6</version>
+  <version>0.34.7</version>
   <packaging>jar</packaging>
   <name>Controller+ host client for the JVM</name>
   <description>Phones as game controllers for Java games: seats by stable player id, counted presses, private views and feedback.</description>
