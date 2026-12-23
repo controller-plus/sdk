@@ -154,8 +154,12 @@ test('Remote v2 motion glass and physical keys fit the requested portrait and la
           }
           return true;
         })()`);
+        // Continue rotating between pages. The live sensor check correctly
+        // drops history when the gyro turns but the orientation stays frozen.
+        const turnStart=await phone.now();
         for(const page of ['pose','gyro','accel']) {
-          await motion(phone,{alpha:38,beta:28,gamma:-18},[1.4,-.8,.5],[.2,-.4,.7]);
+          const degrees=Math.min(1,(await phone.now()-turnStart)/1000)*180/Math.PI;
+          await motion(phone,{alpha:38+.5*degrees,beta:28+1.4*degrees,gamma:-18-.8*degrees},[1.4,-.8,.5],[.2,-.4,.7]);
           await settle(phone);
           const g=await phone.evaluate(`(()=>{
             const root=document.querySelector('.remote'),glass=root.querySelector('.remote-aim'),r=glass.getBoundingClientRect();

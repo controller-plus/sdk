@@ -14,9 +14,9 @@ const find = (id, text, options) => keys(id, options).find((key) => key.kind ===
 const letters = (id) => new Set(["letters", "symbols"].flatMap((page) => keys(id, { charset: "letters", page }))
   .filter((key) => key.kind === "char").flatMap((key) => [key.text, ...(key.alt || [])]));
 
-test("the module exports exactly the requested API and all 65 layouts", () => {
+test("the module exports exactly the requested API and all 90 layouts", () => {
   assert.deepEqual(Object.keys(keyboards).sort(), ["LAYOUTS", "applyKey", "keyRows", "layoutFor", "textOf"].sort());
-  const expected = "en tr de fr es pt it nl sv no da fi pl cs sk hu ro hr sl sr-Latn lt lv et is ga cy mt vi id ms tl sw ha yo az uz-Latn ru uk be bg sr mk kk ky mn el he ar fa ur hy ka hi bn ta te mr gu pa kn ml th ko ja zh".split(" ");
+  const expected = "en tr de fr es pt it nl sv no da fi pl cs sk hu ro hr sl sr-Latn lt lv et is ga cy mt vi id ms tl sw ha yo az uz-Latn en-dvorak en-colemak en-workman en-qwertz en-azerty tr-x-f fr-CA de-CH cs-qwerty sk-qwerty af ca eu gl bs sq eo fo mi ku lb gd br ru uk be bg sr mk kk ky mn el he ar fa ur hy ka hi mr ne or bn ta te gu pa kn ml th ko ja zh".split(" ");
   assert.deepEqual(LAYOUTS.map(({ id }) => id).sort(), expected.sort());
   assert.equal(new Set(LAYOUTS.map(({ id }) => id)).size, LAYOUTS.length);
   assert(Object.isFrozen(LAYOUTS));
@@ -122,7 +122,8 @@ test("text symbols include numbers and punctuation; letters mode excludes the sy
 
 test("language resolution handles regions, script precedence, aliases, extensions and fallback", () => {
   const examples = [
-    ["en-US", "en"], ["en-dvorak", "en"], ["pt-BR", "pt"], ["pt-PT", "pt"], ["tr-TR", "tr"],
+    ["en-US", "en"], ["en-dvorak", "en-dvorak"], ["en-unknown", "en"], ["tr-x-f", "tr-x-f"], ["fr-CA", "fr-CA"], ["fr-Latn-CA", "fr-CA"], ["fr-Arab-CA", "en"],
+    ["de-CH-u-ca-iso8601", "de-CH"], ["de-x-CH", "de"], ["yue-HK", "zh"], ["mo-MD", "ro"], ["or-IN", "or"], ["ne-NP", "ne"], ["pt-BR", "pt"], ["pt-PT", "pt"], ["tr-TR", "tr"],
     ["sr", "sr"], ["sr-RS", "sr"], ["sr-Latn", "sr-Latn"], ["SR-lATN-rs", "sr-Latn"], ["sr-Cyrl-BA", "sr"],
     ["uz", "uz-Latn"], ["uz-Latn-UZ", "uz-Latn"], ["uz-Cyrl-UZ", "en"], ["az-Arab", "en"],
     ["zh-Hant", "zh"], ["zh-Hans-CN", "zh"], ["zh-TW", "zh"], ["zh-Latn", "zh"],
@@ -333,4 +334,22 @@ test("without Intl.Segmenter, editing uses the documented code-point fallback", 
     assert.equal(textOf(applyKey({text: ''}, {kind:'char', text: emoji}, {maxLength: 2})), emoji);
   `;
   execFileSync(process.execPath, ["--input-type=module", "-e", script], { timeout: 10000, stdio: "pipe" });
+});
+
+test("desktop layout choices keep their letters, diacritics and writing direction", () => {
+  const ids = "en af ar az bg bn ca cs da de el es-419 es et fa fi fil fr-CA fr gu he hi hr hu id it ja kk kn ko lt lv ml mr ms nb ne nl or pa pl pt-BR pt-PT ro ru sk sl sr sv sw ta te th tr uk ur uz vi zh-Hans zh-Hant-HK zh-Hant".split(" ");
+  for (const tag of ids) if (tag !== "en") assert.notEqual(layoutFor(tag), "en", tag);
+  for (const id of ["en-dvorak", "en-colemak", "en-workman", "en-qwertz", "en-azerty"]) {
+    const alphabet = keys(id, {charset:"letters"}).filter(k => k.kind === "char").map(k => k.text);
+    assert.equal(alphabet.sort().join(""), "abcdefghijklmnopqrstuvwxyz");
+  }
+  for (const [id, chars] of [["ca","çà·ï"], ["af","ëïê"], ["ne","खकष"], ["or","କରଳ"]]) {
+    for (const c of chars) assert.ok(letters(id).has(c), c);
+  }
+  const f = keys("tr-x-f", {charset:"letters",shift:true}).map(k => k.text);
+  assert.ok(f.includes("İ") && f.includes("I"));
+  for (const sample of ["କା","କ୍ଷ", "कि","के"]) {
+    const state = Array.from(sample).reduce((s,text) => applyKey(s,{kind:"char",text}),{text:""});
+    assert.equal(textOf(state).normalize(), sample.normalize());
+  }
 });

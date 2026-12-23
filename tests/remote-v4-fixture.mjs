@@ -36,10 +36,11 @@ window.face={
     return true;
   },
   sample(){
-    dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:0,gamma:0}));
     const base=performance.now()-4000;
     for(let n=0;n<=80;n++){
       const t=n/20,k=180/Math.PI;
+      // Integrate the same test rotation rates for the orientation sensor.
+      dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:(1-Math.cos(t*4))*k/4,beta:(1-Math.cos(t*2))*k/2,gamma:Math.sin(t*3)*k/3}));
       const e=new DeviceMotionEvent('devicemotion',{rotationRate:{beta:Math.sin(t*2)*k,gamma:Math.cos(t*3)*k,alpha:Math.sin(t*4)*k},
         acceleration:{x:Math.sin(t*3)*.2*9.80665,y:Math.cos(t*2)*.3*9.80665,z:Math.sin(t*4)*.4*9.80665}});
       Object.defineProperty(e,'timeStamp',{value:base+n*50});dispatchEvent(e);

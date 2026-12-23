@@ -99,20 +99,40 @@ for (const timed of [false, true]) {
     assert.deepEqual(f.saved().motion, cleared, "a successful motion retry must be remembered");
   });
 
-  test(`JSON motion retry uses its saved state while a clear is coalescing (input-time ${timed})`, t => {
+  test(`JSON motion retry uses its saved state while a newer sample is coalescing (input-time ${timed})`, t => {
     const f = fixture(t, timed);
     f.session.pacer.configure({ minIntervalMs: 100, repeatsMs: [], refreshMs: 400 });
     f.transport.bufferedAmount = 262144;
     f.session.input(moving());
     f.tick(10);
-    const next = NEUTRAL(); next.axes[0] = 0.5;
+    const next = moving(3); next.axes[0] = 0.5;
     f.session.input(next);
     f.transport.bufferedAmount = 0;
     f.tick(50);
     assert.deepEqual(f.saved().motion, moving().motion, "the retry still carries the earlier motion");
     f.tick(100);
     assert.ok(f.saved().axes[0] > 0.49, "the coalesced input follows the retry");
+    assert.deepEqual(f.saved().motion, next.motion);
+    f.session.input(NEUTRAL());
     assert.deepEqual(f.saved().motion, cleared, "delivery bookkeeping follows the retried packet, not the desired state");
+  });
+
+  test('a stop supersedes undelivered JSON motion before the next retry (input-time '+timed+')', t => {
+    const f = fixture(t, timed);
+    f.session.pacer.configure({ minIntervalMs: 100, repeatsMs: [], refreshMs: 400 });
+    f.transport.bufferedAmount = 262144;
+    f.session.input(moving());
+    f.tick(10);
+    const stopped = NEUTRAL(); stopped.axes[0] = 0.5;
+    f.session.input(stopped);
+    f.transport.bufferedAmount = 0;
+    f.tick(50);
+    assert.equal(f.transport.sent.length, 0, "a stop cancels the stalled packet's pending retry");
+    f.tick(60);
+    assert.ok(f.saved().axes[0] > 0.49, "the stop retries after 50 ms without waiting for the analog interval");
+    f.tick(500);
+    assert.ok(f.transport.sent.length > 0 && f.transport.sent.every(frame => frame.motion === undefined),
+      "a queued or refreshed frame never starts motion that the host did not receive");
   });
 
   test(`resumed JSON motion supersedes a rejected clear (input-time ${timed})`, t => {

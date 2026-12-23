@@ -9,6 +9,7 @@ import {findChrome,withControllerTest,waitFor} from '../testing/index.mjs';
 import * as arena from '../examples/games/arena.mjs';
 import * as vault from '../examples/games/heist.mjs';
 import {orbitPatrol} from './demo-games-orbit-pilot.mjs';
+import {touchStickVector} from '../web/gamepad-layout.mjs';
 
 const captures=process.env.DEMO_GAMES_ARENA_CAPTURES;
 const pageHTML=`<!doctype html><html><meta charset="utf-8"><title>Controller+ demo games</title>
@@ -87,7 +88,11 @@ test('Orbit Crew and Signal Vault: full matches, real phone touches, feedback, f
    for(const [phone,seat,angle] of [[first,a,0],[second,b,Math.PI]]){
     const input=orbitPatrol(g,seat.playerId,{ahead:.35,angle,shield:false}),length=Math.max(1,Math.hypot(...input.axes.slice(0,2)));
     const [x,y]=input.axes.slice(0,2).map(value=>value/length);await phone.stick(x,y,'stick.left');
-    await waitFor(()=>Math.abs(app.controller.inputs[seat.playerId]?.axes[0]-x)<.04&&Math.abs(app.controller.inputs[seat.playerId]?.axes[1]-y)<.04);
+    // phone.stick moves the finger by a fraction of the well. The ship gets the
+    // curved axis value, independently checked at fixed points in touch-stick.test.
+    const [axisX,axisY]=touchStickVector([x,y],[0,0],1);
+    await waitFor(()=>Math.abs(app.controller.inputs[seat.playerId]?.axes[0]-axisX)<.04&&Math.abs(app.controller.inputs[seat.playerId]?.axes[1]-axisY)<.04,
+      {message:'Stick did not reach the game for '+seat.playerId+' at step '+i});
    }
    await app.advance(.4);
    if(g.public.wave===2&&!waveCapture){

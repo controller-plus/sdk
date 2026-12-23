@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.33.0 (23 December 2026)
+
+The keyboard now provides 90 layouts, including Afrikaans, Catalan, Nepali and Odia, Turkish F and alternative English arrangements. A change of layout on an existing surface keeps its draft and releases the previous keys. See the [keyboard reference](docs/sdk-keyboards.md).
+
 ## 0.32.1 (23 December 2026)
 
 The Unity guide and package README link to the Unity archive for this release. The direct connection and retry behavior is unchanged.

@@ -26,8 +26,9 @@ async function enable(p) {
   await p.evaluate("(()=>{DeviceOrientationEvent.requestPermission=()=>Promise.resolve('granted');DeviceMotionEvent.requestPermission=()=>Promise.resolve('granted');return true;})()");
   await p.tap('remote.motion');await settle(p);
 }
-async function sample(p, sharedCapture = false) {
-  await p.orientation({alpha:0,beta:0,gamma:0});
+async function sample(p, sharedCapture = false, offset = 0) {
+  // A live turn must change the pose too, or the sensor is considered frozen.
+  await p.orientation({alpha:offset*4,beta:offset*12,gamma:-offset*6});
   const gyro=sharedCapture?[Math.sin(8),Math.cos(12),Math.sin(16)].map(v=>v*180/Math.PI):[90,-45,0];
   const accel=sharedCapture?[Math.sin(12)*.2,Math.cos(8)*.3,Math.sin(16)*.4].map(v=>v*9.80665):[2.4516625,-4.903325,0];
   await p.deviceMotion({rotationRate:{beta:gyro[0],gamma:gyro[1],alpha:gyro[2]},acceleration:{x:accel[0],y:accel[1],z:accel[2]}});
@@ -178,13 +179,15 @@ test('F3: six sizes preserve the full status, deck clearance, large keys, both h
           if(mode==='live'&&captures){
             await waitFor(async()=>await p.now()>=4000,{timeoutMs:4500});
             await p.evaluate(`(()=>{
-              const base=performance.now()-4000;controllerPlusTest.orientation({alpha:0,beta:0,gamma:0});
-              for(let n=0;n<=500;n++){const t=n/125,k=180/Math.PI;controllerPlusTest.motion({t:base+n*8,rotationRate:{beta:Math.sin(t*2)*k,gamma:Math.cos(t*3)*k,alpha:Math.sin(t*4)*k},acceleration:{x:Math.sin(t*3)*.2*9.80665,y:Math.cos(t*2)*.3*9.80665,z:Math.sin(t*4)*.4*9.80665}});}
+              const base=performance.now()-4000;
+              for(let n=0;n<=500;n++){const t=n/125,k=180/Math.PI;
+                controllerPlusTest.orientation({alpha:(1-Math.cos(t*4))*k/4,beta:(1-Math.cos(t*2))*k/2,gamma:Math.sin(t*3)*k/3});
+                controllerPlusTest.motion({t:base+n*8,rotationRate:{beta:Math.sin(t*2)*k,gamma:Math.cos(t*3)*k,alpha:Math.sin(t*4)*k},acceleration:{x:Math.sin(t*3)*.2*9.80665,y:Math.cos(t*2)*.3*9.80665,z:Math.sin(t*4)*.4*9.80665}});}
               return true;
             })()`);
           }
           for(const page of ['pose','gyro','accel']){
-            if(mode==='live')await sample(p,!!captures);
+            if(mode==='live')await sample(p,!!captures,['pose','gyro','accel'].indexOf(page)+1);
             await settle(p);
             const label=id+'-'+mode+'-'+page;
             assert.equal(await p.evaluate("document.querySelector('.remote-aim').dataset.page"),page,label);

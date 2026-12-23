@@ -93,7 +93,7 @@ test("value tracks and slide reach throttle and pedal values with other fingers 
           assert.ok([...control.track.start, ...control.track.end].every(Number.isFinite));
           await phone.press("face.south");
           if (mode === "flight") await phone.stick(.6, -.4);
-          for (const value of mode === "flight" ? [0, .5, .82, 1, 0] : [.35, .5, .82, 1]) {
+          for (const value of mode === "flight" ? [0, .5, .82, 1, 0] : [.1, .35, .5, .82, 1]) {
             await phone.slide(id, value);
             await waitFor(() => {
               const input = inputs.get(seat.playerId);
@@ -102,7 +102,10 @@ test("value tracks and slide reach throttle and pedal values with other fingers 
             }, { timeoutMs: 1500, message: `${mode} ${turn} ${orientation} ${id} value ${value} with FIRE/stick held` });
           }
           if (mode === "wheel") {
-            await assert.rejects(phone.slide(id, .1), /range|between/i);
+            // The current pedals reach zero without lifting the finger.
+            assert.deepEqual([control.track.min, control.track.max], [0, 1]);
+            await assert.rejects(phone.slide(id, -.01), /range|between/i);
+            await assert.rejects(phone.slide(id, 1.01), /range|between/i);
             await phone.slide(id, 0);
             await waitFor(() => inputs.get(seat.playerId)?.buttons[id === "trigger.left" ? 6 : 7] === 0);
             assert.equal(inputs.get(seat.playerId).buttons[0], 1);

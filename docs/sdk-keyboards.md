@@ -2,12 +2,16 @@
 
 Build and edit a drawn keyboard without HTML inputs or a system keyboard. Import from `@controller-plus/sdk/keyboards` or `/sdk/src/keyboards.mjs`. Most games should use the [keyboard surface part](custom-controllers.md#keyboard); these functions support custom renderers.
 
+![Turkish F keyboard drawn by the Controller+ browser renderer. The top row starts with F G Ğ I O.](images/keyboard-turkish-f.png)
+
+Set `language: "tr-x-f"` on a keyboard part for this arrangement. Set `"tr"` for Turkish Q or `"auto"` for the player's preferred keyboard. If you change the layout on the same screen, a draft stays in the text field. The player still decides when to send it.
+
 ## Exports
 
 
 | Full signature | Parameters, defaults and return |
 | --- | --- |
-| `LAYOUTS` | Frozen array of 65 frozen metadata records `{ id, name, nativeName, script, direction, needsCandidates? }`. `direction` is `ltr` or `rtl`; Chinese sets `needsCandidates: true`. No row data here. |
+| `LAYOUTS` | Frozen array of 90 frozen metadata records `{ id, name, nativeName, script, direction, needsCandidates? }`. `direction` is `ltr` or `rtl`; Chinese sets `needsCandidates: true`. No row data here. |
 | `layoutFor(language): string` | Resolve a BCP 47-style tag to a layout ID; case-insensitive, underscores accepted. Non-string, malformed or unsupported scripts fall back to `en`. |
 | `keyRows(layoutId = 'en', { charset = 'text', shift = false, page = 'letters' } = {})` | Return `{ id, direction, rows: Key[][], pages: string[] }`. `charset`: `letters`, `text`, `digits`. Page names remain `letters`/`symbols`, even for vowel/kana pages. |
 | `applyKey(state, key, { maxLength = 48 } = {}): TextState` | Return a copied serializable editor state. Enforce a grapheme limit, compose letters and update shift state. Does not mutate input state. |
@@ -20,18 +24,26 @@ Build and edit a drawn keyboard without HTML inputs or a system keyboard. Import
 
 ## Language selection
 
-Exact IDs win, then script-aware language matching. Examples: `tr-TR → tr`, `sr-Latn → sr-Latn`, `sr-Cyrl → sr`, `uz → uz-Latn`, `zh-Hant → zh`. Unsupported requested scripts use English. Aliases: `nb`/`nn → no`, `fil → tl`, `iw → he`, `in → id`, `sh → sr-Latn` without a script override. Extensions/private-use subtags do not override a script.
+Exact IDs win, then script-aware language matching. Examples: `de-CH-u-ca-iso8601 → de-CH`, `fr-Latn-CA → fr-CA`, `tr-TR → tr`, `sr-Latn → sr-Latn`, `sr-Cyrl → sr`, `uz → uz-Latn`, `zh-Hant → zh`. Unsupported requested scripts use English. Aliases: `nb`/`nn → no`, `fil → tl`, `iw → he`, `in → id`, `mo → ro`, `yue → zh`, `sh → sr-Latn` without a script override. Extensions/private-use subtags do not override a script.
 
 
 | Script/group | Layout IDs and languages |
 | --- | --- |
 | Latin | `en` English; `tr` Turkish; `de` German; `fr` French; `es` Spanish; `pt` Portuguese; `it` Italian; `nl` Dutch; `sv` Swedish; `no` Norwegian; `da` Danish; `fi` Finnish; `pl` Polish; `cs` Czech; `sk` Slovak; `hu` Hungarian; `ro` Romanian; `hr` Croatian; `sl` Slovenian; `sr-Latn` Serbian Latin; `lt` Lithuanian; `lv` Latvian; `et` Estonian; `is` Icelandic; `ga` Irish; `cy` Welsh; `mt` Maltese; `vi` Vietnamese; `id` Indonesian; `ms` Malay; `tl` Filipino; `sw` Swahili; `ha` Hausa; `yo` Yoruba; `az` Azerbaijani; `uz-Latn` Uzbek Latin. |
+| More Latin languages | `af` Afrikaans, `ca` Catalan, `eu` Basque, `gl` Galician, `bs` Bosnian, `sq` Albanian, `eo` Esperanto, `fo` Faroese, `mi` Māori, `ku` Kurdish (Latin), `lb` Luxembourgish, `gd` Scottish Gaelic, `br` Breton. |
+| Letter arrangements | `en-dvorak`, `en-colemak`, `en-workman`, `en-qwertz`, `en-azerty`, `tr-x-f` Turkish F, `fr-CA` Canadian French, `de-CH` Swiss German, `cs-qwerty` Czech QWERTY, `sk-qwerty` Slovak QWERTY. |
 | Cyrillic | `ru` Russian; `uk` Ukrainian; `be` Belarusian; `bg` Bulgarian; `sr` Serbian; `mk` Macedonian; `kk` Kazakh; `ky` Kyrgyz; `mn` Mongolian. |
 | Greek, Armenian, Georgian | `el` Greek; `hy` Armenian; `ka` Georgian. |
 | Right to left | `he` Hebrew; `ar` Arabic; `fa` Persian; `ur` Urdu. |
-| Indic | `hi` Hindi; `mr` Marathi; `bn` Bengali; `ta` Tamil; `te` Telugu; `gu` Gujarati; `pa` Punjabi Gurmukhi; `kn` Kannada; `ml` Malayalam. |
+| Indic | `ne` Nepali, `or` Odia, `hi` Hindi; `mr` Marathi; `bn` Bengali; `ta` Tamil; `te` Telugu; `gu` Gujarati; `pa` Punjabi Gurmukhi; `kn` Kannada; `ml` Malayalam. |
 | Other | `th` Thai; `ko` Korean; `ja` Japanese kana; `zh` Chinese pinyin letters. |
 
+
+### A keyboard that follows the phone
+
+Pass `language: "auto"` for the player's preferred layout. To offer a specific layout, select an exact `LAYOUTS` ID. For example, `language: "tr-x-f"` selects Turkish F. Use the display names for menus and keep the IDs in saved configurations. These are letter arrangements on the phone. Punctuation and editing keys use the shared controller layout. No operating system keyboard, permission or key mapping changes.
+
+On a current controller, changing the requested layout on the same surface cancels held keys, finishes any composition and keeps unsent text. Changing the surface ID still starts a new editor. Earlier controllers can fall back to the base language or English. A keyboard with `needsCandidates` supplies phonetic letters only.
 
 ## Pages, case and composition
 

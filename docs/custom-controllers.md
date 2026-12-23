@@ -161,7 +161,7 @@ The host can publish `{ canvas: [{ points, color, width, stroke? }, ...] }`. The
 | `enabled` | true | False disables typing. |
 
 
-There are 65 layout definitions, with Hangul composition, kana pages and Indic signs. Chinese is pinyin letters without Hanzi candidates. The data API's alternate characters are not exposed by every touch renderer. See [Languages and composition](sdk-keyboards.md). The host must validate text independently and should not assume every language can be entered with every client UI.
+There are 90 layout definitions, with Hangul composition, kana pages and Indic signs. Chinese is pinyin letters without Hanzi candidates. The data API's alternate characters are not exposed by every touch renderer. See [Languages and composition](sdk-keyboards.md). The host must validate text independently and should not assume every language can be entered with every client UI.
 
 ![Name and guess entry using a drawn keyboard and LCD slots](assets/surfaces/guess-1440.webp)
 

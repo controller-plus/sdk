@@ -30,6 +30,19 @@ test('replacement, accents and quick-switch cleanup in the painted renderer',{ti
    }
    assert.equal(await page.evaluate(`sent.filter(x=>x[0]==='typing').length`),4);
   });
+  await t.test('a layout change on the same surface preserves the draft and sends no key',async()=>{
+   const result=await page.evaluate(`(()=>{
+     const select=language=>view.show({surface:{v:1,id:'same-board',root:{type:'column',children:[
+       {type:'lcd',entry:true,size:100},{type:'keyboard',charset:'text',language,submit:{event:'save',label:'Send'}}]}}});
+     sent=[];select('fr');tap(hit('board','a'));
+     select('tr-x-f');
+     const eventsBeforeSubmit=sent.length;
+     tap(hit('board','ğ'));tap(hit('board','Send'));
+     const result={eventsBeforeSubmit,sent};sent=[];show('keyboard');return result;
+   })()`);
+   assert.equal(result.eventsBeforeSubmit,0);
+   assert.deepEqual(result.sent,[['save',{text:'ağ'}]]);
+  });
   await t.test('throwing releases cannot stop a new screen',async()=>{
    await page.evaluate(`(()=>{point('pointerdown',hit('key','Hold'));releaseThrows=true;show('trackpad')})()`);
    assert.equal(await page.evaluate('view.id'),'trackpad');
