@@ -78,6 +78,7 @@ int main(int argc, char **argv) {
     if (!session) { printf("OPEN_FAILED %s\n", error); return 2; }
     printf("OPENED abi=%u\n", cp_abi_version());
     int running = 1; char line[512]; size_t fill = 0;
+    unsigned busy = 0; /* "busy <milliseconds>": a level load, nothing is read */
     while (running) {
         cp_event e;
         while (cp_session_poll(session, &e)) {
@@ -104,7 +105,7 @@ int main(int argc, char **argv) {
         if (select(STDIN_FILENO + 1, &set, NULL, NULL, &wait) > 0) {
             char ch; ssize_t n = read(STDIN_FILENO, &ch, 1);
             if (n <= 0) break;
-            if (ch == '\n') { line[fill] = 0; fill = 0; command(session, line, &running); }
+            if (ch == '\n') { line[fill] = 0; fill = 0; if (sscanf(line, "busy %u", &busy) == 1) { printf("BUSY\n"); usleep(busy * 1000); printf("BACK\n"); } else command(session, line, &running); }
             else if (fill + 1 < sizeof line) line[fill++] = ch;
         }
     }

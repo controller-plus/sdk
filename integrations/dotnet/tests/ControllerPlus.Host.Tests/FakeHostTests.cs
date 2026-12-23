@@ -129,13 +129,37 @@ internal static class FakeHostTests
             Check(!session.Players["p1"].Input.IsDown(Button.South), "bad frame ignored");
         });
 
-        Run("a flood over 512 queued frames while the game is not polling reconnects instead of growing", () =>
+        Run("a game that loads a level keeps its phones, and presses older than a second are not counted", () =>
         {
-            using var host = new FakeHost(49054) { Script = async (ws, n) =>
+            using var host = new FakeHost(49054) { Script = async (ws, _) =>
             {
                 await FakeHost.Send(ws, FakeHost.Welcome);
                 await FakeHost.Send(ws, FakeHost.State(("p1", true)));
-                if (n == 1) for (int i = 0; i < 2000; i++) await FakeHost.Send(ws, FakeHost.Input("p1", i % 2));
+                for (int i = 0; i < 2000; i++) await FakeHost.Send(ws, FakeHost.Input("p1", i % 2));
+                await Task.Delay(1500);
+                await FakeHost.Send(ws, FakeHost.State(("p1", true), ("p2", true)));
+                await FakeHost.Send(ws, FakeHost.Input("p1", 5));
+                await Task.Delay(2000);
+            } };
+            var log = new List<string>();
+            using var session = Open(host, log: log);
+            Thread.Sleep(1800); // the game loads: no Poll
+            Until(session, () => session.Players.ContainsKey("p2") && session.Players["p1"].Input.IsDown(Button.RightShoulder), "the newest state after the load");
+            Check(!log.Contains("disconnected") && !log.Contains("left:p1") && !log.Contains("error:queue_overflow") && host.Connections == 1, "the phone stayed: " + string.Join(" ", log));
+            var pad = session.Players["p1"].Input;
+            Check(!pad.IsDown(Button.South) && !pad.IsDown(Button.East), "nothing old is held");
+            Equal(0, pad.ConsumePresses(Button.South) + pad.ConsumePresses(Button.East), "presses from the loading screen");
+            Equal(1, pad.ConsumePresses(Button.RightShoulder), "the press after the load");
+        });
+
+        Run("over 4 MB of waiting frames reconnects instead of growing", () =>
+        {
+            string large = "{\"v\":1,\"type\":\"later\",\"pad\":\"" + new string('x', 200000) + "\"}";
+            using var host = new FakeHost(49059) { Script = async (ws, n) =>
+            {
+                await FakeHost.Send(ws, FakeHost.Welcome);
+                await FakeHost.Send(ws, FakeHost.State(("p1", true)));
+                if (n == 1) { await FakeHost.Send(ws, FakeHost.Input("p1", 0)); for (int i = 0; i < 30; i++) await FakeHost.Send(ws, large); }
                 await Task.Delay(2000);
             } };
             var log = new List<string>();

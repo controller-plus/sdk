@@ -16,7 +16,10 @@ namespace ControllerPlus;
 /// </summary>
 public sealed class HostSession : IDisposable
 {
-    private const int QueueLimit = 512;
+    private const int FramesPerPoll = 512;
+    // A game that loads a level reads nothing for a while and the phones keep sending: four moving sticks are
+    // about 250 frames a second. The frames wait, limited by their size.
+    private const int MaxWaiting = 4 * 1024 * 1024;
     private const int MaxIncomingBytes = 262144;
     private static readonly string[] RequestedFeatures = { "surface-patch", "view-result", "seat-lifecycle" };
     private static readonly string[] FatalCodes = { "unauthorized", "invalid_resume", "room_expired", "version_mismatch", "invalid_hello" };
@@ -26,6 +29,7 @@ public sealed class HostSession : IDisposable
 
     private readonly HostOptions options;
     private readonly ConcurrentQueue<Incoming> queue = new();
+    private int waiting; // characters of the frames in the queue
     private readonly Channel<Outgoing> outgoing = Channel.CreateBounded<Outgoing>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
     private readonly CancellationTokenSource stop = new();
     private readonly Dictionary<string, Player> players = new();
@@ -96,7 +100,7 @@ public sealed class HostSession : IDisposable
         if (Interlocked.CompareExchange(ref ownerThread, me, 0) is int owner && owner != 0 && owner != me)
             throw new InvalidOperationException("Poll must always be called from the same (game) thread.");
         int handled = 0;
-        while (handled < QueueLimit && queue.TryDequeue(out var message))
+        while (handled < FramesPerPoll && Take(out var message))
         {
             handled++;
             try { Handle(message); }
@@ -107,6 +111,13 @@ public sealed class HostSession : IDisposable
         }
         ExpireStale();
         return handled;
+    }
+
+    private bool Take(out Incoming message)
+    {
+        if (!queue.TryDequeue(out message)) return false;
+        if (message.Json != null) Interlocked.Add(ref waiting, -message.Json.Length);
+        return true;
     }
 
     private void Raise(HostError error) => Error?.Invoke(error);
@@ -239,7 +250,9 @@ public sealed class HostSession : IDisposable
             player.Connected = true;
             PlayerResumed?.Invoke(player);
         }
-        player.Input.Apply(state, silent: recovered);
+        // Input that waited more than a second still sets the controls, but its presses are not counted.
+        bool old = Stopwatch.GetTimestamp() - stamp > Stopwatch.Frequency;
+        player.Input.Apply(state, silent: recovered || old);
         player.Input.LastSampleTicks = stamp;
     }
 
@@ -332,7 +345,8 @@ public sealed class HostSession : IDisposable
 
     private void Post(int generation, string kind, string? json = null, HostError? error = null, bool force = false)
     {
-        if (!force && queue.Count >= QueueLimit) throw new InvalidOperationException("overflow");
+        if (!force && json != null && Volatile.Read(ref waiting) + json.Length > MaxWaiting) throw new InvalidOperationException("overflow");
+        if (json != null) Interlocked.Add(ref waiting, json.Length);
         queue.Enqueue(new Incoming(generation, Stopwatch.GetTimestamp(), kind, json, error));
     }
 
@@ -344,6 +358,7 @@ public sealed class HostSession : IDisposable
         {
             generation++;
             bool fatal = false;
+            welcomed = false;
             using var ws = new ClientWebSocket();
             using var link = CancellationTokenSource.CreateLinkedTokenSource(token);
             try
@@ -363,7 +378,6 @@ public sealed class HostSession : IDisposable
                 link.Cancel();
                 try { await Task.WhenAll(receive, send, watch).ConfigureAwait(false); } catch (OperationCanceledException) { }
                 fatal = await first.ConfigureAwait(false) is true;
-                attempt = 0;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception e) when (e is WebSocketException or IOException or TimeoutException or OperationCanceledException or InvalidOperationException or System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException or DecoderFallbackException or JsonException or FormatException)
@@ -371,7 +385,7 @@ public sealed class HostSession : IDisposable
                 bool overflow = e is InvalidOperationException { Message: "overflow" };
                 var error = overflow ? new HostError("queue_overflow", "The game fell too far behind the host; reconnecting for a fresh roster.", false)
                     : new HostError(e is FormatException or JsonException or DecoderFallbackException ? "protocol_error" : "transport_error", e.Message, false);
-                if (overflow) queue.Clear();
+                if (overflow) while (Take(out _)) { }
                 if (error.Code == "protocol_error") fatal = true;
                 queue.Enqueue(new Incoming(generation, Stopwatch.GetTimestamp(), "error", null, error with { Fatal = fatal }));
             }
@@ -382,6 +396,7 @@ public sealed class HostSession : IDisposable
                 queue.Enqueue(new Incoming(generation, Stopwatch.GetTimestamp(), "lost", null, null));
             }
             if (fatal || !options.Reconnect || token.IsCancellationRequested) break;
+            if (welcomed) attempt = 0; // the wait starts short again after a connection that worked
             try { await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(5000, options.RetryDelay.TotalMilliseconds * Math.Pow(2, Math.Min(attempt++, 6)))), token).ConfigureAwait(false); }
             catch (OperationCanceledException) { break; }
         }

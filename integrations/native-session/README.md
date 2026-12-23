@@ -56,7 +56,7 @@ cp_session_close(session);    /* neutral input, normal WebSocket close, token ze
 | Phone leaves and returns | Neutral on `LEAVE`, same seat on `RESUMED`. The first sample after resume only seeds the held mask; a real press after it counts once. |
 | Stale release healed by the host | `INPUT` with `recovered = 1` restores the held state without a press. |
 | `CP_EVENT_REMOVED` | Permanent (removed or expired seat). Drop the seat's game state. |
-| Queue overflow | If the game stops polling, more than 512 queued frames drop the connection and reconcile from a new roster (`ERROR code=queue_overflow`), never a partial history. |
+| Level load | Phones stay connected while the game reads nothing. Frames wait, up to 4 MB, which is over a minute of four players moving their sticks. A press made more than a second before the game reads it is not counted. Beyond 4 MB the connection drops and reconciles from a new roster (`ERROR code=queue_overflow`), never a partial history. |
 | Bounds | Incoming frames over 262,144 bytes close the connection. Outgoing frames: 16,384 bytes, 256 queued, 1 MiB. At most 512 frames before the first roster. `cp_session_send` accepts only a JSON object. |
 
 Errors arrive as `CP_EVENT_ERROR` (`code`, `message`, `fatal`). Fatal codes (`unauthorized`, `invalid_resume`, `room_expired`, `room_closed`, `version_mismatch` and similar) stop retrying. Transport errors such as `transport_error` (including a failed certificate check) and `timeout` retry. Unanswered pings close a stale socket after 8 seconds.

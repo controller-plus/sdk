@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import queue
 import selectors
 import signal
 import subprocess
@@ -11,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import websocket
 from controller_plus import Button, HostConnection, HostEvent, Lifecycle, State, InputEvent, MotionEvent, ViewResult
+from controller_plus.host import MAX_WAITING, _Message
 
 
 class TransportTests(unittest.TestCase):
@@ -113,6 +115,34 @@ class TransportTests(unittest.TestCase):
         self.until(room, lambda: key not in room.players and room.join_url != previous_url)
         self.assertEqual([e.kind for e in self.events if isinstance(e, Lifecycle)][-2:], ["leave", "removed"])
         self.assertNotIn(key, room.hub._edges)
+
+    def test_a_level_load_keeps_every_phone(self):
+        room = self.connect()
+        phones = [self.phone() for _ in range(4)]
+        keys = [seat["playerId"] for _, seat in phones]
+        self.until(room, lambda: all(key in room.players and room.players[key].connected for key in keys))
+        self.events.clear()
+        # The game reads nothing while four players move their sticks. Each taps once early in the load.
+        for seq in range(1, 201):
+            for phone, _ in phones:
+                phone.send(json.dumps(dict(v=1, type="input", seq=seq, axes=[seq / 200, 0, 0, 0], buttons=[int(seq == 2)] + [0] * 15)))
+            time.sleep(.008)
+        self.input(phones[0][0], 201, True)
+        time.sleep(.2)
+        self.assertGreater(room._queue.qsize(), 512)
+        self.until(room, lambda: room.state(keys[0]).buttons[0] == 1)
+        self.assertEqual([e for e in self.events if isinstance(e, (HostEvent, Lifecycle)) and e.kind in ("leave", "resumed", "disconnected", "error")], [])
+        self.assertTrue(all(room.players[key].connected for key in keys))
+        self.assertEqual([room.presses(key, Button.SOUTH) for key in keys], [1, 0, 0, 0])
+
+    def test_waiting_messages_are_limited_by_size(self):
+        room = self.connect()
+        frame = _Message(-1, time.monotonic(), "frame", "x" * 262144)
+        with self.assertRaises(queue.Full):
+            for _ in range(MAX_WAITING // len(frame.raw) + 1):
+                room._put(frame)
+        room.poll()
+        self.assertLess(room._waiting, len(frame.raw))
 
     def test_host_loss_reconnect_and_initial_input_replay(self):
         phone, seat = self.phone()

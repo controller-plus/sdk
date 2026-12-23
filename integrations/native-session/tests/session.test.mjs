@@ -114,6 +114,29 @@ test('stale release then the host heals it with recovered: no phantom press', as
   await finish(t);
 });
 
+test('a level load keeps every phone, and presses older than a second are not counted', async () => {
+  const t = await startHost(), probe = startProbe(creds(t.host)), phones = [];
+  for (const name of ['Ada', 'Grace', 'Linus', 'Margaret']) phones.push(await phone(t.host, name));
+  await probe.wait(/^JOIN /, { count: 4 });
+  const from = probe.lines.length;
+  await probe.ask('busy 3000', /^BUSY$/);
+  // Four players move their sticks. Each taps once early in the load; the first also taps at its end.
+  const started = Date.now(); let step = 0;
+  while (Date.now() - started < 2850) {
+    step++;
+    phones.forEach((p, i) => p.input(withButtons(Number(step === 2 || (i === 0 && Date.now() - started > 2700)), 0, [step % 100 / 100, 0, 0, 0]), true));
+    await new Promise(resolve => setTimeout(resolve, 7));
+  }
+  phones[0].input(withButtons(0));
+  await probe.wait(/^PRESS /);
+  await new Promise(resolve => setTimeout(resolve, 300));
+  const after = probe.lines.slice(from);
+  const waited = after.filter(l => /^INPUT/.test(l)).length;
+  assert.ok(waited > 512, `${waited} samples waited, more than 512 are needed`);
+  assert.deepEqual(after.filter(l => /^(LEAVE|RESUMED|DISCONNECTED|ERROR|REMOVED)/.test(l)), [], 'nobody left');
+  assert.deepEqual(after.filter(l => /^PRESS/.test(l)), [`PRESS id=${phones[0].playerId} button=0 count=1`]);
+});
+
 test('commands, receipts, views, public state, removal and invitation', async () => {
   const t = await boot();
   const a = await phone(t.h.host, 'Ada'), b = await phone(t.h.host, 'Bo'); t.phones.push(a, b);

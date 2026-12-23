@@ -12,7 +12,10 @@ namespace json = boost::json;
 using tcp = asio::ip::tcp;
 using namespace std::chrono_literals;
 
-constexpr size_t MAX_FRAME = 262144, MAX_INBOX = 512, MAX_OUT_FRAMES = 256, MAX_OUT_BYTES = 1 << 20;
+constexpr size_t MAX_FRAME = 262144, MAX_OUT_FRAMES = 256, MAX_OUT_BYTES = 1 << 20;
+// A game that loads a level reads nothing for a while and the phones keep sending: four moving sticks are about
+// 250 frames a second. The frames wait, limited by their size.
+constexpr size_t MAX_WAITING = 4 << 20;
 
 std::string Url::authority() const {
     bool v6 = host.find(':') != std::string::npos;
@@ -258,14 +261,15 @@ void Transport::reset() { asio::post(ioc_, [this] { if (current_) current_->abor
 
 void Transport::push(Msg m) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (m.kind == Msg::Frame && inbox_.size() >= MAX_INBOX) {
+    if (m.kind == Msg::Frame && inbox_bytes_ + m.raw.size() > MAX_WAITING) {
         // Lost transitions cannot be guessed: drop everything, reconnect, reconcile from a new roster.
-        inbox_.clear();
+        inbox_.clear(); inbox_bytes_ = 0;
         Msg e; e.kind = Msg::Error; e.gen = m.gen; e.code = "queue_overflow"; e.message = "The game did not poll fast enough; reconnecting.";
         inbox_.push_back(std::move(e));
         asio::post(ioc_, [this] { if (current_) current_->abort(); });
         return;
     }
+    inbox_bytes_ += m.raw.size();
     inbox_.push_back(std::move(m));
 }
 void Transport::push_error(unsigned long gen, std::string code, std::string message, bool fatal) {
@@ -275,7 +279,7 @@ void Transport::push_error(unsigned long gen, std::string code, std::string mess
 bool Transport::pop(Msg &out) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (inbox_.empty()) return false;
-    out = std::move(inbox_.front()); inbox_.pop_front();
+    out = std::move(inbox_.front()); inbox_.pop_front(); inbox_bytes_ -= out.raw.size();
     return true;
 }
 bool Transport::send(std::string frame) {

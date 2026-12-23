@@ -86,7 +86,7 @@ private:
     std::mutex mutex_;
     std::deque<Msg> inbox_;
     std::deque<std::string> out_;
-    size_t out_bytes_ = 0;
+    size_t out_bytes_ = 0, inbox_bytes_ = 0;
     std::shared_ptr<ConnBase> current_; // io thread only
     unsigned long generation_ = 0;
     bool started_ = false, fatal_seen_ = false;

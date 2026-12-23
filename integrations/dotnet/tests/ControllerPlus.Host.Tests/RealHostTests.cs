@@ -119,6 +119,20 @@ internal static class RealHostTests
             Equal(1, input.ConsumePresses(Button.South), "real press counts");
         });
 
+        Run("the wait before a reconnect starts short again after a connection that worked", () =>
+        {
+            using var driver = Start(root, 49058, out var session, out var log, new HostOptions { RetryDelay = TimeSpan.FromMilliseconds(200) });
+            using var owned = session;
+            Until(session, () => session.IsReady, "ready");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int drop = 1; drop <= 4; drop++)
+            {
+                driver.Send("dropHost");
+                Until(session, () => log.Count(x => x == "ready") == drop + 1, "back after drop " + drop);
+            }
+            Check(clock.ElapsedMilliseconds < 2600, $"four short waits, not 200 + 400 + 800 + 1600 ms: took {clock.ElapsedMilliseconds} ms");
+        });
+
         Run("losing the host connection releases everything; recovered held state has no phantom press", () =>
         {
             var capture = Path.Combine(Environment.GetEnvironmentVariable("CONTROLLER_PLUS_DOTNET_CAPTURE_DIR") ?? Path.GetTempPath(), "host-frames.jsonl");

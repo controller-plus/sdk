@@ -13,6 +13,8 @@ using cps::Msg;
 
 namespace {
 struct Seat { bool used = false, seed = false; char id[TR_ID_SIZE] = {0}; tr_button_edges edges = {}; };
+// Input that waited longer than this many seconds still sets the controls, but its presses are not counted.
+constexpr double OLD_INPUT = 1.0;
 const unsigned ALL_FEATURES = CP_FEATURE_INPUT_TIME | CP_FEATURE_SURFACE_PATCH | CP_FEATURE_MOTION_STATE | CP_FEATURE_VIEW_RESULT;
 void copy(char *to, size_t size, const std::string &from) { std::snprintf(to, size, "%s", from.c_str()); }
 void fill_error(char *error, size_t capacity, const std::string &text) { if (error && capacity) copy(error, capacity, text); }
@@ -107,7 +109,7 @@ struct cp_session {
         Seat *seat = find(packet.id);
         if (packet.removed) { if (seat) std::memset(&seat->edges, 0, sizeof seat->edges); return; }
         if (seat) {
-            if (recovered || seat->seed) {
+            if (recovered || seat->seed || cps::now_s() - at > OLD_INPUT) {
                 // Learn what is already held without counting it as a new press.
                 tr_button_edges probe = seat->edges;
                 tr_button_edges_update(&probe, &packet.state);

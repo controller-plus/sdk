@@ -41,6 +41,8 @@ The Phaser, Godot, Python and C checks were recorded on 6–7 November 2026, wit
 
 **The route an engine game gets.** The engine packages speak the JSON protocol over a WebSocket; they do not open peer links. On your own `ControllerHost` on the same Wi-Fi that costs a few milliseconds and carries up to about 60 stick updates a second. Through the hosted relay ([the room API](protocol.md#room-api-on-the-relay)), every press travels to our server in Europe and back, so the round trip depends on how far the players are from it. Browser games get peer links on top of either.
 
+**Level loads.** Phones stay connected while your game loads a level and reads nothing for a while. When it continues, the newest input counts. In Unity, C#, Python, C, C++ and Lua, a press made more than a second earlier is not counted, so taps on a loading screen do nothing in the next level.
+
 ## Shared setup and lifecycle
 
 Use `credentials().endpoint`, room and hostToken in the authorized engine process. Show only the player joinURL or QR. Keep host tokens out of scenes, prefabs, Blueprint defaults and source. Use IDs for seats and names for display.

@@ -65,7 +65,7 @@ Nothing is published. Build the package from this checkout and consume it from a
 
 ```sh
 dotnet pack integrations/dotnet/src/ControllerPlus.Host -c Release -o /path/to/local-feed
-dotnet add package ControllerPlus.Host --version 0.34.5 --source /path/to/local-feed
+dotnet add package ControllerPlus.Host --version 0.34.6 --source /path/to/local-feed
 ```
 
 Or add a project reference: `dotnet add reference integrations/dotnet/src/ControllerPlus.Host`. The package has no dependencies. It includes `net8.0` and `net10.0` assemblies. The live host suite passed on each runtime.
@@ -116,20 +116,20 @@ Stick Y follows the phone: positive is down.
 | Host connection returns | `Ready`, then `PlayerResumed` for seats that are connected again. Held buttons are restored without a press (the host replays them). Restore each phone's current view in `Ready` and `PlayerResumed`; old sounds and rumbles are not replayed. |
 | Held input stops refreshing | A held button not refreshed for `StaleAfter` (default 1 s; the host refreshes about every 250 ms) is released. |
 | `Remove(id)` | `PlayerLeft`, `PlayerRemoved`, then `InvitationChanged` with a new join link. Show the new QR. |
-| Game falls 512 frames behind (a long hitch) | The connection is dropped and re-established for a fresh roster instead of growing memory. `Error` reports `queue_overflow`. |
+| Game reads nothing for a while (a level load) | Phones stay connected. Frames wait, up to 4 MB, which is over a minute of four players moving their sticks. A press made more than a second before `Poll` reads it is not counted. Beyond 4 MB the connection is dropped and re-established for a fresh roster, and `Error` reports `queue_overflow`. |
 | Refused credentials, expired room, protocol violation | `Error` with `Fatal == true`. No retry. Start a new host and a new session. |
 
 Commands return `false` while the session is not ready (nothing is queued for later). Invalid commands throw before anything is sent.
 
 ## Limits
 
-Frames to the host are at most 16,384 bytes; private views at most 14,000 UTF-8 bytes; incoming frames at most 262,144 bytes, JSON text only, at most 32 levels deep. Names and IDs are length-checked. The input queue holds 512 frames and the send queue 256. Plain `ws://` is accepted only for this computer or a private-network address. Anything else must use `wss://`, with the platform's normal certificate and host name checks (the package never disables them).
+Frames to the host are at most 16,384 bytes; private views at most 14,000 UTF-8 bytes; incoming frames at most 262,144 bytes, JSON text only, at most 32 levels deep. Names and IDs are length-checked. Up to 4 MB of incoming frames wait for `Poll`, and the send queue holds 256 frames. Plain `ws://` is accepted only for this computer or a private-network address. Anything else must use `wss://`, with the platform's normal certificate and host name checks (the package never disables them).
 
 ## Compatibility (what was actually tested)
 
 | Item | Tested |
 | --- | --- |
-| SDK and host | This SDK's `ControllerHost` (0.34.5), wire v1 JSON. Features requested: `surface-patch`, `view-result`, `seat-lifecycle`. Not requested: `input-time`, `motion-state`, `connection-info`, binary wire format, peer links. |
+| SDK and host | This SDK's `ControllerHost` (0.34.6), wire v1 JSON. Features requested: `surface-patch`, `view-result`, `seat-lifecycle`. Not requested: `input-time`, `motion-state`, `connection-info`, binary wire format, peer links. |
 | Runtime | .NET 8.0.34 and .NET 10 on macOS arm64. All 23 session checks passed on each. Windows and Linux execution remain untested. |
 | Node | v22.22.0 for the host and simulated phones. |
 | Phones | The SDK's own `Session` client in Node (binary input path included). No physical phone and no browser was used. |

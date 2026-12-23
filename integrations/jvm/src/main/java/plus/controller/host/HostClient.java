@@ -48,7 +48,7 @@ public final class HostClient implements AutoCloseable {
         Duration retryDelay = Duration.ofMillis(500);
         boolean reconnect = true;
         boolean inputEvents = false;
-        int maxQueuedEvents = 1024;
+        int maxQueuedEvents = 16384;
         HttpClient httpClient;
 
         /** Held input with no refresh for this long reads as neutral. Default one second. */
@@ -67,7 +67,8 @@ public final class HostClient implements AutoCloseable {
         public Options reconnect(boolean value) { reconnect = value; return this; }
         /** Also deliver an INPUT event for every sample. Off by default: state() and takePresses() are enough. */
         public Options inputEvents(boolean value) { inputEvents = value; return this; }
-        /** Events waiting for poll(). Overflow ends the connection and reconciles a fresh roster. 16 to 65536. */
+        /** Events waiting for poll(). The default lasts over a minute of four players moving their sticks, with inputEvents on, so a
+         *  level load keeps every phone. Overflow ends the connection and reconciles a fresh roster. 16 to 65536. */
         public Options maxQueuedEvents(int value) {
             if (value < 16 || value > 65536) throw new IllegalArgumentException("maxQueuedEvents must be 16 to 65536");
             maxQueuedEvents = value;

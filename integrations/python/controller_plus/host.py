@@ -105,6 +105,11 @@ class HostEvent:
 
 Event = HostEvent | Lifecycle | InputEvent | Invitation | PlayerEvent | MotionEvent | ViewResult
 FEATURES = frozenset(("input-time", "surface-patch", "motion-state", "view-result"))
+# A game that loads a level reads nothing for a while and the phones keep sending: four moving sticks are about
+# 250 messages a second. The messages wait, limited by their size.
+MAX_WAITING = 4 * 1024 * 1024
+# Input that waited longer than this many seconds still sets the controls, but its presses are not counted.
+OLD_INPUT = 1.0
 
 
 @dataclass(frozen=True)
@@ -137,7 +142,8 @@ class HostConnection:
         self.hub, self.roster, self.commands = Hub(library=native, timeout=timeout), Roster(library=native), Commands(library=native)
         self.join_url = self.credentials.join_url
         self._reconnect, self._retry_delay = reconnect, retry_delay
-        self._queue: queue.Queue[_Message] = queue.Queue(maxsize=512)
+        self._queue: queue.Queue[_Message] = queue.Queue()
+        self._waiting, self._waiting_lock = 0, threading.Lock()
         self._stop = threading.Event()
         self._lock = threading.Lock()
         self._socket: websocket.WebSocket | None = None
@@ -164,7 +170,17 @@ class HostConnection:
         return {key: replace(p, motion=self._motion.get(key)) for key, p in players.items()}
 
     def _put(self, message: _Message) -> None:
+        with self._waiting_lock:
+            if self._waiting + len(message.raw) > MAX_WAITING:
+                raise queue.Full
+            self._waiting += len(message.raw)
         self._queue.put_nowait(message)
+
+    def _take(self) -> _Message:
+        message = self._queue.get_nowait()
+        with self._waiting_lock:
+            self._waiting -= len(message.raw)
+        return message
 
     def _run(self) -> None:
         generation = 0
@@ -227,7 +243,7 @@ class HostConnection:
                 # reconcile a new roster; never keep an old held control.
                 while True:
                     try:
-                        self._queue.get_nowait()
+                        self._take()
                     except queue.Empty:
                         break
                 self._put(_Message(generation, time.monotonic(), "error", data={"code": "queue_overflow"}))
@@ -274,7 +290,8 @@ class HostConnection:
             return None
         if "input-time" not in self.features:
             event = replace(event, source_time=None, time_kind="none", sequence=None, wire_sequence=False)
-        self.hub.apply(event, at=at)
+        old = event.kind == "input" and time.monotonic() - at > OLD_INPUT
+        self.hub.apply(replace(event, recovered=True) if old else event, at=at)
         return replace(event, time=self.hub.input_time(event.player_id) if event.kind == "input" else at * 1000)
 
     def poll(self) -> list[Event]:
@@ -288,7 +305,7 @@ class HostConnection:
             events.extend(self._disconnect())
         for _ in range(512):
             try:
-                message = self._queue.get_nowait()
+                message = self._take()
             except queue.Empty:
                 break
             if message.kind == "error":
