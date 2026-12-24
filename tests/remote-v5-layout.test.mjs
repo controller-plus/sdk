@@ -37,6 +37,15 @@ test('Swing is the largest key at the resting thumb, mirrored with the holding h
   }
 });
 
+test('an upright thumb pad leans toward the holding hand and stays 29 pixels inside the body, or in the middle where it is wider',()=>{
+  for(let width=280;width<=1024;width+=2)for(const height of [480,568,700,844,932,1024,1366])for(const hand of ['right','left'])for(const [buttons,stick]of [[1,false],[1,true],[2,true]]){
+    const {deck,landscape}=remoteLayout(width,height,{hand,buttons,stick});if(landscape)continue;
+    const left=deck.x,right=width-deck.x-deck.width,label=`${width}x${height} ${hand} ${buttons} ${stick}`;
+    assert.ok(Math.min(left,right)>=Math.min(29,(left+right)/2)-1e-6,`${label}: ${Math.min(left,right)}`);
+    assert.ok((hand==='right'?left-right:right-left)>=-1e-6,`${label}: toward the hand`);
+  }
+});
+
 test('a stick for the other thumb sits in the top corner of the far end of a phone held sideways, with room round it',()=>{
   // Kaan, 13 November 2026: the stick goes in the corner, as large as a controller's, the screens
   // and keys moved over to make room; usability before looks.

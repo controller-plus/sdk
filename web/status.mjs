@@ -107,6 +107,19 @@ export class ConnectionDetails {
   }
 }
 
+let touchedAt = -Infinity, watchingTouches = false;
+/** A tap ends in a click of its own. When the tap already changed the screen, that click comes a few
+ * frames later on a busy phone and lands on whatever the new screen shows under the finger. Returns a
+ * function to call as the new screen appears: a click whose touch began before that is then dropped.
+ * After a second every click counts again, so a click without a touch (a screen reader) is never locked out. */
+export function dropLateClicks(element) {
+  if (!watchingTouches) { watchingTouches = true; document.addEventListener("pointerdown", () => { touchedAt = performance.now(); }, true); }
+  let openedAt = -Infinity;
+  element.addEventListener("click", event => {
+    if (event.isTrusted && event.detail && touchedAt < openedAt && performance.now() - openedAt < 1000) { event.preventDefault(); event.stopPropagation(); }
+  }, true);
+  return () => { openedAt = performance.now(); };
+}
 export function createStatusUI({ getContext, getPicture, onStatus, onPress = () => {}, onPause = () => {}, onDisconnect = () => {}, canRetry = () => false, onRetry = () => {} }) {
   const details = new ConnectionDetails(), $ = id => document.getElementById(id);
   // The page's own support address. controller.plus's copy of the controller (the one every hosted
@@ -296,15 +309,10 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     requestAnimationFrame(() => { if (mode === "report") sizeReport(); panelScroll.update(); readDOMMessage(); });
   }
   // The touch that opens the sheet from a menu row (the A key sits under the Done key) must not
-  // also press a key on the sheet, which closed Connection details as it opened: a real click whose
-  // touch began before the sheet opened is the opening key's, and is dropped.
-  let openedAt = -Infinity, touchedAt = -Infinity;
-  document.addEventListener("pointerdown", () => { touchedAt = performance.now(); }, true);
-  $("connection-sheet").addEventListener("click", (event) => {
-    if (event.isTrusted && touchedAt < openedAt && performance.now() - openedAt < 1000) { event.preventDefault(); event.stopPropagation(); }
-  }, true);
+  // also press a key on the sheet, which closed Connection details as it opened.
+  const sheetOpens = dropLateClicks($("connection-sheet"));
   function open(next = "details") {
-    if (!$("connection-sheet").open) openedAt = performance.now();
+    if (!$("connection-sheet").open) sheetOpens();
     onPause();
     $("report-preview").value = "";
     screen(next);

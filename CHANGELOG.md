@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.35.1 (24 December 2026)
+
+**One tap does one thing on the phone's browser page.** Every tap ends in a click. On a busy phone the click comes late, when DISCONNECT or MENU has already changed the screen. It could then open the problem report, start the Remote or change a setting in the menu. Now the rest of that tap presses nothing, and the player's next tap works right away.
+
+On the phone's keyboard, a letter looks pressed for as long as a finger holds it, also when a second finger types and Shift ends. On the upright Remote, the thumb pad stays inside the body at every screen width.
+
 ## 0.35.0 (24 December 2026)
 
 **Unity games can use the whole phone.** In a Unity game a phone can now be a light gun, a racket, a steering wheel, a flight stick, a keypad, a drawing pad or a private screen. `ControllerPlusView` builds the view and `SetView` sends it to one phone. `MotionReceived` brings every motion reading, and `ControllerPlusAim` turns them into a crosshair on the screen. `Swing`, `Flick`, `RemoteCentred` and `PlayerEvent` bring racket strokes, the keys you named and the lines players draw. Start with [guns, wheels, keypads and private screens](integrations/unity/README.md#guns-wheels-keypads-and-private-screens).

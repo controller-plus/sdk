@@ -144,7 +144,9 @@ export function remoteLayout(width, height, { hand = "right", buttons = 2, stick
     const availableTop = aimTop + aimHeight + 14;
     // A trigger's deck sits low and against the side of the hand; the others high and in the middle.
     deckY = availableTop + Math.max(0, availableBottom - availableTop - packed.height * scale) * (trigger ? .8 : .22);
-    deckX = trigger ? (sign === 1 ? width - 22 - packed.width * scale : 22) : (width - packed.width * scale) / 2 + sign * Math.min(8, width * .015);
+    // A little toward the hand that holds the phone, as far as the pad stays 29 pixels inside the body.
+    const side = (width - packed.width * scale) / 2;
+    deckX = trigger ? (sign === 1 ? width - 22 - packed.width * scale : 22) : side + sign * Math.min(8, width * .015, Math.max(0, side - 29));
   }
   const controls = Object.fromEntries(packed.controls.map(c => [c.id, {
     x: deckX + (sign === 1 ? c.x - packed.left : packed.width - (c.x - packed.left)) * scale,

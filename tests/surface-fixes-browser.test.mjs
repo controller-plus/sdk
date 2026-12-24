@@ -43,6 +43,25 @@ test('replacement, accents and quick-switch cleanup in the painted renderer',{ti
    assert.equal(result.eventsBeforeSubmit,0);
    assert.deepEqual(result.sent,[['save',{text:'ağ'}]]);
   });
+  await t.test('a letter under a finger stays pressed when a second finger ends Shift',async()=>{
+   const look=await page.evaluate(`(async()=>{
+     const drawn=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+     // The lower left corner of a key, clear of its letter: lighter when the key is up, darker when it is held.
+     const corner=label=>{const t=hit('board',label),canvas=document.querySelectorAll('canvas')[1],box=canvas.getBoundingClientRect(),k=canvas.width/box.width,[x,y,,h]=t.artwork;
+       const [r,g,b]=canvas.getContext('2d').getImageData(Math.round((x-box.left+7)*k),Math.round((y-box.top+h-9)*k),1,1).data;return r+g+b};
+     view.show({surface:{v:1,id:'shifted',root:{type:'column',children:[{type:'lcd',entry:true,size:100},{type:'keyboard',charset:'text',language:'en',submit:{event:'save',label:'Send'}}]}}});
+     sent=[];await drawn();const up=corner('q');tap(hit('board','shift'));
+     point('pointerdown',hit('board','Q'),1);await drawn();const held=corner('Q');
+     point('pointerdown',hit('board','W'),2);point('pointerup',hit('board','W'),2);await drawn();const renamed=corner('q'),other=corner('p');
+     point('pointerup',hit('board','q'),1);await drawn();const after=corner('q');
+     tap(hit('board','Send'));const result={up,held,renamed,other,after,text:sent.at(-1)[1].text};sent=[];show('keyboard');return result;
+   })()`);
+   const same=(a,b)=>Math.abs(a-b)<=6;
+   assert(look.held<look.up-60,'a held key is darker: '+JSON.stringify(look));
+   assert(same(look.renamed,look.held),'the renamed key still looks held: '+JSON.stringify(look));
+   assert(same(look.other,look.up)&&same(look.after,look.up),'other keys and a released key look up: '+JSON.stringify(look));
+   assert.equal(look.text,'Wq');
+  });
   await t.test('throwing releases cannot stop a new screen',async()=>{
    await page.evaluate(`(()=>{point('pointerdown',hit('key','Hold'));releaseThrows=true;show('trackpad')})()`);
    assert.equal(await page.evaluate('view.id'),'trackpad');

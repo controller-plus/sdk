@@ -34,7 +34,7 @@ import { applySurfacePatch } from "./surface-patch.mjs";
 import { normalizeSurface } from "../src/surface.mjs";
 import { createRemote } from "./remote.mjs";
 import { controllerPicture } from "./controller-picture.mjs";
-import { createStatusUI, statusForError, statusForClose, STATUS_CODES } from "./status.mjs";
+import { createStatusUI, dropLateClicks, statusForError, statusForClose, STATUS_CODES } from "./status.mjs";
 import { bindLCDScroll } from "./lcd-scroll.mjs";
 import { validateRemoteView } from "../src/protocol.mjs";
 import { desktopSurface, desktopEvent } from "./desktop.mjs";
@@ -312,7 +312,7 @@ function renderPad() {
       input.buttons = next.buttons; sendInput(false, timing);
     },
     onMenu: () => $("settings-button").click(),
-    onDisconnect: leaveFromControl,
+    onDisconnect: leaveRoom,
     onPress: kind => pressFeedback.press(kind),
     onDraw: viewDrawn,
   });
@@ -417,7 +417,7 @@ function showRemote() {
     onEvent: (event,payload) => { if (session?.ready && hostPresent !== false && !waitingForController) sendControllerEvent(event,payload); },
     onMotion: motion => { if (controlMode === "remote") publishMotion(motion); }, onMotionChoice,
     onStatus: code => { if (controlMode === "remote") statusUI.show(code,"","motion"); },
-    onDisconnect: leaveFromControl,
+    onDisconnect: leaveRoom,
     onMenu: () => $("settings-button").click(), onDetails: () => statusUI.open(), onMotionHelp: () => statusUI.open("motion"), onPress: kind => pressFeedback.press(kind), onCentre: () => pressFeedback.tap("small"),
   });
   statusUI.setRemote(true);
@@ -458,7 +458,7 @@ function surfaceInput({ axes, buttons }, timing) {
 function showSurface() {
   $("surface").hidden = false;
   if (!surface) {
-    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveFromControl(); }, insets: safeAreaReader() });
+    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveRoom(); }, insets: safeAreaReader() });
     // A wheel or flight surface made while the page is already turned (portrait) starts turned too:
     // applyTurn only reaches renderers when the angle changes (playtest QA2-02).
     surface.setTurn(turn);
@@ -1409,8 +1409,11 @@ $("entry-back").addEventListener("click", () => {
   if (["S1", "S2", "S4"].includes(statusUI.current?.code)) { if (waitingForController) showWaitingStatus(); else statusUI.show(null); }
   $("entry").hidden = true;
 });
+// MENU and DISCONNECT change the screen as the finger lifts. The rest of that tap presses nothing on the new one.
+const screenChanges = dropLateClicks(document);
 // MENU opens the list on its first row; BACK from a row's own screen (Enter code) reopens it there.
 function openMenu(at = "") {
+  screenChanges();
   surface?.setPaused(true);
   remote?.setPaused(true);
   neutralize();
@@ -1423,7 +1426,7 @@ function openMenu(at = "") {
 }
 $("settings-button").addEventListener("click", () => openMenu());
 $("close-options").addEventListener("click", () => $("options").close());
-$("game-origin-leave").addEventListener("click", () => { pressFeedback.press("small"); leaveFromControl(); });
+$("game-origin-leave").addEventListener("click", () => { pressFeedback.press("small"); leaveRoom(); });
 $("mode-select").value = controlMode;
 $("mode-button").textContent = { gamepad: "Gamepad", wheel: "Wheel", flight: "Flight", remote: "Remote" }[controlMode];
 $("mode-select").addEventListener("change", (e) => setControlMode(e.target.value));
@@ -1574,12 +1577,6 @@ $("animation-toggle").addEventListener("change", (e) => {
   storeWrite("localStorage", "controller-animation", String(animation));
   if(!$("pad").hidden)renderPad();
 });
-// A touch release also produces a click. Keep the old controls mounted until that click
-// finishes, so it cannot activate a scanner button exposed beneath the same finger.
-function leaveFromControl() {
-  const leaving = session;
-  requestAnimationFrame(() => { if (session === leaving) leaveRoom(); });
-}
 function leaveRoom() {
   neutralize();
   if (session) storeRemove("sessionStorage", "tap-seat:" + session.room);
@@ -2004,7 +2001,7 @@ async function lockLandscape() {
 }
 document.addEventListener("pointerup", lockLandscape, true);
 $("options").addEventListener("close", () => applyTurn());
-new MutationObserver(() => applyTurn()).observe($("entry"), { attributes: true, attributeFilter: ["hidden"] });
+new MutationObserver(() => { if (!$("entry").hidden) screenChanges(); applyTurn(); }).observe($("entry"), { attributes: true, attributeFilter: ["hidden"] });
 
 
 // Settings take the native handheld shape; every original setting/action remains available.
