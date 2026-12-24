@@ -1,6 +1,6 @@
 {
   "name": "plus.controller.input",
-  "version": "0.38.1",
+  "version": "0.38.2",
   "displayName": "Controller+ Input",
   "description": "Phone controllers and private phone views through Unity Input System.",
   "unity": "2021.3",

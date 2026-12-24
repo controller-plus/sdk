@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.38.2 (24 December 2026)
+
+**Unity: a phone that leaves no longer stops the game on a Mac.** While the macOS firewall had not decided about a game, closing a direct link took a second per connection, and everything stood still for one to two seconds. That could happen with an unsigned build whose firewall question was still open. The package now closes those connections apart from the game. [More about the Mac's firewall](integrations/unity/README.md#phone-input-over-webrtc).
+
 ## 0.38.1 (24 December 2026)
 
 **The iPhone and Android apps show the player's color too.** They have it since version 1.27.0, on the gamepad, wheel, flight stick and Remote. [Which player am I](docs/private-views.md#built-in-mode-displays) lists the versions for `playerLabel` and `playerColor`. The SDK's code is the same as in 0.38.0.
