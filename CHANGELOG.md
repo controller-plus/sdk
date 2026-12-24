@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.35.2 (24 December 2026)
+
+**Removing a phone releases its controls immediately.** If a player holds a direction or button while the host removes them, the browser game now sees neutral input straight away. The host emits `leave` once, marks the player disconnected and keeps the record until the relay confirms removal. A delayed roster update can no longer put that phone back into the game.
+
 ## 0.35.1 (24 December 2026)
 
 **One tap does one thing on the phone's browser page.** Every tap ends in a click. On a busy phone the click comes late, when DISCONNECT or MENU has already changed the screen. It could then open the problem report, start the Remote or change a setting in the menu. Now the rest of that tap presses nothing, and the player's next tap works right away.

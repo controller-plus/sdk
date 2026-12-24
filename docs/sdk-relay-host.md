@@ -80,7 +80,7 @@ All player IDs below are strings from the roster. Do not identify players by dis
 | `instruments(playerId, patch): boolean` | Update a phone's game readouts (`lcd`, `attitude`, `rpm`, `shift`, `stall`; `null` deletes a field) in its saved gamepad view; sent at most 20 times a second. `false` for an unknown player, a gamepad on this computer or a non-gamepad view. Invalid patches throw. See [game readouts](input-api.md#gamepad-wheel-flight-and-remote). |
 | `patchSurface(playerId, patch): boolean` | Validate and merge display changes into the saved surface; coalesce per player to one send per 50 ms, including the final update. False for an unknown/non-phone seat, another surface or a closed room. Invalid fields/targets and over-budget merged views throw. Old relays or phones receive existing full-view updates. |
 | `clock(playerId): { offsetMs, jitterMs, samples } \| null` | Estimate from phone stamps and game arrival times, never from the relay process's clock. Null until timed input; reset on seat resume and host reconnect. See [timing](protocol.md#input-time). |
-| `remove(playerId): void` | Immediately block that seat's input, signals, peers and private output. Retry the remove command until the roster confirms absence. A local pad is removed locally. There is no `kick()` alias. A relay room keeps its invitation: the removed phone's resume ticket stops working, but the same QR, link and code still admit a phone to a free seat. To keep someone out, open a new room and show its QR. (A `ControllerHost` issues a new invitation instead; see [host methods](sdk-node-host.md).) |
+| `remove(playerId): void` | A connected phone becomes inactive immediately. The room emits `leave` once and `trackPlayers` releases held controls. Input, signals, peers and private output are blocked. Retry the remove command until the roster confirms absence. A local pad is removed locally. There is no `kick()` alias. A relay room keeps its invitation: the removed phone's resume ticket stops working, but the same QR, link and code still admit a phone to a free seat. To keep someone out, open a new room and show its QR. (A `ControllerHost` issues a new invitation instead; see [host methods](sdk-node-host.md).) |
 | `close({ keep } = {}): void` | Ends the room on the relay: its phones leave, its code is freed, and it stops counting against your network's open rooms at once. Then finishes polling, queue, peer and session cleanup, and throws an `AggregateError` if listeners or cleanup failed. Call it on game shutdown and on `pagehide`. `{ keep: true }` leaves the room open on the relay for a page that attaches to it again; see [keep a room across a page reload](#keep-a-room-across-a-page-reload). |
 
 
@@ -104,7 +104,7 @@ for (const p of players.values()) { const [x, y] = movement(p.input); p.x += x; 
 | Field or method | Meaning |
 | --- | --- |
 | `id`, `name`, `source` | The seat, the player's name, `phone` or `gamepad`. |
-| `connected` | False while the phone is away; its seat stays until `reservedUntil`, then `removed` deletes the record. |
+| `connected` | False when the phone is away or the host requests removal. Keep the record until `removed` confirms that the seat is gone. |
 | `input` | The newest input; neutral whenever the phone is away or the page has lost the relay. |
 | `network`, `route` | As in [connection quality](connection-quality.md): `wifi`, `cellular`…; `local`, `peer`, `turn`, `relay`. |
 | your fields | Whatever `create(player)` returned for the new seat. They stay through every return. |

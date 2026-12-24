@@ -131,3 +131,64 @@ test("a ControllerHost: a phone joins, plays, leaves and returns to the same rec
   await tick(80);
   assert.equal(players.has(id), false);
 });
+
+test("remove releases a held phone immediately and keeps its record until the relay confirms", t => {
+  const room = new RelayRoom({ room: "DEMO", endpoint: "wss://example.test/ws" }, class {}, { peer: false, localControllers: false });
+  t.after(() => room.close());
+  const requests = [], events = [], changes = [];
+  room.session.command = (type, data) => { if (type === "remove") requests.push(data.playerId); return false; };
+  const players = trackPlayers(room, { changed: all => changes.push([...all.values()].filter(p => p.connected).map(p => p.id)) });
+  t.after(() => players.close());
+  const roster = (...ids) => room.session.emit("state", { room: { players: ids.map(id => ({ id, name: id, connected: true })) } });
+  const press = id => room.session.emit("device-input", { playerId: id, input: { ...pushed(1), buttons: [1, ...Array(15).fill(0)] } });
+  for (const name of ["leave", "disconnect", "removed"]) room.on(name, e => events.push([name, e.playerId, e.reason]));
+  roster("p1", "p2");
+  press("p1"); press("p2");
+  const record = players.get("p1");
+  assert.equal(record.input.buttons[0], 1);
+  assert.equal(record.input.axes[0], 1);
+  room.remove("p1");
+  assert.equal(room.players.get("p1").lifecycle, "removal-pending");
+  assert.equal(room.players.get("p1").connected, false);
+  assert.equal(record.connected, false);
+  assert.deepEqual(record.input, NEUTRAL());
+  assert.deepEqual(changes.at(-1), ["p2"]);
+  assert.equal(players.get("p2").input.buttons[0], 1);
+  assert.deepEqual(requests, ["p1"]);
+  assert.deepEqual(events, [["leave", "p1", undefined]]);
+  const late = trackPlayers(room);
+  t.after(() => late.close());
+  assert.equal(late.get("p1").connected, false);
+  room.remove("p1");
+  roster("p1", "p2");
+  press("p1");
+  assert.equal(players.get("p1"), record);
+  assert.equal(record.connected, false);
+  assert.deepEqual(record.input, NEUTRAL());
+  assert.equal(late.get("p1").connected, false);
+  room.session.emit("device-left", { playerId: "p1", reason: "removed" });
+  roster("p2");
+  assert.equal(players.has("p1"), false);
+  assert.deepEqual(events, [["leave", "p1", undefined], ["removed", "p1", "removed"]]);
+});
+
+test("a leave listener cannot prevent the removal request or re-seat its own player", t => {
+  const room = new RelayRoom({ room: "DEMO", endpoint: "wss://example.test/ws" }, class {}, { peer: false, localControllers: false });
+  t.after(() => room.close());
+  let requested = 0;
+  room.session.command = type => { if (type === "remove") requested++; return true; };
+  const player = { id: "p1", name: "Jo", connected: true };
+  const roster = () => room.session.emit("state", { room: { players: [player] } });
+  roster();
+  room.on("leave", ({ playerId }) => {
+    roster();
+    room.remove(playerId);
+    throw Error("listener failure");
+  });
+  const players = trackPlayers(room);
+  t.after(() => players.close());
+  assert.throws(() => room.remove("p1"), AggregateError);
+  assert.equal(requested, 1);
+  assert.equal(players.get("p1").connected, false);
+  assert.deepEqual(players.get("p1").input, NEUTRAL());
+});

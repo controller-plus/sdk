@@ -22,7 +22,7 @@ Synchronous hooks and filters may call `room.remove(playerId)`, `room.close()` o
 | Seat state | Behavior |
 | --- | --- |
 | `present` | The seat exists. `connected: false` keeps a disconnected seat reserved; it can retain its view, but cannot admit packets, peers or feedback. |
-| `removal-pending` | `remove()` has blocked input, signals, peers, promotion and private output. The remove command retries until accepted; the seat stays blocked until the roster confirms its absence. Reconnect cannot revive it. |
+| `removal-pending` | `remove()` immediately sets `connected` to false. A connected phone emits `leave` once, releasing its controls. Input, signals, peers, promotion and private output are blocked. The remove command retries until accepted; the seat stays blocked until the roster confirms its absence. Reconnect cannot revive it. |
 | `removed` | The seat is absent from `players`; its resources are cleared and final `leave`/`removed` notifications are being delivered. |
 | `retired` | This lifetime can do no more work. A confirmed removal becomes retired after its notifications. A phone reconnect also retires the old `RelayPlayer` object and installs a new present object. Shutdown retires all remaining objects. |
 

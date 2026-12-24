@@ -152,14 +152,15 @@ test("relay rooms report the same lifecycle: join (resumed), leave, removed", as
   roster([{ id: "p1", name: "Ann", connected: true }, { id: "p2", name: "Bo", connected: true }]);
   room.session.command = () => {};
   room.remove("p2");
+  assert.deepEqual(events.at(-1), ["leave", "p2", null]);
   roster([{ id: "p1", name: "Ann", connected: false }]);
   roster([]);
   assert.deepEqual(events, [
     ["join", "p1", false], ["join", "p2", false],
     ["leave", "p1", null],
     ["join", "p1", true],
-    ["leave", "p1", null],
-    ["leave", "p2", null], ["removed", "p2", "removed"],
+    ["leave", "p2", null],
+    ["leave", "p1", null], ["removed", "p2", "removed"],
     ["removed", "p1", "expired"],
   ]);
 });
