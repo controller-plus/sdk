@@ -1,4 +1,4 @@
-import { ProtocolError, validateInstruments, validateViewId, validateRemoteView, validateNotice, validatePlayerLabel } from "./protocol.mjs";
+import { ProtocolError, validateInstruments, validateViewId, validateRemoteView, validateNotice, validatePlayerLabel, validatePlayerColor } from "./protocol.mjs";
 import { normalizeSurface } from "./surface.mjs";
 
 export function mergeInstruments(current, patch) {
@@ -29,6 +29,7 @@ export function privateView(view, options) {
   if (view.kind === "remote") validateRemoteView(view);
   if (view.notice !== undefined) validateNotice(view.notice);
   if (view.playerLabel !== undefined) validatePlayerLabel(view.playerLabel);
+  if (view.playerColor !== undefined) validatePlayerColor(view.playerColor);
   if (view.kind === "gamepad" && view.instruments != null) {
     const instruments = usableInstruments(view.instruments);
     view = { ...view };

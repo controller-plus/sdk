@@ -203,6 +203,12 @@ namespace ControllerPlus
                 foreach (char c in view.playerLabel) if (c < 32 || c > 126) return false;
                 fields.Add("\"playerLabel\":" + Quote(view.playerLabel));
             }
+            if (view.playerColor != null)
+            {
+                if (view.playerColor.Length != 7 || view.playerColor[0] != '#') return false;
+                for (int i = 1; i < 7; i++) if (!Uri.IsHexDigit(view.playerColor[i])) return false;
+                fields.Add("\"playerColor\":" + Quote(view.playerColor));
+            }
             if (view.id != null) fields.Add("\"id\":" + Quote(view.id));
             if (view.layout != null) { if (view.layout != "compact" && view.layout != "full" && view.layout != "classic") return false; fields.Add("\"layout\":" + Quote(view.layout)); }
             if (view.move != null) { if (view.move != "stick" && view.move != "dpad") return false; fields.Add("\"move\":" + Quote(view.move)); }

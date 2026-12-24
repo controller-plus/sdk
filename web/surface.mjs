@@ -8,7 +8,7 @@ import { accentKeys, liveKey, liveText } from "../src/keyboard-input.mjs";
 import { layoutFor, keyRows, applyKey, textOf } from "../src/keyboards.mjs";
 import { padTheme } from "./gamepad-paint.mjs";
 import { surfaceOutline, paintSurfaceShell, paintSurfaceLCD, paintKey, paintMenuKey, paintQuickKey, paintStrokes, paintPaperNote, paintTurnGlow, paintTrackpadTouches, paintSecretCover, lcdGeometry } from "./surface-paint.mjs";
-import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody } from "./body-glow.mjs";
+import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody } from "./body-glow.mjs";
 import { touchRects } from "./touch-layout.mjs";
 import { watchPixelFonts } from "./pixel-font.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
@@ -241,6 +241,7 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     ctx.setTransform(sx * viewport.scale, 0, 0, sy * viewport.scale, sx * viewport.x, sy * viewport.y);
     paintBodyGlow(ctx, surfaceOutline(fit), theme, { cut: cut ? surfaceOutline(fit) : null });
   }
+  const glowStops = onPlayerGlow(() => { if (sizeKey && viewport.scale) paintGlow(element.clientWidth, element.clientHeight, sizeKey); });
   function schedule() { if (!frame && !dead) frame = requestAnimationFrame(draw); }
 
   // ---------------------------------------------------------------------------------------
@@ -772,6 +773,6 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
     },
     setTurn(next) { if (next !== turn) { turn = next; sizeKey = ""; resize(); } },
     get id() { return desc?.id || null; },
-    destroy() { suspendInputs(true);dead = true; cancelAnimationFrame(frame); observer.disconnect(); events.abort(); backdrop.remove(); shell.remove(); live.remove(); access.remove(); },
+    destroy() { suspendInputs(true);dead = true; glowStops(); cancelAnimationFrame(frame); observer.disconnect(); events.abort(); backdrop.remove(); shell.remove(); live.remove(); access.remove(); },
   };
 }

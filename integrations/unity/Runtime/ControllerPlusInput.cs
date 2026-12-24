@@ -46,7 +46,7 @@ namespace ControllerPlus
             internal Player Away() { return new Player(Id, Name, false, null, App, null, features, ForeignMotion); }
         }
         [Serializable] public sealed class Choice { public string id; public string label; public string @event; }
-        [Serializable] public sealed class PrivateView { public string kind = "gamepad"; public string title; public string hint; public string text; public string role; public string clue; public string phase; public Choice[] choices; public bool submitted; [NonSerialized] public string id, layout, move, playerLabel; [NonSerialized] public CompactButton[] buttons; [NonSerialized] public bool start; [NonSerialized] public IReadOnlyDictionary<string, string> captions; }
+        [Serializable] public sealed class PrivateView { public string kind = "gamepad"; public string title; public string hint; public string text; public string role; public string clue; public string phase; public Choice[] choices; public bool submitted; [NonSerialized] public string id, layout, move, playerLabel, playerColor; [NonSerialized] public CompactButton[] buttons; [NonSerialized] public bool start; [NonSerialized] public IReadOnlyDictionary<string, string> captions; }
         [Serializable] private sealed class ViewPayload { public string playerId; public PrivateView view; }
         [Serializable] private sealed class ViewCommand { public int v = 1; public string type = "command"; public string command = "view"; public ViewPayload payload; }
         [Serializable] private sealed class RemovePayload { public string playerId; }

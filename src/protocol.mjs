@@ -2,7 +2,7 @@ import { NEUTRAL } from "./controls.mjs";
 
 export const VERSION = 1;
 /** This SDK's version; the browser controller reports it as its app version. */
-export const SDK_VERSION = "0.37.1";
+export const SDK_VERSION = "0.38.0";
 /**
  * Controller app versions. A phone says which app and version it is in its hello
  * (`app: { platform, version }`); a game can require a minimum (`requires: { controller }`).
@@ -334,6 +334,13 @@ export function validateInstruments(value) {
 export function validatePlayerLabel(value) {
   if (typeof value !== "string" || value.length > 16 || !/^[\x20-\x7e]*$/.test(value))
     throw Object.assign(new ProtocolError("invalid_view", "playerLabel: Expected up to 16 printable ASCII characters."), { path: "view.playerLabel" });
+  return value;
+}
+/** A game's color for one phone's player, as "#rrggbb": the light around the controller takes it
+ *  on every kind of view, so people in one room see at once whose phone is whose. */
+export function validatePlayerColor(value) {
+  if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value))
+    throw Object.assign(new ProtocolError("invalid_view", 'playerColor: Expected a color such as "#25b8a9".'), { path: "view.playerColor" });
   return value;
 }
 // page: where the controller is served. "/join" by default (developer servers keep their own

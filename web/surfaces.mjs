@@ -20,7 +20,7 @@ import { BUTTONS, CLASSIC_LABELS, clamp } from "../src/controls.mjs";
 import { surfaceLayout, gamepadInstruments, dashTargets, wheelPaddles } from "./surface-layout.mjs";
 import { padTheme, roundRect, fill, text, rubber } from "./gamepad-paint.mjs";
 import { paintHardwareStatic, paintHardwareDynamic, paintWheelRim, decorateHardware, hardwareSilhouette, hardwareModules } from "./wheel-flight-paint.mjs";
-import { bodyGlowField, drawBodyGlow, seeThroughBody } from "./body-glow.mjs";
+import { bodyGlowColor, bodyGlowField, drawBodyGlow, seeThroughBody } from "./body-glow.mjs";
 import { watchPixelFonts } from "./pixel-font.mjs";
 import { inputTime } from "./input-time.mjs";
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -430,7 +430,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     ctx.drawImage(part.canvas,rect.x,rect.y,rect.w,rect.h);
   }
   function background(now) {
-    const key = [s.mode,W,H,dpr,L.side,L.bottom,animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0].join("/");
+    const key = [s.mode,W,H,dpr,L.side,L.bottom,bodyGlowColor(t),animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0].join("/");
     if(key !== staticKey || !staticCanvas) {
       staticKey = key; partCache.clear(); staticCanvas ||= document.createElement("canvas");
       staticCanvas.width=canvas.width;staticCanvas.height=canvas.height;
@@ -454,7 +454,7 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
     if(canvas.clientWidth!==W || canvas.clientHeight!==H)resize();
     if(!W || !H || !fontsReady())return;
     const hintPage = status.notice ? Math.floor((now-hintSince)/LCD_PAGE_MS) : 0;
-    const key=JSON.stringify([hintPage,receiving,s.half,W,H,dpr,L.side,L.bottom,s.mode,s.steer,s.gas,s.brake,s.roll,s.pitch,s.throttle,s.fire,[...s.keys],s.start,s.select,s.menu,s.center,labels(),status,tilt,
+    const key=JSON.stringify([hintPage,receiving,bodyGlowColor(t),s.half,W,H,dpr,L.side,L.bottom,s.mode,s.steer,s.gas,s.brake,s.roll,s.pitch,s.throttle,s.fire,[...s.keys],s.start,s.select,s.menu,s.center,labels(),status,tilt,
       animation&&!reduced.matches&&t.fx!=="none"?Math.floor(now/32):0,status.attract?Math.floor(now/110):0,status.instruments.shift?Math.floor(now/120):0,status.instruments.stall?Math.floor(now/450):0,now<flashUntil?now:0]);
     if(key===drawnKey)return;drawnKey=key;
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);

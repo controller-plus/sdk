@@ -3,7 +3,7 @@ import { padLayout, padViewport, padPoint, padTargets, dpadTargets, hitPad, dpad
 import { controlName, PART_NAMES } from "./gamepad-parts.mjs";
 import { padTheme, paintPlastic, paintShellDetails, paintFinish, paintMetalLight, paintShoulders, paintControls, paintLCD, paintEffects, paintPressLight, paintCaptions } from "./gamepad-paint.mjs";
 import { REST_LIGHT, lightMoved, reactsToTilt } from "./look-tilt.mjs";
-import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody } from "./body-glow.mjs";
+import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody } from "./body-glow.mjs";
 import { inputTime } from "./input-time.mjs";
 import { spokenLabel } from "./face-shapes.mjs";
 import { safeAreaReader } from "./safe-area.mjs";
@@ -132,6 +132,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     ctx.setTransform(sx * viewport.scale, 0, 0, sy * viewport.scale, sx * viewport.x, sy * viewport.y);
     paintBodyGlow(ctx, padSilhouette(l), theme, { cut: cut ? bodyPath(l) : null });
   }
+  const glowStops = onPlayerGlow(() => { if (sizeKey) paintGlow(element.clientWidth, element.clientHeight, sizeKey); });
   function update(next) {
     // A caller that mirrors a physical pad passes axes and buttons only: held extras stand.
     const held = next.extra || extras;
@@ -409,6 +410,6 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     },
     setPaused(value){paused=value;if(paused){cancelAnimationFrame(frame);frame=0;}else{dirty=true;schedule();}},
     neutral(){for(const timer of timers)clearTimeout(timer);timers.clear();pointers.clear();lastTap.clear();keys.clear();menuDown=disconnectDown=false;const had=extras.length;extras=[];update({...NEUTRAL(),extra:[]});if(had)onParts([]);},
-    destroy(){dead=true;cancelAnimationFrame(frame);clearInterval(hintTimer);observer.disconnect();events.abort();for(const timer of timers)clearTimeout(timer);pointers.clear();lastTap.clear();keys.clear();element.replaceChildren();},
+    destroy(){dead=true;glowStops();cancelAnimationFrame(frame);clearInterval(hintTimer);observer.disconnect();events.abort();for(const timer of timers)clearTimeout(timer);pointers.clear();lastTap.clear();keys.clear();element.replaceChildren();},
   };
 }

@@ -1,6 +1,6 @@
 import { paintPlastic, paintFinish, paintEffects, roundRect } from "./gamepad-paint.mjs";
 import { remoteLayout, remoteOutline, remoteBodyPath, remoteBacking } from "./remote-layout.mjs";
-import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody, BODY_GLOW } from "./body-glow.mjs";
+import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody, BODY_GLOW } from "./body-glow.mjs";
 import { createMotionGlass } from "./remote-motion-glass.mjs";
 import { createCentreHold } from "./remote-centre-feedback.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
@@ -131,6 +131,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     ctx.setTransform(sx, 0, 0, sy, sx * left, sy * top);
     paintBodyGlow(ctx, remoteBodyPath(w, h), lookTheme, { cut: cut ? remoteBodyPath(w, h) : null, unit: scale });
   }
+  const glowStops = onPlayerGlow(() => layout());
   const ruler = document.createElement("canvas").getContext("2d");
   function layout() {
     const c = config(), w = element.clientWidth, h = element.clientHeight;
@@ -461,6 +462,6 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     neutral,
     setPaused(value) { if (paused === !!value) { paintMotionState(); return; } paused = !!value; if (paused) { neutral(); stopSensor(); pose = null; detector.raw = null; receiving = false; clearTimeout(watchdog); } else { if (enabled) { startSensor(); clearTimeout(watchdog); sampling = "starting"; watchdog = setTimeout(loseSamples,1200); } emit(); } report(); },
     targets() { return [...element.querySelectorAll('[data-remote-control]')].filter(e => !e.hidden).map(e => { const r = e.getBoundingClientRect(), id = e.dataset.remoteControl; return { id, kind: id === "stick.left" ? "stick" : id === "remote.aim" ? "aim" : "button", label: e.getAttribute("aria-label") || e.textContent, rect: [r.x,r.y,r.width,r.height], center: [r.x+r.width/2,r.y+r.height/2], ...(id === "stick.left" ? { drag: { x: [r.width*.5,0], y: [0,r.height*.5] } } : {}) }; }); },
-    destroy() { cancelAnimationFrame(lookFrame);abort.abort(); resize.disconnect(); clearTimeout(watchdog); clearTimeout(flashTimer); clearTimeout(centerTimer); clearTimeout(noticeTimer); glass.destroy(); if (statusCard) { motion.classList.remove("remote-small"); delete motion.dataset.remoteControl; motion.onclick = originalMotionClick; statusCard.append(motion); } element.replaceChildren(); },
+    destroy() { glowStops();cancelAnimationFrame(lookFrame);abort.abort(); resize.disconnect(); clearTimeout(watchdog); clearTimeout(flashTimer); clearTimeout(centerTimer); clearTimeout(noticeTimer); glass.destroy(); if (statusCard) { motion.classList.remove("remote-small"); delete motion.dataset.remoteControl; motion.onclick = originalMotionClick; statusCard.append(motion); } element.replaceChildren(); },
   };
 }

@@ -44,12 +44,13 @@ namespace ControllerPlus
         /// or a wheel back to a gamepad sends "gamepad". `completeControls` asks for every control, `labels` for standard, classic or playstation lettering.
         /// `faceLabels` names the four face buttons (capitals, digits, spaces and dashes, up to 8). `captions` prints names beside controls: stick.left, dpad,
         /// shoulder.right, trigger.left, face.south, menu.start and so on. When `phase` changes, the phone lets go of everything the player holds: a menu's
-        /// button does not reach the match. `viewId` asks for a ViewResult.</summary>
+        /// button does not reach the match. `viewId` asks for a ViewResult. `playerColor` ("#25b8a9", or "#" + ColorUtility.ToHtmlStringRGB(color)) lights the
+        /// edge around the controller, so everybody sees whose phone is whose: send it with a `playerLabel` that names the player in words.</summary>
         public static string Gamepad(string title = null, string hint = null, string layout = null, string move = null, IReadOnlyList<ControllerPlusInput.CompactButton> buttons = null, bool start = false,
             IReadOnlyDictionary<string, string> captions = null, (string south, string east, string west, string north)? faceLabels = null, string labels = null, bool completeControls = false,
-            IReadOnlyList<string> modes = null, string motion = null, string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null)
+            IReadOnlyList<string> modes = null, string motion = null, string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null, string playerColor = null)
         {
-            var view = Common("gamepad", title, hint, modes, captions, labels, playerLabel, instruments, feedback, phase, viewId);
+            var view = Common("gamepad", title, hint, modes, captions, labels, playerLabel, instruments, feedback, phase, viewId, playerColor);
             view.Text("layout", One(layout, "layout", "compact", "full", "classic")).Text("move", One(move, "move", "stick", "dpad")).Text("motion", One(motion, "motion", "steering", "flight", "remote")).Flag("start", start).Flag("completeControls", completeControls);
             if (buttons != null)
             {
@@ -80,10 +81,10 @@ namespace ControllerPlus
         /// buttons are the same two, its sticks are the stick and the pointer, and `captions` and `labels` are for it.</summary>
         public static string Remote(IReadOnlyList<string> buttons, string title = null, string hint = null, bool stick = false, string stickHand = null, string hold = null, string hand = null,
             AimSpot? aimAt = null, bool autoCentre = false, string centre = null, IReadOnlyList<string> modes = null, IReadOnlyDictionary<string, string> captions = null, string labels = null,
-            string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null)
+            string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null, string playerColor = null)
         {
             if (buttons == null || buttons.Count < 1 || buttons.Count > 2) throw Wrong("buttons", "a Remote has one or two");
-            var view = Common("remote", title, hint, modes ?? RemoteFirst, captions, labels, playerLabel, instruments, feedback, phase, viewId); var list = new List<string>();
+            var view = Common("remote", title, hint, modes ?? RemoteFirst, captions, labels, playerLabel, instruments, feedback, phase, viewId, playerColor); var list = new List<string>();
             for (int i = 0; i < buttons.Count; i++) list.Add(new Fields().Text("id", Faces[i]).Text("label", Spoken(buttons[i], "buttons", 12)).End());
             view.Raw("buttons", List(list)).Raw("stick", stick ? "true" : "false").Text("stickHand", One(stickHand, "stickHand", "same", "other")).Text("hold", One(hold, "hold", "upright", "point")).Text("hand", One(hand, "hand", "left", "right")).Flag("autoCentre", autoCentre);
             if (aimAt.HasValue)
@@ -97,8 +98,9 @@ namespace ControllerPlus
 
         /// <summary>A controller of the game's own: screens, keys, paper, a keyboard, a trackpad. Everything lands in PlayerEvent under the names given here.
         /// Keep `id` the same while only words, scores or timers change, so that typing and drawing stay; change it for a new question. `turn` lights the
-        /// phone whose turn it is. `accent` and every other colour is #RRGGBB or #RRGGBBAA. `legacy` is a view for apps too old to draw surfaces.</summary>
-        public static string Surface(string id, Part root, (bool you, string name, string color)? turn = null, string accent = null, string legacy = null, IReadOnlyList<string> feedback = null, string viewId = null)
+        /// phone whose turn it is. `accent` and every other colour is #RRGGBB or #RRGGBBAA. `legacy` is a view for apps too old to draw surfaces. `playerColor`
+        /// (#RRGGBB) lights the edge around the phone's controller, as in Gamepad: the player's own colour, on every screen of the game.</summary>
+        public static string Surface(string id, Part root, (bool you, string name, string color)? turn = null, string accent = null, string legacy = null, IReadOnlyList<string> feedback = null, string viewId = null, string playerColor = null)
         {
             if (string.IsNullOrEmpty(id)) throw Wrong("id", "name the surface");
             if (root == null) throw Wrong("root", "give a part");
@@ -106,7 +108,7 @@ namespace ControllerPlus
             if (root.Depth > 6) throw Wrong("root", "rows and columns nest at most 6 deep");
             var surface = new Fields().Raw("v", "1").Text("id", Cut(id, 60, "surface id")).Raw("root", root.Json).Text("accent", Colour(accent, "accent"));
             if (turn.HasValue) surface.Raw("turn", new Fields().Raw("you", turn.Value.you ? "true" : "false").Text("name", Cut(turn.Value.name, 24, "turn name")).Text("color", Colour(turn.Value.color, "turn")).End());
-            var view = new Fields().Text("kind", "surface").Text("id", ViewId(viewId)).Raw("surface", surface.End()).Raw("feedback", Feedback(feedback));
+            var view = new Fields().Text("kind", "surface").Text("id", ViewId(viewId)).Raw("surface", surface.End()).Text("playerColor", Own(playerColor)).Raw("feedback", Feedback(feedback));
             if (legacy != null) { string problem = Problem(legacy); if (problem != null) throw Wrong("legacy", problem); view.Raw("legacy", legacy); }
             return view.End();
         }
@@ -334,6 +336,7 @@ namespace ControllerPlus
             foreach (char c in text) if (!(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == ' ' || c == '-')) return false;
             return true;
         }
+        private static string Own(string color) { if (color != null && (color.Length != 7 || !IsColor(color))) throw Wrong("playerColor", "\"" + color + "\" is not #RRGGBB"); return color; }
         private static string Colour(string color, string field) { if (color != null && !IsColor(color)) throw Wrong(field, "\"" + color + "\" is not #RRGGBB or #RRGGBBAA"); return color; }
         private static string Icon(string icon) { if (!Contains(Icons, icon) && !Contains(LaterIcons, icon)) throw Wrong("icon", "there is no \"" + icon + "\""); return icon; }
         private static string Event(string name, int limit)
@@ -362,10 +365,10 @@ namespace ControllerPlus
             var list = new List<string>(); foreach (string kind in feedback) list.Add(ControllerPlusInput.Quote(One(kind ?? "", "feedback", "rumble", "sound"))); return List(list);
         }
         private static Fields Base(string type, string id, double? weight, double? size) { return new Fields().Text("type", type).Text("id", Cut(id, 40, "part id")).Number("weight", weight).Number("size", size); }
-        private static Fields Common(string kind, string title, string hint, IReadOnlyList<string> modes, IReadOnlyDictionary<string, string> captions, string labels, string playerLabel, ViewInstruments instruments, IReadOnlyList<string> feedback, string phase, string viewId)
+        private static Fields Common(string kind, string title, string hint, IReadOnlyList<string> modes, IReadOnlyDictionary<string, string> captions, string labels, string playerLabel, ViewInstruments instruments, IReadOnlyList<string> feedback, string phase, string viewId, string playerColor)
         {
             if (playerLabel != null && (playerLabel.Length == 0 || !Plain(playerLabel, 16))) throw Wrong("playerLabel", "1 to 16 printable ASCII characters (see ControllerPlusView.Ascii), not \"" + playerLabel + "\"");
-            var view = new Fields().Text("kind", kind).Text("id", ViewId(viewId)).Text("title", title).Text("hint", hint).Text("phase", phase).Text("playerLabel", playerLabel).Text("labels", One(labels, "labels", "classic", "standard", "playstation")).Raw("feedback", Feedback(feedback));
+            var view = new Fields().Text("kind", kind).Text("id", ViewId(viewId)).Text("title", title).Text("hint", hint).Text("phase", phase).Text("playerLabel", playerLabel).Text("playerColor", Own(playerColor)).Text("labels", One(labels, "labels", "classic", "standard", "playstation")).Raw("feedback", Feedback(feedback));
             if (captions != null)
             {
                 var names = new Fields();

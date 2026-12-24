@@ -12,6 +12,8 @@ export type RemoteEvent = {event:'swing';payload:Swing}|{event:'flick';payload:F
 export function validateNotice(value:unknown):Notice;
 /** A game's name for one player ("P1 RED"): up to 16 printable ASCII characters. Throws ProtocolError otherwise. */
 export function validatePlayerLabel(value:unknown):string;
+/** A game's color for one player ("#22c7b8"), which lights the edge around that phone's controller. Throws ProtocolError otherwise. */
+export function validatePlayerColor(value:unknown):string;
 export function validateRemoteView(value:unknown):RemoteView;
 export function validateRemoteEvent(event:'swing',payload:unknown):Swing;
 export function validateRemoteEvent(event:'flick',payload:unknown):Flick;
@@ -76,7 +78,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.37.1';
+export const SDK_VERSION:'0.38.0';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}

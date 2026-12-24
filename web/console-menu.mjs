@@ -1,5 +1,5 @@
 import {paintFinish,paintEffects} from "./gamepad-paint.mjs";
-import {paintBodyGlow,bodyGlowColor,bodyGlowDensity,seeThroughBody} from "./body-glow.mjs";
+import {paintBodyGlow,bodyGlowColor,bodyGlowDensity,onPlayerGlow,seeThroughBody} from "./body-glow.mjs";
 // Every MENU key opens this LCD list, where the same key is BACK. The playing controller stays mounted underneath.
 import { createGamepad } from "./gamepad.mjs";
 import { CLASSIC_LABELS } from "../src/controls.mjs";
@@ -157,7 +157,7 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:a
     const body={width:w,height:h,outline};paintFinish(ctx,body,t,t.bodyId||'classic');if(animation()&&!reduced.matches)paintEffects(ctx,body,t,t.bodyId||'classic',now);ctx.restore();
     if(!document.hidden&&animation()&&!reduced.matches&&t.fx!=='none')effectFrame=requestAnimationFrame(paintLook);
   }
-  const resize=new ResizeObserver(()=>paintLook());resize.observe(shell);
+  const resize=new ResizeObserver(()=>paintLook());resize.observe(shell);const glowStops=onPlayerGlow(()=>paintLook());
   function refresh(){
     if(dead)return;const all=rows();cursor=Math.min(cursor,all.length-1);title.textContent=`MENU ${cursor+1}/${all.length}`;
     const old=list.scrollTop;list.replaceChildren();let section="";
@@ -178,7 +178,7 @@ function createRemoteMenu({element,rows,onClose,onPress,theme,animation,cursor:a
     if(icon){key.classList.add("menu-key");key.dataset.icon=icon;key.innerHTML=menuIconSVG(icon);make("span","",key).textContent=name;key.setAttribute("aria-label",MENU_ICONS[icon].name);}else key.textContent=name;}
   element.addEventListener("keydown",e=>{const action={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Escape:"close",Enter:"activate"}[e.key];if(action){e.preventDefault();navigate(action);}},{signal:events.signal});
   element.tabIndex=0;refresh();element.focus({preventScroll:true});
-  return {refresh,setTurn(){},destroy(){dead=true;cancelAnimationFrame(effectFrame);resize.disconnect();events.abort();element.classList.remove("remote-menu");element.replaceChildren();}};
+  return {refresh,setTurn(){},destroy(){dead=true;glowStops();cancelAnimationFrame(effectFrame);resize.disconnect();events.abort();element.classList.remove("remote-menu");element.replaceChildren();}};
 }
 
 // cursor: the row the list opens on (BACK from a row's own screen comes back to that row).

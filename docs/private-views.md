@@ -18,8 +18,8 @@ The browser draws game screens in landscape, including surfaces and the older dr
 | Kind | Use and fields |
 | --- | --- |
 | `surface` | Compose LCDs, keys, canvas, keyboard and trackpad. See [Custom controllers](custom-controllers.md). Preferred for new layouts. |
-| `gamepad` | `title`, `hint`, `playerLabel`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional [`parts`](input-api.md#choose-the-sticks-buttons-and-shoulders), `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start` and `captions`. See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
-| `remote` | One or two named positional buttons, required `stick` boolean, optional `hand`, `playerLabel` and `instruments.lcd`. See [Remote](remote.md). |
+| `gamepad` | `title`, `hint`, `playerLabel`, `playerColor`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional [`parts`](input-api.md#choose-the-sticks-buttons-and-shoulders), `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start` and `captions`. See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
+| `remote` | One or two named positional buttons, required `stick` boolean, optional `hand`, `playerLabel`, `playerColor` and `instruments.lcd`. See [Remote](remote.md). |
 | `waiting` | `title`, `text`, optional `sub`. Becomes an LCD surface on capable clients. |
 | `choices` | `title`, `text`, 1–12 `choices: [{ id, label, event?, color? }]`, `submitted`, optional `status`. Sends `payload.target`; event defaults to `choice`. |
 | `secret-role` | Existing role UI: `role`, `clue`, `title`, `text`, `choices`, `submitted`, `phase`, `alive`. Useful as a legacy fallback. |
@@ -43,6 +43,7 @@ Gamepad, Wheel and Flight use `kind: 'gamepad'`. Remote can use a dedicated `kin
 | `title` | Not drawn | Not drawn | Not drawn |
 | `hint` | Temporary LCD message | Not drawn | Not drawn |
 | `playerLabel` | The LCD's big line, in place of the name the player typed; the route and ping stay under it | The LCD's top line, in place of the name | The LCD's top line, in place of the name |
+| `playerColor` | The edge around the controller glows in it | The edge around the parts glows in it | The edge around the parts glows in it |
 | `instruments.lcd` | Up to three game lines in place of status lines, after a temporary message clears | Replaces input bars | Replaces input bars |
 | `instruments.rpm`, `shift` | Not drawn | RPM and shift lights | Not drawn |
 | `instruments.stall` | Not drawn | Not drawn | STALL lamp |
@@ -52,8 +53,14 @@ Gamepad, Wheel and Flight use `kind: 'gamepad'`. Remote can use a dedicated `kin
 **Which player am I.** Give each phone's view a `playerLabel`, the game's own name for that player, such as `'P1 RED'` (up to 16 printable ASCII characters). The browser controller shows it where the player's typed name was, in every mode, and keeps the route and ping on the Gamepad's screen. Remote shows it in place of the name and seat number. It stays until a view without it arrives. A notice that a player joined or left does not cover the game's `instruments.lcd` lines; it goes to Connection details. The next iOS and Android builds also show this label. Earlier installed versions keep their usual player name or seat number.
 
 ```js
-room.view(playerId, { kind: 'gamepad', playerLabel: 'P' + (seat + 1) + ' ' + colorName, hint: 'Move with the stick' });
+room.view(playerId, { kind: 'gamepad', playerLabel: 'P' + (seat + 1) + ' ' + colorName, playerColor: colors[seat], hint: 'Move with the stick' });
 ```
+
+![Four phones in one game: the edge around each controller glows teal, orange, lime or violet, and its screen says P1 TEAL, P2 ORANGE, P3 LIME or P4 VIOLET](images/player-color.webp)
+
+*Four phones in one game. Look at the edge around each controller: it has its player's color.*
+
+`playerColor`, such as `'#22c7b8'`, lights the edge around the controller, so everybody in the room sees whose phone is whose. It works with every kind of view, also `surface` and `remote`. Send it with each view, like `playerLabel`: a view without it brings back the grey edge. Always use the two together, because some players cannot tell every color apart. The controller keeps your color's hue and limits its brightness, so that the edge stays visible beside light and dark controllers. The browser controller has it from SDK 0.38.0 on. The iPhone and Android apps keep the grey edge for now.
 
 Use `instruments.lcd` for game messages that must appear in Wheel and Flight. Each line holds up to 20 printable ASCII characters. Remote shows these lines on its main LCD; notices use a separate status LCD. Native app rendering must be checked against the app release used by your game.
 

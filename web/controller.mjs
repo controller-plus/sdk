@@ -23,6 +23,7 @@ import { gamepadInstruments } from "./surface-layout.mjs";
 import { createSurfaceView, testViewportPoint, testViewportRect } from "./surface.mjs";
 import { isSurfaceRelease } from "./trackpad-gesture.mjs";
 import { createGamepad, pressKind } from "./gamepad.mjs";
+import { setPlayerGlow } from "./body-glow.mjs";
 import { createLookTilt } from "./look-tilt.mjs";
 import { normalizeParts, partsOfLayout, namedLayout, nearestLayout, partRows, sideChoice, withSide, under, FIRST_IDS, PART_HELP, PART_SHORT, SHOULDER_SHORT } from "./gamepad-parts.mjs";
 import { createPressFeedback } from "./press-feedback.mjs";
@@ -838,6 +839,7 @@ function renderViewContent(view, requestId = view.id) {
   if (latestView?.kind !== view.kind || latestView?.phase !== view.phase)
     neutralize();
   latestView = view;
+  setPlayerGlow(view.playerColor);
   if (!["gamepad","remote"].includes(view.kind)) hideRemote();
   if (view.kind === "remote" && !storeRead("localStorage","controller-mode") && controlMode !== "remote") {
     controlMode="remote";$("mode-select").value="remote";$("mode-button").textContent="Remote";
@@ -1616,7 +1618,7 @@ function leaveRoom() {
   statusUI.setMessage(null);statusUI.show(null,"","host");
   updatePadStatus({ route: "NOT CONNECTED", connected: false, hint: "", link: "off", quality: 0 });
   setConnection("Not connected");
-  terminalCode=null;statusUI.show(null);statusUI.setNotice(null);hideRemote();gameName="Not connected";playerNumber=null;
+  terminalCode=null;statusUI.show(null);statusUI.setNotice(null);hideRemote();gameName="Not connected";playerNumber=null;setPlayerGlow(null);
   hideSurface();hideDrawn();
   $("pad").hidden = true;$("private-view").hidden = true;
   document.documentElement.classList.remove("playing-pad");

@@ -95,8 +95,8 @@ test('the connected controller sends contact cancellation while its surface is s
   if(req.url==='/api/events')return res.writeHead(204).end();
   if(!await serveControllerAssets(req,res))res.writeHead(404).end();
  });
- await new Promise(r=>server.listen(49521,'127.0.0.1',r));
- const host=new ControllerHost({server,origin:'http://127.0.0.1:49521'}),events=[];
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const host=new ControllerHost({server,origin:'http://127.0.0.1:'+server.address().port}),events=[];
  host.on('join',({playerId})=>host.setView(playerId,surface({id:'contact',root:trackpad({touchEvent:'touch'})})));
  host.on('event',e=>events.push(e));
  t.after(async()=>{await host.close();server.closeAllConnections();await new Promise(r=>server.close(r));});

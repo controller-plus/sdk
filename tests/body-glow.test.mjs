@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {serveControllerAssets} from '../adapters/node-host.mjs';
 import {findChrome, withControllerTest} from '../testing/index.mjs';
-import {BODY_GLOW, BODY_GLOW_SHIFTS, bodyGlowAlpha, bodyGlowColor, seeThroughBody} from '../web/body-glow.mjs';
+import {BODY_GLOW, BODY_GLOW_SHIFTS, bodyGlowAlpha, bodyGlowColor, playerGlowColor, seeThroughBody} from '../web/body-glow.mjs';
 import {FINISHES, padTheme} from '../web/finish-catalogue.mjs';
 
 const chrome = await findChrome();
@@ -119,6 +119,33 @@ test('every finish on every layout and shape: lit 8 points out, black 60 points 
     assert.deepEqual(failed, []);
     // The named seams, and no others: one that now passes must leave the list.
     assert.deepEqual(seams.map(line => line.split(':')[0]).sort(), [...SEAMS].sort());
+  });
+});
+
+// A game may give the glow its player's colour (tests/player-color.test.mjs has the colour itself).
+// Every body, pale, dark or of nearly that colour, keeps its edge. A white player's glow on a pale
+// body is grey beside grey: there the words of `playerLabel` do the work.
+test("a player's colour lights every shape and stays apart from every body", browser, async t => {
+  await fixture(t, async ({p, size, mount, finish, measure, shapes}) => {
+    const rows = [], failed = [];
+    for (const shape of shapes) {
+      await size(portrait(shape) ? 390 : 844, portrait(shape) ? 844 : 390, 2);
+      await mount(shape, 'classic');
+      for (const id of ['classic', 'snow', 'graphite', 'sunflower', 'crystal']) {
+        await finish(id);
+        for (const color of ['#22c7b8', '#ffd23e', '#101a40']) {
+          await p.evaluate(`(async()=>{G.setPlayerGlow('${color}');for(let i=0;i<3;i++)await new Promise(r=>requestAnimationFrame(r));return true;})()`);
+          const m = await measure(), where = `${color} around ${id} on ${shape}`, bright = Math.max(...await p.evaluate('rgb(fixture.glowColor())')) / 76;
+          rows.push(where); assert.equal(await p.evaluate('fixture.glowColor()'), playerGlowColor(color), where);
+          if (m.far.brightest >= LIMITS.far * bright) failed.push(`${where}: 60 points out is ${m.far.brightest.toFixed(1)}, not black`);
+          if (m.profile.worst > LIMITS.profile * bright) failed.push(`${where}: ${m.profile.worst.toFixed(1)} levels from the contract's falloff`);
+          if (together(m) && !SEAMS.includes(`${id} on ${shape}`)) failed.push(`${where}: ${apart(m)}`);
+        }
+        await p.evaluate('G.setPlayerGlow(null),true');
+      }
+    }
+    console.log(JSON.stringify({cases: rows.length, failures: failed.length}));
+    assert.deepEqual(failed, []);
   });
 });
 
