@@ -8,7 +8,9 @@ import { RelayRoom } from "../src/relay-host.mjs";
 import { ControllerHost } from "../adapters/node-host.mjs";
 import { Session } from "../src/client.mjs";
 import { gamepadInstruments } from "../web/surface-layout.mjs";
-import { paintReadout } from "../web/gamepad-paint.mjs";
+import { paintCaptions, paintReadout, padTheme } from "../web/gamepad-paint.mjs";
+import { padLayout, screenFit } from "../web/gamepad-layout.mjs";
+import { STANDARD_LABELS } from "../src/controls.mjs";
 
 function clock() {
   let at = 0, id = 0;
@@ -177,4 +179,24 @@ test("pixel readouts fit phone LCDs and truncate long lines without overflowing 
     assert.ok(drawn.every(line => line.value.length<=20 && line.x>=0 && line.x+line.width<=w && line.y>0 && line.y<h));
     assert.equal(input[0].length,20);
   }
+});
+
+test("a caption that only repeats the word on its key is left out", () => {
+  const words = { "face.south": "BOOST", "face.east": "BRAKE", "face.west": "DRIFT", "face.north": "RESET" };
+  const captions = { "stick.left": "Steer", "face.south": "Boost", "face.east": " brake ", "face.west": "Hold to drift", "face.north": "Back on track" };
+  const drawn = (layout, labels, given = captions) => {
+    const out = new Set(), noop = () => {};
+    const ctx = new Proxy({ measureText: word => ({ width: word.length * 8 }), fillText: word => out.add(word) }, { get: (o, key) => key in o ? o[key] : noop, set: () => true });
+    paintCaptions(ctx, padLayout({ screen: screenFit(1000, 450), ...layout }), padTheme("classic"), given, labels);
+    return [...out].sort();
+  };
+  const parts = { left: "stick", right: "buttons-4", shoulders: "none" };
+  // The keys say BOOST and BRAKE themselves. A caption that says more, or that names a stick, stays.
+  for (const [layout, stick] of [[{ complete: true }, ["STEER"]], [{ parts }, ["STEER"]], [{}, []]]) {
+    assert.deepEqual(drawn(layout, words), ["BACK ON TRACK", "HOLD TO DRIFT", ...stick], JSON.stringify(layout));
+    assert.deepEqual(drawn(layout, STANDARD_LABELS), [" BRAKE ", "BACK ON TRACK", "BOOST", "HOLD TO DRIFT", ...stick], JSON.stringify(layout));
+  }
+  // A game's small gamepad names its own buttons; those names count as well.
+  const compact = { move: "stick", buttons: [{ id: "face.south", label: "Jump" }, { id: "face.east", label: "Dash" }] };
+  assert.deepEqual(drawn({ compact }, words, { "face.south": "JUMP", "face.east": "Fire" }), ["FIRE"]);
 });

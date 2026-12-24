@@ -76,7 +76,7 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     if (dirty) {
       clear(contexts[1]); paintShoulders(contexts[1], l, theme, input.buttons, "#000");
       clear(contexts[2]); paintControls(contexts[2], l, theme, input, labels(), menuDown, { ...status, disconnectDown, light }); if(paintScreen)paintScreen(contexts[2],l,theme,status);else paintLCD(contexts[2], l, theme, status);
-      paintCaptions(contexts[2],l,theme,captions);
+      paintCaptions(contexts[2],l,theme,captions,labels());
       for (const [node, id] of access) {
         const i = BUTTONS.indexOf(id), down = id === "menu.select" && status.hostMissing ? disconnectDown : i >= 0 && input.buttons[i] > .5;
         node.classList.toggle("pressed", down);

@@ -81,7 +81,11 @@ RelayRoom emits physical input when it changes, not periodic refreshes. Passing 
 
 ## Gamepad, wheel, flight and Remote
 
-Send `kind: 'gamepad'` to allow the player's built-in controls. `completeControls: true` requests all controls including both sticks. `labels: 'classic'`, `'standard'` or `'playstation'` suggests lettering (PlayStation shapes are drawn by controllers that can; older ones show classic letters); `faceLabels` can provide all four positional keys with 1–2 uppercase ASCII letters/digits each. The bundled browser controller also accepts action names up to eight characters, such as `BRAKE` or `CRUISE`, using uppercase ASCII letters, digits, spaces and hyphens, starting with a letter or digit. These names fit the Gamepad, Wheel and Flight keys. The player's own lettering can override `labels`, but not `faceLabels`: they say what each button sends (a desktop app that swaps A and B, for example).
+Send `kind: 'gamepad'` to allow the player's built-in controls. `completeControls: true` requests all controls including both sticks. `labels: 'classic'`, `'standard'` or `'playstation'` suggests lettering (PlayStation shapes are drawn by controllers that can; older ones show classic letters).
+
+![The wheel in Bumper Circuit, with round keys that say RESET, DRIFT, BRAKE and BOOST](images/wheel-controls.webp)
+
+`faceLabels` names all four positional keys, either with letters or with what they do. Bumper Circuit sends `BOOST`, `BRAKE`, `DRIFT` and `RESET`. Each name has up to eight characters from A to Z, digits, spaces and hyphens, and starts with a letter or digit. The names are printed on the Gamepad, Wheel and Flight keys in the browser and in the iPhone and Android apps. Phone apps before 1.28.0 print names of one or two characters and otherwise keep their usual letters. The player's own lettering can override `labels`, but not `faceLabels`: they say what each button sends (a desktop app that swaps A and B, for example).
 
 `modes: ['wheel', 'gamepad']` or `['flight', 'gamepad']` lists supported modes in preference order. The browser switches to the first mode when the title or mode list changes. During that game, a player's MENU choice stays selected while it remains in the list. Resending the same title/list preserves it. An omitted list leaves the current mode alone. `motion: 'steering'`, `'flight'` or `'remote'` describes motion use; keep touch/gamepad alternatives usable without sensor permission. See [the demo games](games.md) for examples.
 
@@ -103,7 +107,7 @@ host.setView(playerId, {
 
 The names and colours follow button positions. Jump above is button 0; Dash is button 1. Movement still uses leftX/leftY; the D-pad uses buttons 12–15. Labels shrink before narrowing to fit, including wide 12-character names.
 
-Any gamepad view can add `captions`, for example `{ 'stick.left': 'Move', 'stick.right': 'Aim', 'face.south': 'Jump' }`. The full and classic pads print these names beside the controls. Caption keys include the face buttons, sticks, `dpad` (the whole cross), shoulders, triggers, Select and Start. Keep names short; the browser shrinks and narrows them to fit. Captions do not change input or the player's button lettering preference.
+Any gamepad view can add `captions`, for example `{ 'stick.left': 'Move', 'stick.right': 'Aim', 'face.south': 'Jump' }`. The full and classic pads print these names beside the controls. Caption keys include the face buttons, sticks, `dpad` (the whole cross), shoulders, triggers, Select and Start. Keep names short; they shrink and narrow to fit. A face button that already shows the same word leaves its caption out, so `BOOST` on the key and `Boost` in `captions` print once. Captions do not change input or the player's button lettering preference.
 
 Change names, captions and colours whenever the game needs it, such as Jump turning into Open beside a door. The stick and buttons the player holds stay held. A view with other controls (another `layout`, `move`, set of buttons or `parts`) is a new controller, and everything on the old one is let go first.
 

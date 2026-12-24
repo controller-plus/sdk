@@ -13,6 +13,7 @@ const FLAP_TRAVEL = 3;
 const translucent = color => color.length === 9 && color.slice(7).toLowerCase() !== "ff";
 import { PAD_THEMES, padTheme, shade } from "./finish-catalogue.mjs";
 import { paintPartsShell, paintPartsControls, partsFittings } from "./gamepad-parts-paint.mjs";
+import { controlName } from "./gamepad-parts.mjs";
 export { PAD_THEMES, padTheme } from "./finish-catalogue.mjs";
 const circle = (x, y, r) => { const p = new Path2D(); p.arc(x, y, r, 0, TAU); return p; };
 const roundRect = (x, y, w, h, r) => {
@@ -347,12 +348,19 @@ function paintFaceName(ctx,l,labels,i,c,r,color) {
   text(ctx,name,...c,size,color,{maxWidth:width});
 }
 
-export function paintCaptions(ctx,l,t,captions={}) {
+/** The word or letter on the key that a caption belongs to, or "" where no key shows one. */
+function capName(l,labels,id) {
+  if (l.parts) { const c = l.controls.find(c => c.kind === "button" && c.target === id); return c ? controlName(c, labels) : ""; }
+  const i = FACE_IDS.indexOf(id);
+  return l.faces[i] ? faceName(l,labels,i) : "";
+}
+
+export function paintCaptions(ctx,l,t,captions={},labels={}) {
   for (const [id,[x,y,w,h]] of Object.entries(padCaptionBoxes(l))) {
     const name = captions[id];
     if (typeof name !== "string" || !name) continue;
-    // A compact button already shows its name on its cap: the same caption under it is noise.
-    if (l.kind === "compact" && l.compactLabels?.[id]?.trim().toUpperCase() === name.trim().toUpperCase()) continue;
+    // The key already says it: the same word under it is noise.
+    if (capName(l,labels,id)?.trim().toUpperCase() === name.trim().toUpperCase()) continue;
     const word = name.toUpperCase();
     ctx.font = `800 ${h * .8}px Pixel,monospace`;
     const size = Math.max(h * .48, Math.min(h * .8, h * .8 * w / Math.max(1, ctx.measureText(word).width)));

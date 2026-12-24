@@ -66,7 +66,9 @@ Eight networked SDK players do not imply eight XInput devices: this recipe reads
 
 ## Racing with the wheel
 
-![A steering wheel flanked by the brake and accelerator pedals](images/wheel-controls.webp)
+![The wheel in Bumper Circuit: a brake on the left, an accelerator on the right and round keys that say RESET, DRIFT, BRAKE and BOOST](images/wheel-controls.webp)
+
+Bumper Circuit names the round keys with [`faceLabels`](input-api.md#gamepad-wheel-flight-and-remote).
 
 Select Wheel as the game's preferred mode and read steering plus two pedals. The built-in wheel sends ordinary input; the game chooses its throttle/brake model. This example also keeps a face-button brake for gamepad players. Physical pads can join, but do not receive phone views.
 
@@ -105,7 +107,7 @@ RPM is normalized from 0 to 1; shift is a boolean prompt. The patch keeps the vi
 
 ## Flight with instruments
 
-![The throttle and attitude display in the flight layout](images/flight-controls.webp)
+![The flight controls in Sky Slalom: a throttle on the left, a horizon in the middle and round keys that say BOOST, STEADY, BRAKE and FIRE](images/flight-controls.webp)
 
 Read roll and pitch from the left axes. Right-stick-up or right trigger provides throttle. This example uses the Sky Slalom convention, with south firing and east braking. It clears controls during connection loss and exports telemetry sending separately from input.
 
