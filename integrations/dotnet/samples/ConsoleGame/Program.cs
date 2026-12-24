@@ -26,7 +26,8 @@ session.Ready += () =>
 session.Disconnected += () => Console.WriteLine("host connection lost; every phone reads neutral until it returns");
 session.PlayerJoined += p => { positions[p.Id] = default; Console.WriteLine($"join {p.Id} {p.Name}"); Gamepad(p.Id, "Stick moves, A jumps, B fires"); };
 session.PlayerLeft += p => Console.WriteLine($"left {p.Id}");
-session.PlayerResumed += p => { Console.WriteLine($"resumed {p.Id}"); Gamepad(p.Id, "Welcome back"); };
+// A game that was restarted hears this first of a phone that was away, without PlayerJoined.
+session.PlayerResumed += p => { positions.TryAdd(p.Id, default); Console.WriteLine($"resumed {p.Id}"); Gamepad(p.Id, "Welcome back"); };
 session.PlayerRemoved += p => { positions.Remove(p.Id); Console.WriteLine($"removed {p.Id}"); };
 session.InvitationChanged += url => Console.WriteLine("invitation changed; show the new QR:\n" + QrCode.Encode(url).ToText());
 session.Error += e => Console.WriteLine($"error {e.Code}{(e.Fatal ? " (fatal)" : "")}: {e.Message}");

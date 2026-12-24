@@ -50,6 +50,7 @@ public sealed class PhoneGamePadSlots
     {
         this.session = session;
         session.PlayerJoined += p => Assign(p.Id);
+        session.PlayerResumed += p => Assign(p.Id); // a game that was restarted hears this first of a phone that was away
         session.PlayerRemoved += p => { int i = Array.IndexOf(seats, p.Id); if (i >= 0) seats[i] = null; };
     }
 

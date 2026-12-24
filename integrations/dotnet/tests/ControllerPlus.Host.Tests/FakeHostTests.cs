@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using ControllerPlus;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using static ControllerPlus.Tests.Harness;
 
 namespace ControllerPlus.Tests;
@@ -85,6 +87,32 @@ internal static class FakeHostTests
             var hello = host.Received[0];
             Check(hello.Contains("\"role\":\"host\"") && hello.Contains("\"room\":\"R\"") && hello.Contains("placeholder-token"), "hello fields: " + hello.Replace("placeholder-token", "<token>"));
             Check(session.Features.SetEquals(new[] { "seat-lifecycle", "surface-patch" }), "unknown feature not accepted");
+        });
+
+        Run("MonoGame and FNA: a phone that was away when the game started gets a gamepad when it comes back", () =>
+        {
+            using var host = new FakeHost(49050) { Script = async (ws, _) =>
+            {
+                await FakeHost.Send(ws, FakeHost.Welcome);
+                await FakeHost.Send(ws, FakeHost.State(("p1", false), ("p2", true)));
+                await FakeHost.Send(ws, FakeHost.State(("p1", true), ("p2", true)));
+                await FakeHost.Send(ws, FakeHost.Input("p1", 0));
+                await FakeHost.Send(ws, FakeHost.State(("p1", false), ("p2", true)));
+                await FakeHost.Send(ws, FakeHost.State(("p1", true), ("p2", true)));
+                await FakeHost.Send(ws, FakeHost.Input("p1", 0));
+                await Task.Delay(1500);
+            } };
+            using var session = new HostSession(new HostCredentials("ws://127.0.0.1:49050/ws", "R", "placeholder-token"), new HostOptions { RetryDelay = TimeSpan.FromMilliseconds(50) });
+            var slots = new Xna.PhoneGamePadSlots(session);
+            int back = 0;
+            session.PlayerResumed += _ => back++;
+            session.Start();
+            Until(session, () => back == 2 && session.Players["p1"].Input.IsDown(Button.South), "the phone came back twice");
+            Equal("p2", slots.PlayerId(PlayerIndex.One), "the phone that was there has the first slot");
+            Equal("p1", slots.PlayerId(PlayerIndex.Two), "the other one has the next, also after a second return");
+            Equal(null, slots.PlayerId(PlayerIndex.Three), "one slot for each phone");
+            var pad = slots.GetState(PlayerIndex.Two);
+            Check(pad.IsConnected && pad.Buttons.A == ButtonState.Pressed, "its button arrives");
         });
 
         Run("a frame before the welcome ends the connection as a fatal protocol error", () =>

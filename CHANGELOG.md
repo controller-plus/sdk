@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.38.5 (24 December 2026)
+
+**MonoGame and FNA: a phone that was away while you restarted your game gets its gamepad when it comes back.** Your new session hears of it with `PlayerResumed`, without `PlayerJoined`, and `PhoneGamePadSlots` gave it no slot. Copy the new `adapters/Xna/PhoneGamePads.cs` into your game.
+
+**The C# and Java samples know the same phone.** The C# console sample stopped with an error, and Java's Phone Dots left the phone without a dot.
+
 ## 0.38.4 (24 December 2026)
 
 **A name or message with half an emoji reaches your game.** The Node host cuts long names between two characters, never inside an emoji, and half an emoji in an event arrives as `\uFFFD`. The C client, which the C++, Python, Lua and GameMaker packages use, shows the same sign in the player list. One such name could close the connection of a game written in one of those languages, or in C#, and every try to reconnect met it again. Event bodies deeper than 16 levels are refused with `invalid_event`. A host that takes names itself can use the new [`playerName()`](docs/sdk-protocol.md#frame-validation).

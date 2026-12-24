@@ -95,5 +95,27 @@ final class SampleTests {
                         "the resumed phone got the current view");
             }
         });
+        test("sample: a phone that was away when the game started plays when it comes back", () -> {
+            try (NodeHost host = new NodeHost(); Phones phones = new Phones()) {
+                JsonObject ada = phones.join("a", "Ada", host.joinUrl(), null);
+                String a = ada.get("playerId").getAsString();
+                phones.cmd("drop", "a");
+                Thread.sleep(300);
+                try (HostClient client = new HostClient(host.credentials).start()) {
+                    check(client.awaitReady(java.time.Duration.ofSeconds(10)), "ready");
+                    PhoneDots game = new PhoneDots(client, 7);
+                    GameActions actions = new GameActions(client, game).watch(Button.SOUTH);
+                    frames(actions, game, 200);
+                    check(game.position(a) == null, "no dot while the phone is away");
+                    phones.join("a2", "Ada", host.joinUrl(), ada.get("resume").getAsString());
+                    frames(actions, game, 400);
+                    check(game.position(a) != null, "the phone has a dot");
+                    phones.cmd("input", "a2", "buttons", new int[] {Button.SOUTH.index()});
+                    phones.cmd("release", "a2");
+                    frames(actions, game, 300);
+                    eq(1, game.dashes(a), "and it plays");
+                }
+            }
+        });
     }
 }

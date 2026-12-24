@@ -90,8 +90,10 @@ public final class PhoneDots implements GameActions.Handler {
 
     @Override public void onResume(Player p) {
         Dot d = dots.get(p.id());
-        if (d != null) { d.connected = true; show(d); }
-        System.out.println("resume " + p.id() + " score " + (d == null ? 0 : d.score));
+        if (d == null) { onJoin(p); return; } // a game that was restarted hears this first of a phone that was away
+        d.connected = true;
+        show(d);
+        System.out.println("resume " + p.id() + " score " + d.score);
     }
 
     @Override public void onRemoved(Player p) {

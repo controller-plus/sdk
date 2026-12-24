@@ -28,6 +28,7 @@ public sealed class PhoneDotsGame : Game
         graphics = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 960, PreferredBackBufferHeight = 600 };
         IsMouseVisible = true;
         InactiveSleepTime = TimeSpan.Zero; // phones keep playing while another window has focus
+        Array.Fill(dots, new Vector2(480, 300));
         session = new HostSession(credentials);
         slots = new PhoneGamePadSlots(session);
         qr = QrCode.Encode(session.JoinUrl);

@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ControllerPlus.Host\ControllerPlus.Host.csproj" />
+    <Compile Include="..\..\adapters\Xna\PhoneGamePads.cs" Link="PhoneGamePads.cs" />
   </ItemGroup>
 </Project>
