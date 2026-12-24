@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.37.1 (24 December 2026)
+
+**More room around the Remote's thumb pad.** With two buttons and no stick, the pad covered the bright edge of the Remote's body. The body is now a little wider at its waist, so the pad and both screens stay clear of that edge, upright and sideways. The buttons keep their size.
+
+**Lava, Galaxy and the other decorated looks fit every part of the Remote.** Dark corners no longer show behind the round thumb pad and the four small keys, and the name at the bottom has a small plate instead of a dark strip. On a dark screen, the plus that marks where you aim is easy to see.
+
 ## 0.37.0 (24 December 2026)
 
 **Give a seat back when a player chooses Disconnect.** Browser controllers send a best-effort [`controller-leave` event](docs/sdk-relay-host.md#let-a-player-give-up-a-seat) on a deliberate exit from a game. The game decides whether to release that player's seat. Signal loss and reloads keep the existing reconnect path.

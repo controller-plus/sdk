@@ -6,6 +6,7 @@ import path from 'node:path';
 import { ControllerHost, serveControllerAssets } from '../adapters/node-host.mjs';
 import { findChrome, withControllerTest, waitFor } from '../testing/index.mjs';
 import { STATUS_CODES } from '../web/status.mjs';
+import { remoteLayout, remoteSmallKeys } from '../web/remote-layout.mjs';
 
 const chrome = await findChrome();
 const settle = phone => phone.evaluate('document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))');
@@ -105,6 +106,10 @@ test('Remote collars, controls and status fit the shaped shell across phone and 
               }
               const label=`${width}x${height}/${orientation}/${hand}/${stick}/${buttons}/${code || 'ready'}`,g=await phone.evaluate(geometry);
               check(g,label);measurements.push({label,...g});cases++;
+              if(!code)for(const [name,box]of Object.entries(remoteSmallKeys(remoteLayout(g.shell.width,g.shell.height,{hand,buttons:buttons==='one'?1:2,stick:stick==='on'}),hand))){
+                const c=g.controls.find(c=>c.id===({center:'calibrate',view:'remote.view',motion:'remote.motion',menu:'options'})[name]);
+                for(const [want,actual]of [[box.x,c.x-g.shell.x],[box.y,c.y-g.shell.y],[box.width,c.w],[box.height,c.h]])assert.ok(Math.abs(want-actual)<.1,`${label}: ${name} stands where the layout says: ${JSON.stringify([box,c])}`);
+              }
               if(process.env.CONTROLLER_PLUS_REMOTE_LOOK_CAPTURE_DIR && code==='M1')await phone.screenshot(path.join(process.env.CONTROLLER_PLUS_REMOTE_LOOK_CAPTURE_DIR,`${width}x${height}-${orientation}-${hand}-${stick}-${buttons}.png`));
               if(code==='M1') assert.ok(await phone.evaluate("document.getElementById('status-motion').getBoundingClientRect().height>=44"));
             }

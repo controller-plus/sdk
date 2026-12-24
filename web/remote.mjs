@@ -1,5 +1,5 @@
 import { paintPlastic, paintFinish, paintEffects, roundRect } from "./gamepad-paint.mjs";
-import { remoteLayout, remoteOutline, remoteBodyPath } from "./remote-layout.mjs";
+import { remoteLayout, remoteOutline, remoteBodyPath, remoteBacking } from "./remote-layout.mjs";
 import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, seeThroughBody, BODY_GLOW } from "./body-glow.mjs";
 import { createMotionGlass } from "./remote-motion-glass.mjs";
 import { createCentreHold } from "./remote-centre-feedback.mjs";
@@ -91,14 +91,14 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
   function paintLook(now=performance.now()) {
     cancelAnimationFrame(lookFrame);lookFrame=0;
     if(!lookTheme||!lookGeometry)return;
-    const {w,h,l,path}=lookGeometry,t=lookTheme,moving=lookAnimation&&!reduced.matches&&t.fx!=='none',ctx=lookCanvas.getContext('2d');
+    const {w,h,l,hand,path}=lookGeometry,t=lookTheme,moving=lookAnimation&&!reduced.matches&&t.fx!=='none',ctx=lookCanvas.getContext('2d');
     // A still body is drawn at the screen's own density, up to 3x; one redrawn every frame at 2x.
     const dpr=Math.min(devicePixelRatio||1,moving?2:3);
     lookCanvas.width=Math.round(w*dpr);lookCanvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);ctx.save();ctx.clip(path);
     const gradient=ctx.createLinearGradient(0,0,w*.85,h);gradient.addColorStop(0,t.top);gradient.addColorStop(1,t.bottom);ctx.fillStyle=gradient;ctx.fill(path);
     ctx.strokeStyle=t.rim;ctx.lineWidth=5;ctx.stroke(path);
     // The LCD, motion glass, thumb deck and printed brand keep a stable backing.
-    for(const r of [l.header,l.keys,l.aim,l.deck,{x:0,y:h-28,width:w,height:28}]){const mask=new Path2D();mask.rect(0,0,w,h);mask.addPath(roundRect(r.x-2,r.y-2,r.width+4,r.height+4,8));ctx.clip(mask,'evenodd');}
+    for(const r of remoteBacking(l,w,h,hand)){const mask=new Path2D();mask.rect(0,0,w,h);mask.addPath(roundRect(r.x,r.y,r.width,r.height,r.radius));ctx.clip(mask,'evenodd');}
     const body={width:w,height:h,outline:path};paintFinish(ctx,body,t,t.bodyId||'classic');if(lookAnimation&&!reduced.matches)paintEffects(ctx,body,t,t.bodyId||'classic',now);ctx.restore();
     if(visible&&!document.hidden&&lookAnimation&&!reduced.matches&&t.fx!=='none')lookFrame=requestAnimationFrame(paintLook);
   }
@@ -144,7 +144,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
       const d = remoteOutline(w, h);
       shell.innerHTML = `<defs><linearGradient id="remote-plastic" x2=".85" y2="1"><stop stop-color="#e3e0d8"/><stop offset=".48" stop-color="#cac6bd"/><stop offset="1" stop-color="#aaa69e"/></linearGradient><linearGradient id="remote-edge" x2=".5" y2="1"><stop stop-color="#eeeae1"/><stop offset=".48" stop-color="#aaa59e"/><stop offset="1" stop-color="#79757a"/></linearGradient></defs><path class="remote-outline" d="${d}" fill="url(#remote-plastic)" stroke="url(#remote-edge)" stroke-width="6"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="1" transform="translate(4 4) scale(${(w-8)/w} ${(h-8)/h})"/>`;
     }
-    lookGeometry={w,h,l,path:remoteBodyPath(w,h)};paintLook();
+    lookGeometry={w,h,l,hand:c.hand,path:remoteBodyPath(w,h)};paintLook();
     const put = (e, r) => Object.assign(e.style, { left: r.x + "px", top: r.y + "px", width: r.width + "px", height: r.height + "px" });
     put(header, l.header);
     put(keys, l.keys);

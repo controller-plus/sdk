@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {remoteLayout} from '../web/remote-layout.mjs';
+import {remoteBacking,remoteLayout,remoteOutline,remoteSmallKeys} from '../web/remote-layout.mjs';
+
+// Points along the body's outline, from its SVG path data (M H V L Q C).
+function outlinePoints(width,height){
+  const points=[];let at=[0,0];
+  const curve=to=>{for(let n=1;n<=40;n++){let q=[at,...to];while(q.length>1)q=q.slice(1).map((p,i)=>[0,1].map(k=>q[i][k]+(p[k]-q[i][k])*n/40));points.push(q[0]);}at=to.at(-1);};
+  for(const [,command,data] of remoteOutline(width,height).matchAll(/([MHVLQC])([^MHVLQCZ]*)/g)){
+    const n=data.trim().split(/\s+/).map(Number);
+    if(command==='M')at=n;else if(command==='H')curve([[n[0],at[1]]]);else if(command==='V')curve([[at[0],n[0]]]);
+    else curve(Array.from({length:n.length/2},(_,i)=>[n[2*i],n[2*i+1]]));
+  }
+  return points;
+}
+// How far a point lies outside a box with round corners (less than zero: inside it).
+function outside([x,y],box,radius){
+  const dx=Math.abs(x-box.x-box.width/2)-box.width/2+radius,dy=Math.abs(y-box.y-box.height/2)-box.height/2+radius;
+  return Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0)-radius;
+}
 
 test('Swing is the largest key at the resting thumb, mirrored with the holding hand',()=>{
   for(const [width,height]of [[350,820],[796,366],[280,544],[280,536],[497,287],[884,406]])for(const hand of ['right','left'])for(const stick of [false,true])for(const buttons of [1,2]){
@@ -9,7 +26,7 @@ test('Swing is the largest key at the resting thumb, mirrored with the holding h
       // Without a stick the first key is a trigger: 150 units against the second key's 80, and
       // its deck reaches the edge of the hand that holds the phone.
       assert.ok(Math.abs(a.size/b.size-(stick?124:150)/80)<1e-6,`${width}x${height}: ${stick?124:150}-unit primary against 80-unit secondary`);
-      if(!stick&&!L.landscape)assert.ok(Math.abs(hand==='right'?width-22-(L.deck.x+L.deck.width):L.deck.x-22)<1e-6,'the trigger deck sits against the side of the hand');
+      if(!stick&&!L.landscape)assert.ok(Math.abs(hand==='right'?width-26-(L.deck.x+L.deck.width):L.deck.x-26)<1e-6,'the trigger deck sits against the side of the hand');
       assert.ok((a.x-b.x)*(hand==='right'?1:-1)>0,'primary toward the holding hand');
       // Upright the primary key is the lower one. A trigger on a phone held sideways (like a gun,
       // on its long edge) is the upper one, at the top and against the hand's end: the thumb
@@ -37,12 +54,40 @@ test('Swing is the largest key at the resting thumb, mirrored with the holding h
   }
 });
 
-test('an upright thumb pad leans toward the holding hand and stays 29 pixels inside the body, or in the middle where it is wider',()=>{
+test('an upright thumb pad leans toward the holding hand, or sits in the middle where it is wider',()=>{
   for(let width=280;width<=1024;width+=2)for(const height of [480,568,700,844,932,1024,1366])for(const hand of ['right','left'])for(const [buttons,stick]of [[1,false],[1,true],[2,true]]){
     const {deck,landscape}=remoteLayout(width,height,{hand,buttons,stick});if(landscape)continue;
     const left=deck.x,right=width-deck.x-deck.width,label=`${width}x${height} ${hand} ${buttons} ${stick}`;
-    assert.ok(Math.min(left,right)>=Math.min(29,(left+right)/2)-1e-6,`${label}: ${Math.min(left,right)}`);
+    assert.ok(Math.min(left,right)>=26-1e-6,`${label}: ${Math.min(left,right)}`);
     assert.ok((hand==='right'?left-right:right-left)>=-1e-6,`${label}: toward the hand`);
+  }
+});
+
+test('the thumb pad and both screens stay clear of the bright rim of the body, upright and sideways',()=>{
+  // The rim is 5 pixels wide, half of it inside the outline. With two keys the pad once covered it.
+  let least=Infinity;
+  for(const [across,along]of [[320,568],[360,640],[375,553],[375,667],[360,780],[375,812],[390,844],[393,852],[412,915],[430,932],[440,956],[600,960],[820,1180]])
+    for(const [width,height]of [[Math.min(520,across-40),along-24],[Math.min(520,across-40),along-124],[Math.min(1120,along-48),across-24]]){
+      if(height<280||height>width&&height<500)continue;const points=outlinePoints(width,height);
+      for(const hand of ['right','left'])for(const buttons of [1,2])for(const [stick,stickHand]of [[false,'same'],[true,'same'],[true,'other']]){
+        const {deck,header,aim}=remoteLayout(width,height,{hand,buttons,stick,stickHand});
+        for(const [name,box,radius]of [['pad',deck,deck.radius],['status screen',header,14],['motion screen',aim,14]]){
+          const room=Math.min(...points.map(p=>outside(p,box,radius)));least=Math.min(least,room);
+          assert.ok(room>=5,`${width}x${height} ${hand}, ${buttons} keys${stick?`, stick (${stickHand})`:''}: the ${name} has ${room.toFixed(1)} pixels to the edge of the body`);
+        }
+      }
+    }
+  console.log(`least room to the edge of the body: ${least.toFixed(1)} pixels`);
+});
+
+test('a finish leaves the body plain only under each part, in that part\'s own shape',()=>{
+  // One rectangle for everything showed as dark corners behind the round thumb pad and keys.
+  for(const [width,height]of [[350,820],[335,529],[796,366],[884,406]])for(const hand of ['right','left'])for(const stickHand of ['same','other']){
+    const l=remoteLayout(width,height,{hand,buttons:2,stick:true,stickHand}),plain=remoteBacking(l,width,height,hand),label=`${width}x${height} ${hand} ${stickHand}`;
+    const parts=[{...l.header,radius:14},{...l.aim,radius:14},l.deck,...Object.values(remoteSmallKeys(l,hand)).map(k=>({...k,radius:k.height/2}))],name=plain.at(-1);
+    assert.deepEqual(plain.slice(0,-1),parts,label);
+    assert.ok(name.y>l.deck.y+l.deck.height&&name.y+name.height<=height-3,`${label}: the plate under CONTROLLER+ is below the pad and inside the body`);
+    const points=outlinePoints(width,height),inside=Math.min(...points.map(p=>outside(p,name,name.radius)));assert.ok(inside>=4,`${label}: ${inside}`);
   }
 });
 
