@@ -77,6 +77,7 @@ typedef struct {
     char error[160], join_url[2049], invitation_token[257];
     cp_socket socket;
     double clock_started, opened_at, last_received, last_ping, retry_at;
+    unsigned address, addresses; /* which of the host name's addresses is tried now, and how many there are */
     unsigned char *rx; size_t rx_length, rx_capacity;
     unsigned char *tx; size_t tx_length, tx_offset, tx_capacity;
     unsigned char *assembly; size_t assembly_length; int assembly_opcode;
@@ -329,8 +330,12 @@ static int start_connect(host *h) {
     struct addrinfo hints, *result = NULL; memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(h->host, h->port, &hints, &result) || !result) { set_error(h, "Could not find the host address."); return 0; }
-    cp_socket s = CP_BAD;
-    for (struct addrinfo *a = result; a; a = a->ai_next) {
+    /* "localhost" is often ::1 first, while a host may listen on 127.0.0.1 only: every try takes the next address. */
+    cp_socket s = CP_BAD; h->addresses = 0;
+    for (struct addrinfo *a = result; a; a = a->ai_next) h->addresses++;
+    h->address %= h->addresses;
+    for (unsigned i = 0; i < h->addresses; i++, h->address = (h->address + 1) % h->addresses) {
+        struct addrinfo *a = result; for (unsigned n = 0; n < h->address; n++) a = a->ai_next;
         s = socket(a->ai_family, a->ai_socktype, a->ai_protocol); if (s == CP_BAD) continue;
 #ifdef _WIN32
         u_long on = 1; ioctlsocket(s, FIONBIO, &on);
@@ -348,6 +353,11 @@ static int start_connect(host *h) {
     if (s == CP_BAD) { set_error(h, "Could not open a connection to the host."); return 0; }
     h->socket = s; h->state = ST_TCP; h->opened_at = now_seconds(); h->last_received = h->opened_at;
     return 1;
+}
+/* No answer from this address: the next one at once, and after the last one a short rest. */
+static void try_next_address(host *h, double now, const char *reason) {
+    close_socket(h); set_error(h, "%s", reason); h->state = ST_WAIT; h->address++;
+    h->retry_at = h->address < h->addresses ? now : now + RETRY_EVERY;
 }
 static void begin_upgrade(host *h) {
     unsigned char raw[16]; random_bytes(raw, 16); base64(raw, 16, h->key);
@@ -462,7 +472,7 @@ static void handle_text(host *h, const char *json, size_t length) {
         sb b = {0}; sb_text(&b, "{\"type\":\"event\",\"id\":"); sb_json_string(&b, ev.data.player.player_id);
         sb_text(&b, ",\"name\":"); sb_json_string(&b, ev.data.player.event);
         if (ev.type == TR_HOST_FEEDBACK_RESULT) {
-            static const char *names[] = { "played", "fallback", "unavailable", "rate-limited" };
+            static const char *names[] = { "played", "fallback", "unavailable", "rate_limited" };
             sb_text(&b, ",\"receipt\":"); sb_json_string(&b, ev.data.player.receipt.id);
             sb_text(&b, ",\"status\":"); sb_json_string(&b, names[ev.data.player.receipt.status]);
         }
@@ -566,9 +576,9 @@ static void step(host *h) {
         int r = select((int)h->socket + 1, NULL, &w, NULL, &tv);
         if (r > 0) {
             getsockopt(h->socket, SOL_SOCKET, SO_ERROR, (char *)&err, &len);
-            if (err) { close_socket(h); set_error(h, "The host refused the connection."); h->state = ST_WAIT; h->retry_at = now + RETRY_EVERY; return; }
+            if (err) { try_next_address(h, now, "The host refused the connection."); return; }
             begin_upgrade(h);
-        } else if (now - h->opened_at > CONNECT_TIMEOUT) { close_socket(h); set_error(h, "Connecting to the host timed out."); h->state = ST_WAIT; h->retry_at = now + RETRY_EVERY; }
+        } else if (now - h->opened_at > CONNECT_TIMEOUT) try_next_address(h, now, "Connecting to the host timed out.");
         if (h->state != ST_UPGRADE) return;
     }
     if (h->socket == CP_BAD) return;

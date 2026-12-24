@@ -15,6 +15,8 @@ import {
   parseJoinURL,
   ProtocolError,
   validateEvent,
+  validateViewResult,
+  playerName,
 } from "../src/protocol.mjs";
 
 test('controller-mode validates an optional Remote hand and keeps legacy mode-only payloads', () => {
@@ -22,6 +24,23 @@ test('controller-mode validates an optional Remote hand and keeps legacy mode-on
     assert.deepEqual(validateEvent({event:'controller-mode',payload}).payload,payload);
   for(const payload of [{},{mode:'other'},{mode:'remote',hand:'other'},{mode:'remote',hand:null},{mode:'gamepad',hand:'left'},{mode:'remote',extra:true}])
     assert.throws(()=>validateEvent({event:'controller-mode',payload}),ProtocolError);
+});
+
+// Hosts in C, C++, Lua, C# and GameMaker refuse a message with half an emoji or very deep nesting. One
+// phone that sent it cost the game its connection to every phone, and a name came back with each try.
+test('what a phone sends reaches a game in any language: no half emoji, no bottomless nesting', () => {
+  assert.equal(playerName('A'.repeat(23) + '\u{1f600}'), 'A'.repeat(23));
+  assert.equal(playerName('Ada \ud83d'), 'Ada '); assert.equal(playerName('\udc00'), 'Player'); assert.equal(playerName('Ada \u{1f600}'), 'Ada \u{1f600}');
+  assert.equal(playerName('A\u0000d\u0085a\n'), 'Ada'); assert.equal(playerName(), 'Player');
+  const sent = { text: 'hi \ud83d', list: ['\udc00', 'ok \u{1f600}', 5, null, true], 'k\ud800': { deep: '\ud83dx' } };
+  assert.deepEqual(validateEvent({ event: 'guess', payload: sent }).payload,
+    { text: 'hi \ufffd', list: ['\ufffd', 'ok \u{1f600}', 5, null, true], 'k\ufffd': { deep: '\ufffdx' } });
+  const nested = (levels) => { let v = 1; for (let i = 0; i < levels; i++) v = i % 2 ? [v] : { v }; return { v }; };
+  assert.doesNotThrow(() => validateEvent({ event: 'x', payload: nested(15) }));
+  assert.throws(() => validateEvent({ event: 'x', payload: nested(16) }), ProtocolError);
+  assert.throws(() => validateEvent({ event: 'x', payload: nested(5000) }), ProtocolError);
+  for (const id of ['a\ud83d', 'a\u0000']) assert.throws(() => validateViewResult({ id, status: 'shown' }), ProtocolError);
+  assert.equal(validateViewResult({ id: 'question 3 \u{1f600}', status: 'shown' }).id, 'question 3 \u{1f600}');
 });
 
 test('motion validation rejects every sparse orientation, gyro and accel index', () => {

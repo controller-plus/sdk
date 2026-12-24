@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -13,6 +14,10 @@ internal static class Commands
 {
     public const int MaxFrameBytes = 16384;
     public const int MaxViewBytes = 14000;
+
+    // Words go out as they are. The writer's default turns every letter outside English into an escape,
+    // and a Japanese or Russian view counted two or three times its size against the limit.
+    private static readonly JsonWriterOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static bool ValidPlayerId(string? id) => id is { Length: > 0 and <= 64 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
 
@@ -33,7 +38,7 @@ internal static class Commands
     {
         if (playerId != null && !ValidPlayerId(playerId)) throw new ArgumentException("Invalid player ID.", nameof(playerId));
         var buffer = new ArrayBufferWriter<byte>(256);
-        using (var w = new Utf8JsonWriter(buffer))
+        using (var w = new Utf8JsonWriter(buffer, Plain))
         {
             w.WriteStartObject();
             w.WriteNumber("v", 1);
@@ -52,8 +57,9 @@ internal static class Commands
     private static JsonNode Object(JsonNode? node, string what, int maxBytes)
     {
         if (node is not JsonObject obj) throw new ArgumentException($"{what} must be a JSON object.");
-        string text = obj.ToJsonString();
-        if (Encoding.UTF8.GetByteCount(text) > maxBytes) throw new ArgumentException($"{what} is over {maxBytes} bytes.");
+        var buffer = new ArrayBufferWriter<byte>(256);
+        using (var w = new Utf8JsonWriter(buffer, Plain)) obj.WriteTo(w);
+        if (buffer.WrittenCount > maxBytes) throw new ArgumentException($"{what} is over {maxBytes} bytes.");
         return obj;
     }
 

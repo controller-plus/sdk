@@ -39,11 +39,11 @@ The Mac app from [controller.plus/downloads](https://controller.plus/downloads) 
 
 ## The wheel pulls to one side
 
-In the included browser controller, choose **MENU → Mode → Wheel**. For motion steering, use trusted HTTPS, tap **TAP FOR TILT**, allow access and wait for readings. Hold the phone comfortably, then tap **CENTER**. Turn **Tilt steering** off in MENU to drag the wheel instead. See [local motion setup](local-setup.md#motion-on-iphone).
+In the included browser controller, choose **MENU → Mode → Wheel**. For motion steering, use trusted HTTPS, tap **TAP FOR TILT**, allow access and wait for readings. Hold the phone comfortably, then tap **CENTER**. Turn **Tilt steering** off in MENU to drag the wheel instead. In the phone apps, the wheel is under **MENU → Shape**, and **Steering** switches between Tilt and Drag. See [local motion setup](local-setup.md#motion-on-iphone).
 
 ## Flight feels tilted or too sensitive
 
-In the **browser**, choose **MENU → Mode → Flight**. For tilt, use a [trusted HTTPS page](../examples/local-common/README.md#motion-on-iphone), tap **TAP FOR TILT** on the instrument (or enable **MENU → Tilt steering**), and allow motion. Move the phone gently and wait for a response, then hold it comfortably and tap **LEVEL**. To use touch, turn **Tilt steering** off and drag the stick. The throttle lever stays touch controlled. The browser has no Pitch, Sensitivity or Flying settings.
+In the **browser**, choose **MENU → Mode → Flight**. For tilt, use a [trusted HTTPS page](../examples/local-common/README.md#motion-on-iphone), tap **TAP FOR TILT** on the instrument (or enable **MENU → Tilt steering**), and allow motion. Move the phone gently and wait for a response, then hold it comfortably and tap **LEVEL**. To use touch, turn **Tilt steering** off and drag the stick. The throttle lever stays touch controlled. While Flight is selected, MENU also has **Pitch** and **Sensitivity**. In the phone apps, Flight is under **MENU → Shape**, and **Flying** switches between Tilt and Drag.
 
 ## Ping is high or the orange mark appears
 
@@ -53,15 +53,15 @@ The orange mobile-data mark means your phone is using cellular data. Switch to W
 
 ## Mouse and keys do nothing
 
-Moving the computer's mouse and typing need the Controller+ phone app (coming soon) and your approval on the computer: open **MENU → Mouse & keys** on the phone, then allow it in the desktop app. A browser controller cannot control the computer. On a Mac, Controller+ also needs **Accessibility** allowed. See [desktop controls](https://controller.plus/docs/desktop.html#mouse-and-keyboard-control).
+Moving the computer's mouse and typing need the Controller+ phone app ([App Store](https://apps.apple.com/app/id6830178880), [Google Play](https://play.google.com/store/apps/details?id=controller.plus)) and your approval on the computer: open **MENU → Mouse & keys** on the phone, then allow it in the desktop app. A browser controller cannot control the computer. On a Mac, Controller+ also needs **Accessibility** allowed. See [desktop controls](https://controller.plus/docs/desktop.html#mouse-and-keyboard-control).
 
 ## Bluetooth mode is missing or will not connect
 
-Bluetooth gamepad mode is in the Android app (coming soon to Google Play), on Android 9 and later; some phone makers remove the feature, and then the app does not offer it. iPhones cannot be Bluetooth controllers. The [pairing steps](connections.md#android-bluetooth-gamepad) are on the connections page.
+Bluetooth gamepad mode is in the Android app ([Google Play](https://play.google.com/store/apps/details?id=controller.plus)), on Android 9 and later; some phone makers remove the feature, and then the app does not offer it. iPhones cannot be Bluetooth controllers. The [pairing steps](connections.md#android-bluetooth-gamepad) are on the connections page.
 
 ## I cannot find Practice or Version
 
-Practice and **MENU → Version** are in the phone apps (coming soon), not the browser controller. In the browser, **MENU → Connection details** shows the route, ping and recent steps. If a game says your app is too old (code V1), update the app or use the browser controller.
+Practice is in the phone apps, not in the browser controller. You find it in MENU before you join a game. **MENU → Version** is in all of them. In the browser, **MENU → Connection details** shows the route, ping and recent steps. If a game says your app is too old (code V1), update the app or use the browser controller.
 
 ## A control stays held after leaving
 

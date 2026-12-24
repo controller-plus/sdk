@@ -12,6 +12,7 @@ import {
   updateNeeded, validateRequires,
   applyInput,
   validateEvent,
+  playerName,
   manifest,
   joinURL,
   MAX_FRAME_BYTES,
@@ -462,9 +463,7 @@ export class ControllerHost extends EventEmitter {
                 );
               p = {
                 id: "p" + this.nextPlayer++,
-                name: String(frame.name || "Player")
-                  .replace(/[\x00-\x1f\p{Cf}]/gu, "")
-                  .slice(0, 24),
+                name: playerName(frame.name),
                 input: NEUTRAL(),
                 view: structuredClone(this.defaultView),
                 seq: -1,
@@ -472,7 +471,7 @@ export class ControllerHost extends EventEmitter {
               };
               this.players.set(p.id, p);
             }
-            if (frame.name !== undefined) p.name = String(frame.name || "Player").replace(/[\x00-\x1f\p{Cf}]/gu, "").slice(0, 24) || "Player";
+            if (frame.name !== undefined) p.name = playerName(frame.name);
             p.socket = ws;
             // Which app this is: a surface view goes only to apps that draw surfaces (viewFor).
             p.app = frame.app && typeof frame.app === "object" ? { platform: String(frame.app.platform || "").slice(0, 16), version: String(frame.app.version || "").slice(0, 16) } : null;

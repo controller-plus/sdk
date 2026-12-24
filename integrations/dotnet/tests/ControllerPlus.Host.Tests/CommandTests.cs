@@ -36,6 +36,9 @@ internal static class CommandTests
             Throws<ArgumentOutOfRangeException>(() => session.Rumble("p1", -0.1f, 0.5f, 10), "strength");
             Throws<ArgumentException>(() => session.SetView("p1", new JsonObject { ["title"] = "no kind" }), "view without kind");
             Throws<ArgumentException>(() => session.SetView("p1", new JsonObject { ["kind"] = "gamepad", ["pad"] = new string('x', 14000) }), "view over 14,000 bytes");
+            // Three bytes a letter, as in Japanese: 13,500 bytes fit. As escapes they counted 27,000.
+            Check(!session.SetView("p1", new JsonObject { ["kind"] = "surface", ["text"] = new string('\u65e5', 4500) }), "a long Japanese view is valid, and not connected returns false");
+            Throws<ArgumentException>(() => session.SetView("p1", new JsonObject { ["kind"] = "surface", ["text"] = new string('\u65e5', 4700) }), "a Japanese view over 14,000 bytes");
             Throws<ArgumentException>(() => session.Publish(new JsonObject { ["big"] = new string('x', 17000) }), "state over the frame limit");
             Check(!session.Cue("p1", "ui.confirm"), "valid command but not connected returns false");
         });

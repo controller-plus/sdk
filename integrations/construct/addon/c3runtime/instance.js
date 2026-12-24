@@ -37,15 +37,21 @@ C3.Plugins.ControllerPlus_Phones.Instance = class ControllerPlusPhonesInstance e
 
 	_fire(condition, ev)
 	{
+		// An action inside one event can start another (On error, say). Afterwards the first one goes on
+		// with its own player, not with none: no player means every player.
+		const outer = this._ev;
 		this._ev = ev;
 		this._trigger(condition);
-		this._ev = {};
+		this._ev = outer;
 	}
 
 	_onBridge(type, d)
 	{
 		const Cnds = C3.Plugins.ControllerPlus_Phones.Cnds;
 		const base = { playerId: d.playerId ?? "", name: d.name ?? "", kind: d.kind ?? "", index: d.index ?? -1, event: d.event ?? "", target: d.target ?? "" };
+		// A code on the screen is always the one that lets phones in: a new room or invitation has a new one.
+		if (this._qrSize !== undefined && (type === "ready" || type === "invitation")) this._showQR(this._qrSize);
+		if (type === "closed") this._hideQR();
 		switch (type)
 		{
 			case "ready": return this._fire(Cnds.OnRoomReady, base);
@@ -77,8 +83,15 @@ C3.Plugins.ControllerPlus_Phones.Instance = class ControllerPlusPhonesInstance e
 			maxPlayers: maxPlayers || this._maxPlayers, relay: this._relay }));
 	}
 
+	_hideQR()
+	{
+		this._qrSize = undefined;
+		this._postToDOM("hide-qr", {});
+	}
+
 	_showQR(size)
 	{
+		this._qrSize = size;
 		const png = this._bridge.qrPNG(8);
 		if (png) this._postToDOM("show-qr", { "png": png, "joinURL": this._bridge.joinURL, "size": size });
 	}

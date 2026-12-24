@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Restores ControllerPlus.Host from a local folder only:
        run "dotnet run" on this project folder with
-       -p:RestoreSources=/path/to/pack-output and optionally -p:ControllerPlusVersion=0.38.3 -->
+       -p:RestoreSources=/path/to/pack-output and optionally -p:ControllerPlusVersion=0.38.4 -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <ControllerPlusVersion Condition="'$(ControllerPlusVersion)' == ''">0.38.3</ControllerPlusVersion>
+    <ControllerPlusVersion Condition="'$(ControllerPlusVersion)' == ''">0.38.4</ControllerPlusVersion>
     <RestoreSources>$(RestoreSources)</RestoreSources>
   </PropertyGroup>
   <ItemGroup>

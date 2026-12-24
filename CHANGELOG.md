@@ -2,6 +2,18 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.38.4 (24 December 2026)
+
+**A name or message with half an emoji reaches your game.** The Node host cuts long names between two characters, never inside an emoji, and half an emoji in an event arrives as `\uFFFD`. The C client, which the C++, Python, Lua and GameMaker packages use, shows the same sign in the player list. One such name could close the connection of a game written in one of those languages, or in C#, and every try to reconnect met it again. Event bodies deeper than 16 levels are refused with `invalid_event`. A host that takes names itself can use the new [`playerName()`](docs/sdk-protocol.md#frame-validation).
+
+**Construct: the code on the screen is always the current one.** After a new room or invitation, **Show QR overlay** switches to the new code by itself, and the overlay leaves with the room. An action that fails inside **On player joined** no longer clears that event's player, so the actions after it still reach only that phone.
+
+**C#: views in Japanese, Russian or any other script have the full 14,000 bytes.** Letters counted as six-byte escapes before, so a long text was refused at less than half the size.
+
+**GameMaker: `localhost` finds the host on every computer.** The extension tries each address of a name, for example `::1` and then `127.0.0.1`. A sound or vibration that came too soon now answers with `rate_limited`, where the answer was missing before. [All answers](docs/feedback.md).
+
+**Docs.** [Troubleshooting](docs/troubleshooting.md) and [Connection information](docs/connections.md) link to the phone apps on the App Store and Google Play. The help for the wheel and the flight stick names each setting as the phone apps and the browser controller show it, and says that the browser controller has Pitch, Sensitivity and Version too.
+
 ## 0.38.3 (24 December 2026)
 
 **The iPhone and Android apps print whole words on the keys.** `faceLabels` such as `BOOST`, `BRAKE`, `DRIFT` and `RESET` now appear there as they do in the browser, from version 1.28.0 of the apps. That covers the gamepad, the wheel, the flight stick and a gamepad built from parts. Older apps keep their usual letters. [Name the keys](docs/input-api.md#gamepad-wheel-flight-and-remote).

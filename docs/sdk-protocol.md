@@ -20,7 +20,7 @@ Validate JSON messages, invite links and input at a trust boundary. Import from 
 | Export | Value |
 | --- | --- |
 | `VERSION` | 1, the JSON protocol version. |
-| `SDK_VERSION` | `'0.38.3'`, the SDK and browser controller version. App versions are separate. The Godot, Unity, Unreal, Python, JVM, .NET, Haxe and Lua packages declare the same number, the Construct add-on adds a revision digit (`0.38.3.0`), and the GameMaker extension keeps its own version (`0.1.0`) because it is a separate GameMaker package. None of this changes protocol version 1. |
+| `SDK_VERSION` | `'0.38.4'`, the SDK and browser controller version. App versions are separate. The Godot, Unity, Unreal, Python, JVM, .NET, Haxe and Lua packages declare the same number, the Construct add-on adds a revision digit (`0.38.4.0`), and the GameMaker extension keeps its own version (`0.1.0`) because it is a separate GameMaker package. None of this changes protocol version 1. |
 | `MAX_FRAME_BYTES` | 16,384, UTF-8 bytes per client JSON frame. |
 | `CONTROL_INPUT_LIMITS` | Frozen `{ axisCount: 4, buttonCount: 16, motionMagnitude: 100 }`. |
 | `APP_PLATFORMS` | Frozen `['ios', 'android', 'web', 'desktop']`. |
@@ -48,7 +48,9 @@ Validate JSON messages, invite links and input at a trust boundary. Import from 
 | `remember` | `{ device, name?, platform? }`; device uses the pairing ID syntax, name ≤48, platform ≤24. |
 
 
-`validateEvent(frame): frame` requires event name `[a-z][a-z0-9_.-]{0,47}` and a non-array object payload. Missing payload is set to `{}`. It mutates and returns the frame. It does not validate game rules, the frame's `type`, or its envelope version.
+`validateEvent(frame): frame` requires event name `[a-z][a-z0-9_.-]{0,47}` and a non-array object payload of at most 16 levels. Missing payload is set to `{}`. Half an emoji in a text or a key becomes `\uFFFD`, so that hosts in every language can read it. It mutates and returns the frame. It does not validate game rules, the frame's `type`, or its envelope version.
+
+`playerName(name): string` is the name every host can read: one line of at most 24 characters, without control characters or half an emoji. An empty one becomes `Player`. A host that takes names itself uses it on the hello's `name`.
 
 ## Input validation
 
@@ -94,7 +96,7 @@ A Controller+ computer's QR code can name its address in the fragment instead of
 | `frame_too_large`, `invalid_json`, `invalid_frame`, `version_mismatch` | Envelope cannot be parsed/accepted. |
 | `invalid_hello`, `invalid_name`, `invalid_capabilities`, `invalid_resume` | Invalid hello fields. |
 | `invalid_sequence`, `invalid_axes`, `invalid_buttons`, `invalid_motion` | Invalid input fields. |
-| `invalid_event` | Bad event name or non-object body. |
+| `invalid_event` | Bad event name, non-object body, or a body deeper than 16 levels. |
 | `invalid_endpoint`, `invalid_qr` | Invalid join address/path. URL construction can also throw a native `TypeError`. |
 | `invalid_requires` | Invalid minimum-app requirements. |
 | `invalid_input_time`, `invalid_motion_state`, `invalid_view_id`, `invalid_view_result`, `invalid_connection_info` | Invalid optional-feature data. |
@@ -113,7 +115,7 @@ This module emits no events and performs no network requests. Authentication/aut
 | `negotiateFeatures(offered, supported = FEATURES): Feature[]` | Known names present in both lists, deduplicated in `FEATURES` order. Unknown names and non-array offers are ignored. |
 | `validateInputAt(at): number` | Finite milliseconds from 0 through `Number.MAX_SAFE_INTEGER`; throws `invalid_input_time`. Hosts call it only after timing negotiation; `applyInput` ignores `at`. |
 | `validateMotionState(value): MotionState` | Copy of `{ tilt, receiving }`; rejects extra fields, unknown tilt states and nonboolean receiving with `invalid_motion_state`. |
-| `validateViewId(id): string` | String of 1–64 characters; otherwise `invalid_view_id`. Full views use the same check for an optional top-level `id`. |
+| `validateViewId(id): string` | String of 1–64 characters without a NUL or half an emoji; otherwise `invalid_view_id`. Full views use the same check for an optional top-level `id`. |
 | `validateViewResult(value): ViewResult` | Copy of `{ id, status }`; status is `shown`, `fallback` or `unsupported`, otherwise `invalid_view_result`. |
 
 

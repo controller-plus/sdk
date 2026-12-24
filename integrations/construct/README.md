@@ -64,7 +64,8 @@ host. The tests in this repository cover the local route only.
 
 * Room: On room ready, On error, On connection lost, On connection restored, On invitation changed, On room closed,
   Room is open. Actions Open hosted room, Open local room, Open local room from credentials address, Close room,
-  Show QR overlay, Hide QR overlay.
+  Show QR overlay, Hide QR overlay. The overlay follows the room: a new room or invitation shows its new code, and closing
+  the room takes it away.
 * Players: On player joined, resumed, left, removed; Player is connected; Remove player.
 * Input: On action pressed or released (game actions such as primary), On button pressed or released, Button is
   held, On player event. Expressions Button, Axis, MoveX, MoveY, AimX, AimY, ButtonIndex, CurrentPlayer,

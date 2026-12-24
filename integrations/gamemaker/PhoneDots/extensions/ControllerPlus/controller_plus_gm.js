@@ -179,7 +179,7 @@ function cpgm_message(h, raw) {
         if (!h.ready || !p || !p.connected || typeof frame.event !== "string" || frame.event.length > 48) return;
         var out = { type: "event", id: frame.playerId, name: frame.event, payload: frame.payload && typeof frame.payload === "object" ? frame.payload : {} };
         var pl = out.payload;
-        if (frame.event === "feedback-result" && typeof pl.id === "string" && ["played", "fallback", "unavailable", "rate-limited"].indexOf(pl.status) >= 0 && cpgm_feedback_id(pl.id)) { out.receipt = pl.id; out.status = pl.status; }
+        if (frame.event === "feedback-result" && typeof pl.id === "string" && ["played", "fallback", "unavailable", "rate_limited"].indexOf(pl.status) >= 0 && cpgm_feedback_id(pl.id)) { out.receipt = pl.id; out.status = pl.status; }
         cpgm_push(h, out); return;
     }
     if (type === "view-result" && h.viewResult) { cpgm_push(h, { type: "view-result", id: frame.playerId, view: frame.id, status: frame.status }); }

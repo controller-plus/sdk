@@ -10,7 +10,7 @@ C3.Plugins.ControllerPlus_Phones.Acts =
 	OpenLocalRoomFromURL(url) { return this._open(() => this._bridge.openLocalFromURL(String(url))); },
 	CloseRoom() { this._bridge.close(); },
 	ShowQROverlay(size) { this._showQR(size); },
-	HideQROverlay() { this._postToDOM("hide-qr", {}); },
+	HideQROverlay() { this._hideQR(); },
 
 	RemovePlayer(player) { this._bridge.remove(player); },
 

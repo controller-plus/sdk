@@ -54,6 +54,11 @@ static void roster_checks(void) {
     assert(tr_decode_roster(wire,strlen(wire),&snapshot)==1);
     assert(snapshot.count==2&&!strcmp(snapshot.players[0].name,"Ad\xc4\xb1 \"Q\" \xf0\x9f\x8e\xae"));
     assert(tr_roster_find(&snapshot,"p1")->connected);
+    /* Half an emoji, first or second half, alone or before another escape: shown, not refused. */
+    const char *halves="{\"v\":1,\"type\":\"state\",\"room\":{\"players\":[{\"id\":\"p1\",\"name\":\"A\\ud83d\",\"connected\":true},{\"id\":\"p2\",\"name\":\"\\ude00B\\ud83d\\n\\ud83d\\ud83d\\ude00\",\"connected\":true}]}}";
+    tr_roster broken;assert(tr_decode_roster(halves,strlen(halves),&broken)==1&&broken.count==2);
+    assert(!strcmp(broken.players[0].name,"A\xef\xbf\xbd"));
+    assert(!strcmp(broken.players[1].name,"\xef\xbf\xbd" "B\xef\xbf\xbd" "\n\xef\xbf\xbd" "\xf0\x9f\x98\x80"));
     assert(!tr_roster_find(&snapshot,"p2")->connected&&tr_roster_find(&snapshot,"absent")==NULL);
     assert(!tr_roster_apply(&roster,&snapshot,record,&e));
     assert(e.count==1&&e.kinds[0]==TR_JOIN&&!strcmp(e.ids[0],"p1"));

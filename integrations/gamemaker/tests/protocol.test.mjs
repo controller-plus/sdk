@@ -18,9 +18,9 @@ const PORT = 49086;
 const creds = { endpoint: `ws://127.0.0.1:${PORT}/ws`, room: 'R', hostToken: 'synthetic-token' };
 
 for (const kind of ['native', 'html5']) {
-  async function withFake(run) {
+  async function withFake(run, to = creds) {
     const fake = await fakeHost(PORT), route = kind === 'native' ? await nativeRoute(library) : await jsRoute(), gm = new Bridge(route);
-    try { await gm.create(creds); await run(fake, gm); } finally { await gm.call('cpgm_close'); await route.stop(); await fake.close(); }
+    try { await gm.create(to); await run(fake, gm); } finally { await gm.call('cpgm_close'); await route.stop(); await fake.close(); }
   }
   const ada = (connected = true) => ({ id: 'p1', name: 'Ada', connected });
   const accept = (fake, onReady) => { fake.onHello = (socket, hello) => { assert.equal(hello.role, 'host'); assert.equal(hello.token, 'synthetic-token'); fake.welcome(socket); fake.send(socket, fake.roster(ada())); onReady?.(socket); }; };
@@ -89,6 +89,21 @@ for (const kind of ['native', 'html5']) {
     await gm.until(() => gm.seen('disconnected').length === 1, 'dropped');
     assert.equal(await gm.call('cpgm_button_held', 'p1', 0), 0);
     await gm.until(async () => fake.connections >= 2 && await gm.call('cpgm_status') === 3, 'reconnected');
+  }));
+
+  // The fake host listens on 127.0.0.1 only, and "localhost" is ::1 first on most computers.
+  test(`${kind}: localhost finds a host on any of its addresses`, { timeout: 20000 }, () => withFake(async (fake, gm) => {
+    accept(fake);
+    await gm.until(async () => await gm.call('cpgm_status') === 3, 'ready');
+  }, { ...creds, endpoint: `ws://localhost:${PORT}/ws` }));
+
+  test(`${kind}: every receipt of a sound or vibration names its status`, { timeout: 20000 }, () => withFake(async (fake, gm) => {
+    let live; accept(fake, socket => { live = socket; });
+    await gm.until(async () => await gm.call('cpgm_status') === 3, 'ready');
+    const statuses = ['played', 'fallback', 'unavailable', 'rate_limited'];
+    for (const status of statuses) fake.send(live, { v: 1, type: 'player-event', playerId: 'p1', event: 'feedback-result', payload: { id: 'r-' + status, status } });
+    await gm.until(() => gm.seen('event').length === 4, 'four receipts');
+    assert.deepEqual(gm.seen('event').map(e => [e.receipt, e.status]), statuses.map(s => ['r-' + s, s]));
   }));
 
   test(`${kind}: a non-fatal host error is reported and the game keeps running`, { timeout: 20000 }, () => withFake(async (fake, gm) => {

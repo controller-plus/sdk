@@ -78,7 +78,7 @@ declare global {interface Window {controllerPlusOptions?:BrowserControllerOption
 export interface ControlState { axes: number[]; buttons: number[]; motion?: Motion; centre?:RemoteCentre; custom?: Record<string,number>; }
 export interface PhysicalGamepad { index:number;id:string;axes:readonly number[];buttons:ReadonlyArray<{value:number}>; }
 export const VERSION:1;
-export const SDK_VERSION:'0.38.3';
+export const SDK_VERSION:'0.38.4';
 export type AppPlatform = 'ios' | 'android' | 'web' | 'desktop';
 export type Network = 'wifi' | 'cellular' | 'ethernet' | 'other' | 'unknown';
 export interface AppInfo {platform:AppPlatform;version:string;}
@@ -143,6 +143,8 @@ export interface EventFrame extends Frame {event:string;payload:Record<string,un
 export function parseFrame(raw:string|ArrayBuffer|ArrayBufferView):Frame&{v:1};
 export function validateHello(frame:unknown):HelloFrame;
 export function validateEvent(frame:unknown):EventFrame;
+/** A player's name as every host can read it: one line of at most 24 characters, no half emoji. */
+export function playerName(name:unknown):string;
 export function applyInput(previous:ControlState|null|undefined,frame:Frame):ControlState;
 export function joinURL(origin:string,room:string,token:string,options?:{path?:string;page?:string;name?:string}):string;
 export function parseJoinURL(value:string):JoinAddress;

@@ -30,12 +30,14 @@ static int text(span value,char*out,size_t size){
             c=(unsigned char)*p++;
             if(c=='u'){
                 if(!codepoint(&p,end,&c))return 0;
+                /* Half an emoji, as in a name cut to its length, is shown as the replacement
+                   character. Refusing it would cost the game its whole room over one name. */
                 if(c>=0xd800&&c<=0xdbff){
-                    unsigned low;
-                    if(end-p<6||p[0]!='\\'||p[1]!='u')return 0;
-                    p+=2;if(!codepoint(&p,end,&low)||low<0xdc00||low>0xdfff)return 0;
-                    c=0x10000+((c-0xd800)<<10)+(low-0xdc00);
-                }else if(c>=0xdc00&&c<=0xdfff)return 0;
+                    const char *next=p+2;unsigned low;
+                    if(end-p>=6&&p[0]=='\\'&&p[1]=='u'&&codepoint(&next,end,&low)&&low>=0xdc00&&low<=0xdfff){
+                        p=next;c=0x10000+((c-0xd800)<<10)+(low-0xdc00);
+                    }else c=0xfffd;
+                }else if(c>=0xdc00&&c<=0xdfff)c=0xfffd;
                 if(!c)return 0; /* C strings cannot represent embedded NUL. */
                 unsigned bytes=c<0x80?1:c<0x800?2:c<0x10000?3:4;
                 if(n+bytes>=size)return 0;

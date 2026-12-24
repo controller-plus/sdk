@@ -94,7 +94,7 @@ The browser shows a mobile-data mark when the reported network is `cellular`. Wi
 
 ## Android Bluetooth gamepad
 
-The Controller+ app for Android (coming soon to Google Play) can be a Bluetooth gamepad for a computer, Steam Deck or TV, with no desktop app and no Wi-Fi. It needs Android 9 or later; some phone makers remove this Android feature, and the app offers the mode only where it works. iPhones cannot act as Bluetooth controllers.
+The Controller+ app for Android ([Google Play](https://play.google.com/store/apps/details?id=controller.plus)) can be a Bluetooth gamepad for a computer, Steam Deck or TV, with no desktop app and no Wi-Fi. It needs Android 9 or later; some phone makers remove this Android feature, and the app offers the mode only where it works. iPhones cannot act as Bluetooth controllers.
 
 1. In the app, open the menu and choose **Bluetooth mode**. Allow Bluetooth access if Android asks.
 2. On the computer or TV, open its Bluetooth settings so it can be found.
