@@ -50,17 +50,22 @@ Gamepad, Wheel and Flight use `kind: 'gamepad'`. Remote can use a dedicated `kin
 | `instruments.attitude` | Not drawn | Not drawn | Aircraft horizon; otherwise shows control deflection |
 
 
-**Which player am I.** Give each phone's view a `playerLabel`, the game's own name for that player, such as `'P1 RED'` (up to 16 printable ASCII characters). The browser controller shows it where the player's typed name was, in every mode, and keeps the route and ping on the Gamepad's screen. Remote shows it in place of the name and seat number. It stays until a view without it arrives. A notice that a player joined or left does not cover the game's `instruments.lcd` lines; it goes to Connection details. The next iOS and Android builds also show this label. Earlier installed versions keep their usual player name or seat number.
+**Which player am I.** Give each phone's view a `playerLabel`, the game's own name for that player, such as `'P1 RED'` (up to 16 printable ASCII characters). The browser controller shows it where the player's typed name was, in every mode, and keeps the route and ping on the Gamepad's screen. Remote shows it in place of the name and seat number. It stays until a view without it arrives. A notice that a player joined or left does not cover the game's `instruments.lcd` lines; it goes to Connection details. The iPhone app shows the label since version 1.20.0 and the Android app since 1.21.0. Older versions keep the player's own name or seat number.
 
 ```js
-room.view(playerId, { kind: 'gamepad', playerLabel: 'P' + (seat + 1) + ' ' + colorName, playerColor: colors[seat], hint: 'Move with the stick' });
+room.view(playerId, {
+  kind: 'gamepad',
+  playerLabel: 'P' + (seat + 1) + ' ' + colorName,
+  playerColor: colors[seat],
+  hint: 'Move with the stick',
+});
 ```
 
 ![Four phones in one game: the edge around each controller glows teal, orange, lime or violet, and its screen says P1 TEAL, P2 ORANGE, P3 LIME or P4 VIOLET](images/player-color.webp)
 
 *Four phones in one game. Look at the edge around each controller: it has its player's color.*
 
-`playerColor`, such as `'#22c7b8'`, lights the edge around the controller, so everybody in the room sees whose phone is whose. It works with every kind of view, also `surface` and `remote`. Send it with each view, like `playerLabel`: a view without it brings back the grey edge. Always use the two together, because some players cannot tell every color apart. The controller keeps your color's hue and limits its brightness, so that the edge stays visible beside light and dark controllers. The browser controller has it from SDK 0.38.0 on. The iPhone and Android apps keep the grey edge for now.
+`playerColor`, such as `'#22c7b8'`, lights the edge around the controller, so everybody in the room sees whose phone is whose. It works with every kind of view, also `surface` and `remote`. Send it with each view, like `playerLabel`: a view without it brings back the grey edge. Always use the two together, because some players cannot tell every color apart. The controller keeps your color's hue and limits its brightness, so that the edge stays visible beside light and dark controllers. The browser controller has it since SDK 0.38.0, the iPhone and Android apps since version 1.27.0. In the apps, a `surface` of your own fills the whole screen, so there is no edge to light.
 
 Use `instruments.lcd` for game messages that must appear in Wheel and Flight. Each line holds up to 20 printable ASCII characters. Remote shows these lines on its main LCD; notices use a separate status LCD. Native app rendering must be checked against the app release used by your game.
 

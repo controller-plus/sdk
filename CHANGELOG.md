@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.38.1 (24 December 2026)
+
+**The iPhone and Android apps show the player's color too.** They have it since version 1.27.0, on the gamepad, wheel, flight stick and Remote. [Which player am I](docs/private-views.md#built-in-mode-displays) lists the versions for `playerLabel` and `playerColor`. The SDK's code is the same as in 0.38.0.
+
 ## 0.38.0 (24 December 2026)
 
 **Give every phone its player's color.** Send `playerColor: '#22c7b8'` with a view, and the edge around the controller glows in that color, so everybody on the sofa sees whose phone is whose. It works on every kind of view: gamepad, wheel, flight stick, Remote and your own controllers. Send it together with a `playerLabel` such as `'P1 TEAL'`, so the color is never the only sign. See [Which player am I](docs/private-views.md#built-in-mode-displays). In Unity, `ControllerPlusView` and `PrivateView` take `playerColor` too. The browser controller has it now. The iPhone and Android apps keep the grey edge for now.
