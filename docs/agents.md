@@ -28,8 +28,9 @@ Use the [local host and relay method table](quickstart.md#local-host-and-relay-r
 3. Describe controls by position ("bottom button jumps"), not by letter. Players choose skins with different printed letters.
 4. Show the QR where everyone can see it, with `room.joinCode` under it for phones without a camera, and keep both visible or re-openable for late joiners.
 5. Put anything secret (roles, cards, answers) in a private view with `host.setView(playerId, …)` or `room.view(playerId, …)`. Never put it in shared state.
-6. [Test with two isolated phones](testing.md) before calling it done: join, input, leave, resume and removal. Use `host.credentials().joinURL` for a local host or `room.joinURL` for a relay room ([browser-game recipe](testing.md#test-a-browser-game)).
-7. End a relay room with `room.close()` when the page goes (`pagehide`). Every reload opens a new room, and one network may hold 24 at a time.
+6. Send a view when it changes, never in the game loop. For a text, badge or meter use `patchSurface`, for the gamepad's display `instruments`: [send only what changed](shipping.md#send-only-what-changed).
+7. [Test with two isolated phones](testing.md) before calling it done: join, input, leave, resume and removal. Use `host.credentials().joinURL` for a local host or `room.joinURL` for a relay room ([browser-game recipe](testing.md#test-a-browser-game)).
+8. End a relay room with `room.close()` when the page goes (`pagehide`). Every reload opens a new room, and one network may hold 24 at a time.
 
 ## Entry points
 

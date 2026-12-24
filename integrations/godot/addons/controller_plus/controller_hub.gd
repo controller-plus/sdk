@@ -174,7 +174,9 @@ func _process(_delta: float) -> void:
 		if _connected:
 			_connection_lost()
 		if _retry_at == 0:
-			_retry_at = Time.get_ticks_msec() + mini(5000, 400 * (1 << mini(_retry, 4)))
+			# Quick at first, so a relay update is a short pause, then slower up to five seconds. Half of the
+			# wait is random: every game comes back, but not in the same instant.
+			_retry_at = Time.get_ticks_msec() + int(minf(5000.0, 400.0 * pow(1.5, mini(_retry, 10))) * randf_range(0.5, 1.0))
 			_retry += 1
 		elif Time.get_ticks_msec() >= _retry_at:
 			_retry_at = 0

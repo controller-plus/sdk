@@ -410,10 +410,13 @@ namespace ControllerPlus
                     ConnectionError?.Invoke("The browser refused the connection to the game host.");
                     Debug.LogWarning("Controller+: the browser refused a connection to " + endpoint + ". A page served over https needs a wss:// endpoint.");
                 }
-                retryAt = Time.unscaledTime + Mathf.Min(5, 0.4f * Mathf.Pow(2, attempt++));
+                retryAt = Time.unscaledTime + RetryWait(attempt++);
             }
 #endif
         }
+        // Quick at first, so a relay update is a short pause, then slower up to five seconds. Half of the wait is
+        // random: every game comes back, but not in the same instant.
+        private static float RetryWait(int tries) { return Mathf.Min(5, 0.4f * Mathf.Pow(1.5f, tries)) * UnityEngine.Random.Range(0.5f, 1f); }
 #if !UNITY_WEBGL || UNITY_EDITOR
         private async Task Receive(int current, Link owner, string hello)
         {
@@ -610,7 +613,7 @@ namespace ControllerPlus
 #endif
                     + " Unity keeps retrying.");
             }
-            if (!closed) retryAt = Time.unscaledTime + Mathf.Min(5, 0.4f * Mathf.Pow(2, attempt++));
+            if (!closed) retryAt = Time.unscaledTime + RetryWait(attempt++);
         }
         private void Update()
         {

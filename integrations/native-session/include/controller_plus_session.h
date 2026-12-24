@@ -41,7 +41,7 @@ typedef struct {
     const char *join_url;        /* optional initial invitation for players (not secret) */
     const char *ca_file;         /* optional extra PEM trust file for wss (private CA). NULL: system roots. */
     double input_timeout_seconds;/* hub stale-sample timeout; default 1.0 */
-    unsigned retry_delay_ms;     /* default 500 */
+    unsigned retry_delay_ms;     /* first wait before connecting again, default 500; grows up to 5000 */
     int reconnect;               /* default 1 */
     unsigned features;           /* default: all CP_FEATURE_* bits */
 } cp_options;

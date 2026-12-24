@@ -57,7 +57,7 @@ public final class HostClient implements AutoCloseable {
             inputTimeout = value;
             return this;
         }
-        /** The wait before reconnecting after a lost connection. Default half a second. */
+        /** The first wait before reconnecting after a lost connection. Default half a second; it grows with every failed try, up to five seconds. */
         public Options retryDelay(Duration value) {
             if (value == null || value.isNegative() || value.isZero()) throw new IllegalArgumentException("retryDelay must be positive");
             retryDelay = value;
@@ -100,6 +100,7 @@ public final class HostClient implements AutoCloseable {
     private Set<String> features = Set.of();
     private Conn conn;
     private long generation;
+    private int failedTries;
     private boolean started;
     private boolean closed;
     private String fatal;
@@ -305,6 +306,7 @@ public final class HostClient implements AutoCloseable {
 
     /** The connection of generation gen ended (or must end). Neutralizes everything and maybe retries. */
     private void lost(long gen, String code, String message, boolean final_) {
+        final long waitMs;
         synchronized (lock) {
             if (conn == null || conn.gen != gen) return;
             Conn c = conn;
@@ -317,9 +319,14 @@ public final class HostClient implements AutoCloseable {
             if (final_ && fatal == null) fatal = code + ": " + message;
             lock.notifyAll();
             if (closed || fatal != null || !options.reconnect) return;
+            if (c.welcomed) failedTries = 0; // the wait starts short again after a connection that worked
+            // Quick at first, so a relay update is a short pause, then slower up to five seconds. Half of the
+            // wait is random: every game comes back, but not in the same instant.
+            double first = options.retryDelay.toMillis(), wait = Math.min(Math.max(5000, first), first * Math.pow(1.5, Math.min(failedTries++, 10)));
+            waitMs = Math.max(1, (long) (wait * (0.5 + Math.random() / 2)));
         }
         try {
-            timer.schedule(this::attempt, options.retryDelay.toMillis(), TimeUnit.MILLISECONDS);
+            timer.schedule(this::attempt, waitMs, TimeUnit.MILLISECONDS);
         } catch (RuntimeException closedTimer) {
             // The client was closed in the meantime.
         }

@@ -3,8 +3,11 @@
 #include <openssl/crypto.h>
 #include <openssl/err.h>
 #include <openssl/ssl.h>
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
+#include <random>
 
 namespace cps {
 namespace websocket = beast::websocket;
@@ -216,7 +219,7 @@ struct Conn : ConnBase, std::enable_shared_from_this<Conn<WS>> {
                 if (type == "welcome") {
                     auto *role = obj.if_contains("role");
                     if (!role || !role->is_string() || role->as_string() != "host") throw ProtocolError("Expected host authority in welcome");
-                    welcomed = true; t.welcomed_.store(true);
+                    welcomed = true; t.welcomed_.store(true); t.answered_ = true;
                 } else if (!welcomed) throw ProtocolError("Host frame arrived before welcome");
                 m.raw = std::move(raw);
                 t.push(std::move(m));
@@ -302,10 +305,13 @@ void Transport::clear_out() { std::lock_guard<std::mutex> lock(mutex_); out_.cle
 
 asio::awaitable<void> Transport::run() {
     auto executor = co_await asio::this_coro::executor;
+    std::minstd_rand random{std::random_device{}()};
+    unsigned attempt = 0;
     while (!stopping_.load()) {
         unsigned long gen = ++generation_;
         clear_out();
         fatal_seen_ = false;
+        answered_ = false;
         std::string hello;
         {
             json::array features;
@@ -347,7 +353,12 @@ asio::awaitable<void> Transport::run() {
             inbox_.push_back(std::move(lost)); // control messages are never dropped
         }
         if (fatal_seen_ || !cfg_.reconnect || stopping_.load()) break;
-        retry_.expires_after(std::chrono::milliseconds(cfg_.retry_ms));
+        // Quick at first, so a relay update is a short pause, then slower up to five seconds. Half of
+        // the wait is random: every game comes back, but not in the same instant.
+        if (answered_) attempt = 0; // the wait starts short again after a connection that worked
+        const double longest = std::max(5000.0, double(cfg_.retry_ms));
+        const double wait = std::min(longest, double(cfg_.retry_ms) * std::pow(1.5, std::min(attempt++, 10u)));
+        retry_.expires_after(std::chrono::milliseconds(static_cast<long>(wait * std::uniform_real_distribution<>(0.5, 1.0)(random)) + 1));
         boost::system::error_code ec;
         co_await retry_.async_wait(asio::redirect_error(asio::use_awaitable, ec));
     }

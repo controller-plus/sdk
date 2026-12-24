@@ -1015,6 +1015,10 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
     });
     session.network = networkType();
     const currentSession=session;attemptSession=currentSession;
+    // A relay that is being updated is away for a few seconds. The first connection waits for it, as the phone
+    // apps do: a try without an answer is repeated for 15 seconds. A refusal is final at once.
+    let waitingForRelay=joinOrigin.relay;
+    const giveUpAt=performance.now()+15000;
     // Usage counts: the join (and whether a scanned QR brought the phone here), then 2 minutes of
     // play every 2 minutes while this controller is connected.
     let playTimer = null;
@@ -1061,6 +1065,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
         else if (info.state === "moved") {terminalCode="J6";statusUI.show("J6");}
         else if (info.state === "connected" && waitingForController) showWaitingStatus();
         else if (info.state === "connected") statusUI.show(null);
+        else if (info.state === "disconnected" && waitingForRelay) statusUI.show("N6",attemptText(attempt, "Waiting before trying again", routeLabel));
         else if (info.state === "disconnected" && !currentSession.closed) statusUI.show("N2");
         else if (info.state === "connecting") statusUI.show("N6",attemptText(attempt, connectionStep, routeLabel));
       }
@@ -1181,7 +1186,15 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
         if (TEST_HOOK) testError = $("join-message").textContent;
       }
     });
-    await currentSession.connect();
+    for (let tries = 0; ; tries++) {
+      try { await currentSession.connect(); waitingForRelay=false; break; } catch (error) {
+        const pause = Math.min(5000, 400 * 1.5 ** tries) * (0.5 + Math.random() / 2);
+        waitingForRelay = waitingForRelay && !error.code && !currentSession.finalError && performance.now() + pause < giveUpAt;
+        if (!waitingForRelay || session !== currentSession) throw error;
+        await new Promise(resolve => setTimeout(resolve, pause));
+        if (session !== currentSession) return;
+      }
+    }
     if(session!==currentSession)return;
     // The invitation leaves the address bar (no sharing it by accident) but stays in this tab, so
     // a reload (browsers reload background tabs) brings the phone back to its seat.

@@ -153,6 +153,7 @@ export class RelayRoom {
     this.connectionUpdates = new ConnectionUpdates((playerId, connection) => !this.#present(playerId) || this.#dispatch(() => this.#emit("player-connection", { playerId, connection })));
     this.views = new Map();
     this.sentViews = new Map();
+    this.screens = new Map();
     this.viewUpdates = new RetryQueue(id => {
       if (!this.#present(id) || this.replayViews) return true;
       return this.#sendView(id, this.views.get(id));
@@ -853,7 +854,17 @@ export class RelayRoom {
     if (view.kind === "surface" && view.surface.id && this.sentViews.get(playerId) === JSON.stringify(view)) return true;
     const sent = this.session.command("view", { playerId, view });
     if (sent !== false && this.#present(playerId, player)) this.sentViews.set(playerId, JSON.stringify(view));
+    if (sent !== false) this.#countScreen(playerId);
     return sent;
+  }
+  // A game that sends a full screen every frame hears it once, in the developer's console.
+  #countScreen(playerId) {
+    if (!this.screens) return;
+    const now = performance.now(), count = this.screens.get(playerId);
+    if (!count || now - count.from > 1000) return void this.screens.set(playerId, { from: now, sent: 1 });
+    if (++count.sent <= 40) return;
+    this.screens = null;
+    console.warn("Controller+: this game sends a phone more than 40 full screens a second, and the relay passes on the newest 20. Send a screen when it changes, and a text, badge or meter with patchSurface(): https://controller.plus/docs/shipping.html#send-only-what-changed");
   }
   instruments(playerId, patch) {
     mergeInstruments(null, patch);

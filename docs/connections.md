@@ -79,7 +79,7 @@ For a direct host, use a phone-reachable origin and allow the exact game-page Or
 | `invalid_resume`, `unauthorized`, `room_expired` | “Scan the current game QR.” | Stop invalid retries and replace invitation/session deliberately. |
 | `room_full` | “All controller seats are taken.” | Offline seats stay reserved for five minutes; remove an unused seat or wait for expiry. Refresh the direct-host QR after removal. |
 | `app_update_required` | Update action and a browser alternative if supported | Minimum version and legacy surface fallback. |
-| `rate_limited` | Brief retry status | Pace input; do not broadcast views or state every render frame. |
+| `rate_limited` | Brief retry status | Pace input, and [send only what changed](shipping.md#send-only-what-changed) instead of views or state in every frame. |
 
 
 See [Troubleshooting for developers](troubleshooting.md#troubleshooting-for-developers) for payload and rendering failures.

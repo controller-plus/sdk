@@ -171,13 +171,13 @@ Use [surface patch fields](protocol.md#surface-patches) to change LCD title/text
 
 ## Limits and reconnects
 
-The relay bounds every connection and room: frame size and structure, bytes and messages per second, how often public state is broadcast, game connections per room, and connections and rooms per network address. The numbers are in the [protocol limits](protocol.md#host-specific-budgets); an honest game stays far inside them.
+The relay bounds every connection and room: frame size and structure, bytes and messages per second, how often public state is broadcast, game connections per room, connections and rooms per network address, and what all connections of one network send together. The numbers are in the [protocol limits](protocol.md#host-specific-budgets); an honest game stays far inside them.
 
 **Rooms per network.** One network address (a home, an office, a school; an IPv6 address counts by its /64) may hold 24 open relay rooms and create 30 rooms in ten minutes. A room counts until it ends. `close()` ends it at once; a page closed without it, or one that crashed, leaves its room counting for 5 minutes, or 30 while a phone that dropped out still has its seat kept. A refused creation throws `room_limit` or `rate_limited`, and the answer carries `Retry-After: 60`. While you develop, call `room.close()` on `pagehide`, so reloads free their rooms.
 
 `player-connection` emits `{ playerId, connection }`, coalesced to one changed report per two seconds per player; seat transitions are immediate. `disconnect` emits `{ playerId, name, reservedUntil }` while a seat remains reserved. Keep the player's game state on this event. `removed` is final. Legacy `leave`, `route`, `status` and host-socket `connection` keep their meanings.
 
-Private views and public relay state each have a 14,000-byte JSON budget. Client messages have a 16,384-byte total budget and a 180-message/second ceiling per connection. Budget the command envelope too. Do not send views every render frame. See [surface limits](custom-controllers.md#limits) for controller-tree limits.
+Private views and public relay state each have a 14,000-byte JSON budget. A message has a 16,384-byte total budget, and a game may send 600 a second. Budget the command envelope too. Do not send views every render frame: [send only what changed](shipping.md#send-only-what-changed). See [surface limits](custom-controllers.md#limits) for controller-tree limits.
 
 Phone seats are reserved for five minutes after disconnect. A valid rotating resume ticket keeps the `playerId`. The SDK releases stale held binary input after 1.2 seconds, checked every 250 ms. Clear your stored input on `leave` and host disconnect too. Initial input is event-driven, not a continuous 60 Hz stream. Host reconnection restores the roster; your game owns its simulation state and should resend current private views when needed.
 

@@ -397,7 +397,10 @@ public sealed class HostSession : IDisposable
             }
             if (fatal || !options.Reconnect || token.IsCancellationRequested) break;
             if (welcomed) attempt = 0; // the wait starts short again after a connection that worked
-            try { await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(5000, options.RetryDelay.TotalMilliseconds * Math.Pow(2, Math.Min(attempt++, 6)))), token).ConfigureAwait(false); }
+            // Quick at first, so a relay update is a short pause, then slower up to five seconds. Half of the
+            // wait is random: every game comes back, but not in the same instant.
+            double wait = Math.Min(5000, options.RetryDelay.TotalMilliseconds * Math.Pow(1.5, Math.Min(attempt++, 10))) * (0.5 + Random.Shared.NextDouble() / 2);
+            try { await Task.Delay(TimeSpan.FromMilliseconds(wait), token).ConfigureAwait(false); }
             catch (OperationCanceledException) { break; }
         }
     }

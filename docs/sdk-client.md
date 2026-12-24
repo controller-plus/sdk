@@ -64,7 +64,7 @@ Useful properties: `ready`, `playerId`, `resume`, `lastState`, `metrics`, `endpo
 
 `features` is a Set of known extensions accepted in the last welcome, intersected with those requested. It is empty before connection and cleared when reconnecting. Use `session.features.has('surface-patch')` to inspect support; the methods already gate their outgoing frames. Custom UIs should request only extensions they implement.
 
-After an established connection fails, retries wait 400, 800, 1600, 3200, then at most 5000 ms. Refused credentials, revoked pairing, closed/full rooms, removed/moved seats, incompatible versions and refused approval stop retries. Close codes 4001, 4003, 4004, 4005 and 1009 also stop retries. Terminal failures report `disconnected`, or `moved` for codes 4001/4005. Start a new Session with a current invitation when appropriate; see [status codes](status-codes.md) for player guidance.
+After an established connection fails, the wait before each retry starts at 400 ms and grows by half, up to 5000 ms. Up to half of each wait is left out at random, so phones and games do not all come back in the same instant after a relay update. Refused credentials, revoked pairing, closed/full rooms, removed/moved seats, incompatible versions and refused approval stop retries. Close codes 4001, 4003, 4004, 4005 and 1009 also stop retries. Terminal failures report `disconnected`, or `moved` for codes 4001/4005. Start a new Session with a current invitation when appropriate; see [status codes](status-codes.md) for player guidance.
 
 ## Feedback methods
 

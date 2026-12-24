@@ -65,7 +65,7 @@ Nothing is published. Build the package from this checkout and consume it from a
 
 ```sh
 dotnet pack integrations/dotnet/src/ControllerPlus.Host -c Release -o /path/to/local-feed
-dotnet add package ControllerPlus.Host --version 0.38.5 --source /path/to/local-feed
+dotnet add package ControllerPlus.Host --version 0.39.0 --source /path/to/local-feed
 ```
 
 Or add a project reference: `dotnet add reference integrations/dotnet/src/ControllerPlus.Host`. The package has no dependencies. It includes `net8.0` and `net10.0` assemblies. The live host suite passed on each runtime.
@@ -112,7 +112,7 @@ Stick Y follows the phone: positive is down.
 | --- | --- |
 | Phone connection drops | `PlayerLeft`. Its input is neutral immediately. Held buttons produce a release. Pending presses are discarded. The seat stays in `Players` with `Connected == false`. |
 | Phone returns with its resume ticket | `PlayerResumed`, same ID. Input starts neutral. A hold that continues is restored without a press. If you restarted your game while the phone was away, this is the first you hear of it, without `PlayerJoined`: add the player here too when you do not know the ID. |
-| Host connection drops (host crash, network) | `Disconnected`, after every phone has been released. The session reconnects with backoff (0.25 s doubling to 5 s). |
+| Host connection drops (host crash, network) | `Disconnected`, after every phone has been released. The session reconnects by itself, quickly at first and then slower (0.25 s up to 5 s). |
 | Host connection returns | `Ready`, then `PlayerResumed` for seats that are connected again. Held buttons are restored without a press (the host replays them). Restore each phone's current view in `Ready` and `PlayerResumed`; old sounds and rumbles are not replayed. |
 | Held input stops refreshing | A held button not refreshed for `StaleAfter` (default 1 s; the host refreshes about every 250 ms) is released. |
 | `Remove(id)` | `PlayerLeft`, `PlayerRemoved`, then `InvitationChanged` with a new join link. Show the new QR. |
@@ -129,7 +129,7 @@ Frames to the host are at most 16,384 bytes; private views at most 14,000 UTF-8 
 
 | Item | Tested |
 | --- | --- |
-| SDK and host | This SDK's `ControllerHost` (0.38.5), wire v1 JSON. Features requested: `surface-patch`, `view-result`, `seat-lifecycle`. Not requested: `input-time`, `motion-state`, `connection-info`, binary wire format, peer links. |
+| SDK and host | This SDK's `ControllerHost` (0.39.0), wire v1 JSON. Features requested: `surface-patch`, `view-result`, `seat-lifecycle`. Not requested: `input-time`, `motion-state`, `connection-info`, binary wire format, peer links. |
 | Runtime | .NET 8.0.34 and .NET 10 on macOS arm64. All 23 session checks passed on each. Windows and Linux execution remain untested. |
 | Node | v22.22.0 for the host and simulated phones. |
 | Phones | The SDK's own `Session` client in Node (binary input path included). No physical phone and no browser was used. |

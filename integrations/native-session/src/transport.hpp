@@ -89,6 +89,6 @@ private:
     size_t out_bytes_ = 0, inbox_bytes_ = 0;
     std::shared_ptr<ConnBase> current_; // io thread only
     unsigned long generation_ = 0;
-    bool started_ = false, fatal_seen_ = false;
+    bool started_ = false, fatal_seen_ = false, answered_ = false;
 };
 } // namespace cps

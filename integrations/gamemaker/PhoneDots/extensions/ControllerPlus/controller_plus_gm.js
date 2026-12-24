@@ -72,10 +72,16 @@ function cpgm_lose(h, emit) {
         if (emit) cpgm_push(h, { type: "disconnected" });
     }
 }
+// Quick at first, so a relay update is a short pause, then slower up to five seconds. Half of the wait is
+// random: every game comes back, but not in the same instant.
+function cpgm_retry_at(h) {
+    var wait = Math.min(5000, CPGM_RETRY * Math.pow(1.5, Math.min(h.tries++, 10)));
+    return cpgm_now() + wait * (0.5 + Math.random() / 2);
+}
 function cpgm_drop(h, code, detail) {
     cpgm_push(h, { type: "error", code: code, message: detail, fatal: false }); h.error = detail;
     cpgm_lose(h, true);
-    if (!h.closing) { h.state = "wait"; h.retryAt = cpgm_now() + CPGM_RETRY; }
+    if (!h.closing) { h.state = "wait"; h.retryAt = cpgm_retry_at(h); }
 }
 function cpgm_fail(h, code, detail) {
     cpgm_push(h, { type: "error", code: code, message: detail, fatal: true }); h.error = detail;
@@ -146,7 +152,7 @@ function cpgm_message(h, raw) {
     if (type === "welcome") {
         if (frame.role !== "host") { cpgm_fail(h, "protocol_error", "Expected host authority in the welcome."); return; }
         var features = Array.isArray(frame.features) ? frame.features : [];
-        h.welcomed = true; h.surface = features.indexOf("surface-patch") >= 0; h.viewResult = features.indexOf("view-result") >= 0; h.motion = features.indexOf("motion-state") >= 0;
+        h.welcomed = true; h.tries = 0; h.surface = features.indexOf("surface-patch") >= 0; h.viewResult = features.indexOf("view-result") >= 0; h.motion = features.indexOf("motion-state") >= 0;
         cpgm_push(h, { type: "welcome" }); return;
     }
     if (!h.welcomed) { cpgm_fail(h, "protocol_error", "A host frame arrived before the welcome."); return; }
@@ -187,7 +193,7 @@ function cpgm_message(h, raw) {
 
 function cpgm_connect(h) {
     var socket;
-    try { socket = new WebSocket(h.endpoint); } catch (e) { h.error = "Could not open the WebSocket."; h.state = "wait"; h.retryAt = cpgm_now() + CPGM_RETRY; return; }
+    try { socket = new WebSocket(h.endpoint); } catch (e) { h.error = "Could not open the WebSocket."; h.state = "wait"; h.retryAt = cpgm_retry_at(h); return; }
     h.socket = socket; h.state = "connecting"; h.openedAt = cpgm_now(); h.lastReceived = h.openedAt;
     socket.onopen = function () {
         if (h.socket !== socket) return;
@@ -201,7 +207,7 @@ function cpgm_connect(h) {
         h.socket = null;
         if (h.state === "failed" || h.closing) return;
         if (h.welcomed) cpgm_drop(h, "closed", "The host connection ended.");
-        else { h.state = "wait"; h.retryAt = cpgm_now() + CPGM_RETRY; if (!h.error) h.error = "The host refused the connection."; }
+        else { h.state = "wait"; h.retryAt = cpgm_retry_at(h); if (!h.error) h.error = "The host refused the connection."; }
     };
 }
 
@@ -215,7 +221,7 @@ function cpgm_create(endpoint, room, hostToken) {
     var index = -1;
     for (var i = 0; i < CPGM_MAX_HOSTS; i++) if (!cpgm_hosts[i]) { index = i; break; }
     if (index < 0) { cpgm_global_error = "Too many host connections are open."; return 0; }
-    cpgm_hosts[index] = { endpoint: url.href, room: room, token: hostToken, state: "wait", retryAt: 0, socket: null, ready: false, welcomed: false, closing: false, error: "",
+    cpgm_hosts[index] = { endpoint: url.href, room: room, token: hostToken, state: "wait", retryAt: 0, tries: 0, socket: null, ready: false, welcomed: false, closing: false, error: "",
         queue: [], pending: [], roster: new Map(), seats: new Map(), slots: new Set(), joinUrl: "", surface: false, viewResult: false, motion: false, lastReceived: 0, lastPing: 0, openedAt: 0 };
     return index + 1;
 }

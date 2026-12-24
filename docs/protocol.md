@@ -164,18 +164,20 @@ Fields below are the public integration contract. JSON frames include `v: 1` and
 | Private view | 14,000 UTF-8 bytes | 14,000 UTF-8 bytes |
 | Public state | 14,000 UTF-8 bytes | 180,000 UTF-8 bytes |
 | Client frame | 16,384 bytes | 16,384 bytes |
-| Client message rate | 180 per second per connection | 180 per second per connection |
+| Client message rate | A phone 180 per second. A game 600 per second, then its messages wait | 180 per second per connection |
 | Bytes per connection | 512 KB per second sustained, 1 MB burst | Not limited |
+| All connections of one network address | 3,600 messages and 4 MB per second together, including what its games send to their phones | Not limited |
+| Full views and readouts | At most 20 per second per phone, always the newest | Readouts and patches at most 20 per second per phone |
 | Frame structure | At most 32 levels of nesting and 4,096 objects and arrays | Not limited |
 | Public state rate | Latest state at most 20 times per second per room; earlier ones are dropped | Not limited |
 | Game connections per room | 4 | Not limited |
-| Per network address | 256 connections, 24 open rooms and 30 new rooms in ten minutes (IPv6 by /64) | Not limited |
+| Per network address | 256 connections on controller.plus, 128 on a regional relay, 24 open rooms and 30 new rooms in ten minutes (IPv6 by /64) | Not limited |
 | Room lifetime | Six hours; ends 5 minutes after the last connection (30 while a dropped phone's seat is kept), or at once when the game sends `end` (`RelayRoom.close()`) | The host process's life, six hours at most |
 | Seat reservation | Five minutes | Five minutes |
 | Stale held input | 1.2 seconds plus sweep | One second plus sweep |
 
 
-On the relay, a frame that is too deeply nested or holds too many objects is refused with `frame_too_complex` (a phone's connection closes; a game keeps its connection and receives the error). A connection that sends more bytes than its budget closes with code 4008. A room over its address's limits is refused with `room_limit` or `rate_limited` (HTTP 429, with `Retry-After: 60`). The frame and rate limits only bind abusive traffic: the largest frame in the bundled games holds 724 objects, 13 levels deep. The room limits can bind while you develop, because every page reload opens a room: end rooms with `RelayRoom.close()`.
+On the relay, a frame that is too deeply nested or holds too many objects is refused with `frame_too_complex` (a phone's connection closes; a game keeps its connection and receives the error). A phone that sends more than its budget is closed with code 4008. A game stays connected: its messages wait, and it receives `rate_limited` at most once a minute. When a network has used up its shared budget, only its busiest connections slow down, and every press and release still arrives ([send only what changed](shipping.md#send-only-what-changed)). A room over its address's limits is refused with `room_limit` or `rate_limited` (HTTP 429, with `Retry-After: 60`). The frame and rate limits only bind abusive traffic: the largest frame in the bundled games holds 724 objects, 13 levels deep. The room limits can bind while you develop, because every page reload opens a room: end rooms with `RelayRoom.close()`.
 
 ### Room API on the relay
 

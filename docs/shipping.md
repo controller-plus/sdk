@@ -8,6 +8,7 @@ Choose who runs the input host before you build your release. Keep the SDK files
 - [Pin the SDK](#pin-the-sdk)
 - [TLS and browser origins](#tls-and-browser-origins)
 - [Room lifetime and ownership](#room-lifetime-and-ownership)
+- [Send only what changed](#send-only-what-changed)
 - [Message and service limits](#message-and-service-limits)
 - [One Pro player in a room](#one-pro-player-in-a-room)
 - [When a connection or service fails](#when-a-connection-or-service-fails)
@@ -93,11 +94,36 @@ For hosted rooms, use the creation response's `expires` value. `RelayRoom.close(
 
 Removal invalidates that seat's resume ticket. A `ControllerHost` also issues a new invitation: update both the QR and the player link. A hosted room keeps its invitation, so a removed player can come back through the same QR as a new seat; to keep someone out, open a new room. Do not place the host token in a QR or link. A phone returning with a valid ticket keeps its `playerId`; a fresh tab can allocate another seat. See [players and reconnects](quickstart.md#players-and-reconnects).
 
+## Send only what changed
+
+Everything a game sends to its phones goes through the relay, and a public state goes to every phone in the room. A full screen in every frame shows the player nothing more: a phone gets at most 20 a second. It only uses battery and mobile data. Send each thing when it changes, in its smallest form:
+
+| What changed | What to send |
+| --- | --- |
+| The controller itself: other keys, another layout, a new round | A full view with `view`, once |
+| A text, badge, meter or key color on a custom controller | `patchSurface` with the changed fields. See [small display updates](custom-controllers.md#small-display-updates) |
+| A line on the gamepad's display, the rev counter, the horizon | `instruments` with the changed values. See [game readouts](input-api.md#gamepad-wheel-flight-and-remote) |
+| A countdown | The LCD's `timer`, once. The phone counts down by itself |
+| Something every phone shows | `publish`, once per change, with only what the phones show |
+
+```js
+// When the round starts: the whole controller, once.
+room.view(playerId, quizController(question));
+// When the score changes: only the score.
+room.patchSurface(playerId, { surface: 'quiz/round-1', parts: { score: { text: String(score) } } });
+```
+
+The engine packages have the same two calls: `patchSurface` and `instruments` in Java and Haxe, `patch_surface` and `instruments` in Godot, Python and Lua, `PatchSurface` and `Instruments` in Unity and C#, `cp_session_patch_surface` and `cp_session_instruments` in C, `cpgm_patch_surface` and `cpgm_instruments` in GameMaker, `PatchSurfaceJson` and `InstrumentsJson` in Unreal. You can call them as often as you like: each phone gets at most 20 a second, merged, and always the last value.
+
+**When a game sends too much.** The relay keeps the newest screen and state and leaves out the ones in between. A game may send 600 messages and 512 KB a second. Above that its messages wait, none is lost, and the game receives the error `rate_limited` at most once a minute.
+
+**When many people play on one network.** All phones and games of one network address share 3,600 messages and 4 MB a second. That is enough for 20 players who move both sticks without a pause, together with their games, and for more players when they send less. When a network has used it up, nobody is disconnected. The connections that send the most get slower: their stick positions are thinned out first, and every press and release still arrives.
+
 ## Message and service limits
 
 - A hosted room defaults to eight phone seats, configurable to 1–16. Local physical gamepads are extra players; enforce your total player limit in the game.
 - Private views and hosted public state each have a 14,000-byte JSON budget. Direct in-process `publish` allows 180,000 bytes. An engine's command still has to fit its envelope.
-- Client JSON frames allow 16,384 bytes and 180 messages per second per socket. Schedule output across all players before sending it. Host coalescing does not undo an already exceeded socket budget.
+- Client JSON frames allow 16,384 bytes. On our relay a game may send 600 messages per second and a phone 180. On your own `ControllerHost` it is 180 per second per socket, so schedule output across all players before sending it.
 - Input pacing is route-specific. Use `Session.input` rather than sending one frame per animation tick. See the exact [client pacing policies](sdk-client.md#pacing-and-limits).
 - Hosted room creation can fail with `room_limit`, `rate_limited` or `service_unavailable`. One network address may hold 24 open rooms and create 30 in ten minutes ([rooms per network](sdk-relay-host.md#limits-and-reconnects)); per-connection limits are in the [protocol](protocol.md#host-specific-budgets). There are no account or traffic quotas beyond these. Handle a refusal, and test with the number of players you expect before a launch.
 

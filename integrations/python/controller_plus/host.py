@@ -6,6 +6,7 @@ from datetime import datetime
 import json
 import math
 import queue
+import random
 import threading
 import time
 from typing import Any, Literal, TypedDict
@@ -212,11 +213,11 @@ class HostConnection:
         return message
 
     def _run(self) -> None:
-        generation = 0
+        generation = attempt = 0
         while not self._stop.is_set():
             generation += 1
             socket = None
-            fatal = False
+            fatal = welcomed = False
             try:
                 socket = websocket.create_connection(self.credentials.endpoint, timeout=3,
                                                       enable_multithread=True,
@@ -226,7 +227,7 @@ class HostConnection:
                     self._socket, self._active = socket, generation
                 socket.send(_json({"v": 1, "type": "hello", "role": "host", "room": self.credentials.room,
                                    "token": self.credentials.host_token, "features": sorted(FEATURES)}).decode())
-                opened, ping_at, welcomed = time.monotonic(), 0.0, False
+                opened, ping_at = time.monotonic(), 0.0
                 received_at = opened
                 while not self._stop.is_set():
                     now = time.monotonic()
@@ -292,7 +293,13 @@ class HostConnection:
                     self._put(_Message(generation, time.monotonic(), "lost"))
                 except queue.Full:
                     pass
-            if fatal or not self._reconnect or self._stop.wait(self._retry_delay):
+            if welcomed:
+                attempt = 0  # the wait starts short again after a connection that worked
+            # Quick at first, so a relay update is a short pause, then slower up to five seconds. Half
+            # of the wait is random: every game comes back, but not in the same instant.
+            wait = min(max(5.0, self._retry_delay), self._retry_delay * 1.5 ** min(attempt, 10)) * random.uniform(0.5, 1.0)
+            attempt += 1
+            if fatal or not self._reconnect or self._stop.wait(wait):
                 break
 
     def _put_error(self, generation: int, code: str, message: str) -> None:

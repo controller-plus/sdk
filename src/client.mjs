@@ -349,7 +349,9 @@ export class Session {
         });
         this.emit("disconnected", { code, reason });
         if (!this.closed && this.reconnect && this.established) {
-          const delay = Math.min(5000, 400 * 2 ** this.attempt++);
+          // Quick at first, so a relay update is a short pause, then slower. Half of the wait is random:
+          // everybody comes back, but not in the same instant.
+          const delay = Math.min(5000, 400 * 1.5 ** this.attempt++) * (0.5 + Math.random() / 2);
           this.emit("step", { step: "retry", attempt: this.connectionAttempt + 1, delayMs: delay });
           this.retryTimer = setTimeout(() => this.connect().catch((error) => this.emit("error", { code: error.code, message: error.message })), delay);
         }

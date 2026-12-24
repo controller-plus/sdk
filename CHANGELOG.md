@@ -2,6 +2,16 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.39.0 (24 December 2026)
+
+**Phones and games come back sooner after a relay update.** The pause between two tries now grows by half instead of doubling, up to 5 seconds, and each phone waits a slightly different time, so they do not all knock at once. Every kit does this, from JavaScript, Unity, Unreal and Godot to C, C#, Java, Python, Lua and GameMaker.
+
+**Scan while the relay is being updated, and the phone still joins.** The browser controller keeps trying for up to 15 seconds and shows the attempt on its display. Before, it gave up at the first failure.
+
+**Send only what changed.** A [new section for game developers](docs/shipping.md#send-only-what-changed) shows which small update fits what: a score, a meter, a countdown, a new round. It names the calls in every kit and says what our relay does when a game sends too much. A browser game that sends a phone more than 40 full screens in a second finds a hint in its console.
+
+**Limits of our relay.** A game may send 600 messages a second, and above that they wait instead of ending the connection. A phone gets at most 20 full screens a second, always the newest. All phones and games of one network share 3,600 messages and 4 MB a second. [All limits](docs/protocol.md#host-specific-budgets).
+
 ## 0.38.5 (24 December 2026)
 
 **MonoGame and FNA: a phone that was away while you restarted your game gets its gamepad when it comes back.** Your new session hears of it with `PlayerResumed`, without `PlayerJoined`, and `PhoneGamePadSlots` gave it no slot. Copy the new `adapters/Xna/PhoneGamePads.cs` into your game.
