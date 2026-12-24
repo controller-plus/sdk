@@ -1,3 +1,4 @@
+import { spanish, pairingText, pairingLabel, attemptText } from "./pairing-language.mjs";
 import { createLookStore, mixTheme, mixRows, finishOf, settingAllows, LOOK_HELP, PARTS, SWATCHES } from "./look-mix.mjs";
 import {FINISH_SHELVES,FINISHES,finishName} from "./finish-catalogue.mjs";
 import { surfaceSteps } from "./surface-transition.mjs";
@@ -66,6 +67,15 @@ function storeRead(kind,key){const id=kind+":"+key;if(volatileStorage.has(id))re
 function storeWrite(kind,key,value){volatileStorage.set(kind+":"+key,value);try{globalThis[kind].setItem(key,value)}catch{}}
 function storeRemove(kind,key){volatileStorage.set(kind+":"+key,null);try{globalThis[kind].removeItem(key)}catch{}}
 const $ = (id) => document.getElementById(id);
+if (spanish) {
+  $("name-prompt").lang = "es";
+  $("name-form").querySelector("label").textContent = "Tu nombre";
+  $("join-name").placeholder = "Jugador";
+  $("enter-code-key").textContent = "INGRESAR CÓDIGO";
+  $("leave-room").textContent = "Desconectar";
+  $("change-name").textContent = "Cambiar nombre";
+  scanKey("SCAN QR", "Scan QR code");
+}
 let gamepad = null, remote = null, drawn = null, activeStatus = null, surfaceNeedsView = true;
 const padStatus = { name: "PLAYER", route: "CONNECTING", hint: "", cellular: false, connected: false, link: "off", quality: 0 };
 // The status light and signal dots: how the link is, and how good (by round trip).
@@ -358,10 +368,10 @@ function entryStatus(value) {
   entryStatusCode = value?.code || "";
   const prompt = !value?.code;
   $("entry").classList.toggle("scan-prompt", prompt);
-  $("entry-title").textContent = prompt ? "SCAN QR CODE" : "Connection";
+  $("entry-title").textContent = prompt ? pairingText("SCAN QR CODE", "LEE EL CÓDIGO QR") : pairingText("Connection", "Conexión");
   $("entry-code").textContent = value?.code || "";
   $("entry-code").hidden = !value?.code;
-  $("join-message").textContent = value?.text || "ON YOUR GAME OR COMPUTER";
+  $("join-message").textContent = value?.text || pairingText("ON YOUR GAME OR COMPUTER", "DEL JUEGO O LA COMPUTADORA");
   $("camera-note").textContent = value?.action || "";
   if (!keepEntryScroll) entryScroll.reset();
   showScanBack();
@@ -923,7 +933,9 @@ function rememberName(value) {
 function askName(edit = false) {
   if(namePrompt)return namePrompt;
   const dialog=$("name-prompt"),field=$("join-name");field.value=edit?$("player-name").value:"";
-  $("name-title").textContent="What should the game call you?";$("name-play").textContent=edit?"Save":"Play";$("name-skip").textContent=edit?"Cancel":"Skip";
+  $("name-title").textContent = pairingText("What should the game call you?", "¿Cómo quieres que te llame el juego?");
+  $("name-play").textContent = edit ? pairingText("Save", "Guardar") : pairingText("Play", "Jugar");
+  $("name-skip").textContent = edit ? pairingLabel("Cancel") : pairingText("Skip", "Omitir");
   namePrompt=new Promise(resolve=>{
     const finish=value=>{dialog.close();namePrompt=null;applyTurn();resolve(value);};
     $("name-form").onsubmit=e=>{e.preventDefault();finish(rememberName(field.value));};
@@ -955,8 +967,8 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
   connectionStarted=performance.now();statusUI.show(null);statusUI.details.add("Reading the join code.");
   // Joining is no time to point at SCAN QR.
   $("entry").classList.remove("scan-prompt");
-  $("entry-title").textContent = "Connection";
-  $("join-message").textContent = "Joining…";
+  $("entry-title").textContent = pairingText("Connection", "Conexión");
+  $("join-message").textContent = pairingText("Joining…", "Entrando…");
   $("join-message").classList.remove("error");
   if (TEST_HOOK) testError = null;
   try {
@@ -1018,7 +1030,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
     subscribe("step", step => {
       connectionStep=({connecting:"Opening connection",open:"Connection open; asking to join",joined:"Connected",retry:"Waiting before trying again"})[step.step] || "Connecting";
       statusUI.details.add(`${connectionStep} · attempt ${step.attempt}${step.delayMs ? " · retry in " + step.delayMs + " ms" : ""}`,step.step==="retry"?"N3":"");
-      if(!terminalCode&&["connecting","open","retry"].includes(step.step))statusUI.show(currentSession.established?"N3":"N6",`Attempt ${step.attempt} · ${connectionStep.toLowerCase()} · trying ${currentSession.metrics.label.toLowerCase()}.`);
+      if(!terminalCode&&["connecting","open","retry"].includes(step.step))statusUI.show(currentSession.established?"N3":"N6",attemptText(step.attempt, connectionStep, currentSession.metrics.label));
     });
     subscribe("approval", frame => { neutralize();waitingForController=true;waitingStatus={code:"J1",extra:""};statusUI.setApproval(frame.pairingCode);showWaitingStatus(); });
     subscribe("connection", (info) => {
@@ -1028,27 +1040,27 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
       if(info.state==="reconnecting"&&connectionStep==="Connected")connectionStep="Waiting before trying again";
       const text =
         info.state === "connected"
-          ? info.label + " · " + info.pingLabel
+          ? pairingLabel(info.label) + " · " + info.pingLabel
           : info.state === "degraded"
-            ? "Connection slow"
+            ? pairingText("Connection slow", "Conexión lenta")
             : info.state === "reconnecting"
-              ? `Reconnecting · attempt ${attempt} · ${connectionStep.toLowerCase()}`
+              ? pairingText("Reconnecting · attempt ", "Reconectando · intento ") + attempt + " · " + pairingLabel(connectionStep).toLowerCase()
               : info.state === "moved"
-                ? "Connected elsewhere"
-                : "Connecting…";
+                ? pairingText("Connected elsewhere", "Conectado en otro dispositivo")
+                : pairingText("Connecting…", "Conectando…");
       setConnection(text, info.state !== "connected");
       const routeLabel=info.label || "Game server", key=info.state+":"+info.route;
       const detailKey=key+":"+info.pingLabel;
       if(detailKey!==previousConnection){statusUI.details.add(`${text} · ${routeLabel} · ${Math.round(performance.now()-connectionStarted)} ms since join started`,info.state==="reconnecting"?"N3":"");previousConnection=detailKey;}
       if (!terminalCode) {
         if (!navigator.onLine) statusUI.show("N1");
-        else if (info.state === "reconnecting") statusUI.show("N3",`Attempt ${attempt} · ${connectionStep.toLowerCase()} · trying ${routeLabel.toLowerCase()}.`);
+        else if (info.state === "reconnecting") statusUI.show("N3",attemptText(attempt, connectionStep, routeLabel));
         else if (info.state === "degraded" || info.state === "connected" && info.roundTripMs >= 120 && currentSession.slowPingReplies >= 2) statusUI.show("N4",`Ping ${info.pingLabel}.`);
         else if (info.state === "moved") {terminalCode="J6";statusUI.show("J6");}
         else if (info.state === "connected" && waitingForController) showWaitingStatus();
         else if (info.state === "connected") statusUI.show(null);
         else if (info.state === "disconnected" && !currentSession.closed) statusUI.show("N2");
-        else if (info.state === "connecting") statusUI.show("N6",`Attempt ${attempt} · ${connectionStep.toLowerCase()} · trying ${routeLabel.toLowerCase()}.`);
+        else if (info.state === "connecting") statusUI.show("N6",attemptText(attempt, connectionStep, routeLabel));
       }
       // The pad's LCD is small: short route names there, full labels in connection info.
       const short = (info.label || "Link").toUpperCase(); // SAME WI-FI, DIRECT, VIA SERVER, PRO SERVER...
@@ -1139,7 +1151,8 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
       if (terminalCode) { storeRemove("sessionStorage", LAST_JOIN); storeRemove("sessionStorage", "tap-seat:" + qr.room); updatePadStatus(); }
       feedbackPlayer?.setActive(false);
       if (!testConnectionPaused) neutralize();
-      setConnection(terminalCode?`${terminalCode} · Not connected`:`N3 · Reconnecting · attempt ${currentSession.connectionAttempt || 1}`, true);
+      setConnection(terminalCode ? terminalCode + pairingText(" · Not connected", " · Sin conexión")
+        : pairingText("N3 · Reconnecting · attempt ", "N3 · Reconectando · intento ") + (currentSession.connectionAttempt || 1), true);
     });
     // A game that needs a newer controller says so (it applies to the installed apps; this page is
     // always the latest, so a reload is the update).
@@ -1156,7 +1169,7 @@ async function join(value, pairingMethod = "link", resumeRetried = false) {
       const code=frame.code?statusForError(frame.code):!navigator.onLine?"N1":currentSession.established?"N3":"N2";
       if(["S3","J2","J3","J4","J5","J6","J7","V1","N5","D6"].includes(code) || code === "C1" && !currentSession.established)terminalCode=code;
       if (frame.message && !["V1","J1"].includes(code)) statusUI.showRefusal(frame);
-      else statusUI.show(code,code==="N3"?`Attempt ${currentSession.connectionAttempt || 1} · trying ${currentSession.metrics.label.toLowerCase()}.`:"");
+      else statusUI.show(code,code==="N3"?attemptText(currentSession.connectionAttempt || 1, "", currentSession.metrics.label):"");
       if (terminalCode) { currentSession.reconnect=false;storeRemove("sessionStorage", LAST_JOIN);storeRemove("sessionStorage", "tap-seat:" + qr.room);updatePadStatus(); }
       // The seat or the room is gone (or this phone was removed): a reload shows the join form.
       if (["invalid_resume", "room_expired", "unauthorized", "kicked", "room_full"].includes(frame.code)) storeRemove("sessionStorage", LAST_JOIN);
@@ -1213,7 +1226,7 @@ $("join-form").addEventListener("submit", (event) => {
 $("player-name").value = storeRead("localStorage", "tap-player-name") || "Player";
 $("player-name").addEventListener("change",e=>rememberName(e.target.value));
 function showWelcome() {
-  statusUI.setMessage("Welcome back, " + playerName(session?.name || $("player-name").value));
+  statusUI.setMessage(pairingText("Welcome back, ", "Hola de nuevo, ") + playerName(session?.name || $("player-name").value));
 }
 function stopCamera() {
   ++cameraRequest;
@@ -1227,8 +1240,8 @@ function stopCamera() {
 }
 // SCAN QR's printed word follows the camera: CANCEL while the browser asks, STOP while it films.
 function scanKey(word, spoken) {
-  $("scan-word").textContent = word;
-  $("open-camera").setAttribute("aria-label", spoken);
+  $("scan-word").textContent = pairingLabel(word);
+  $("open-camera").setAttribute("aria-label", pairingLabel(spoken));
   $("entry").classList.toggle("camera-on", word !== "SCAN QR");
 }
 async function scan() {
@@ -1579,6 +1592,11 @@ $("animation-toggle").addEventListener("change", (e) => {
 });
 function leaveRoom() {
   neutralize();
+  // Only an explicit exit expresses intent. Socket loss, a reload and changing tabs keep the seat.
+  // Send before closing the socket. The host may choose to release this player's seat.
+  if (session?.ready && session.role === "player" && !computerPeer && !latestView?.desktop && latestView?.kind !== "desktop") {
+    try { session.event("controller-leave"); } catch { /* a failed link must never prevent leaving */ }
+  }
   if (session) storeRemove("sessionStorage", "tap-seat:" + session.room);
   storeRemove("sessionStorage", LAST_JOIN);
   feedbackPlayer?.dispose();
@@ -2010,7 +2028,12 @@ const consoleBox = node("div", "pad console-pad");
 consoleBox.id = "console-pad";
 $("options").append(consoleBox);
 const settingHelp = { ...LOOK_HELP, ...PART_HELP, mode: "Gamepad, wheel, flight or one-hand Remote.", hand:"The hand holding your Remote. Controls mirror for the left hand.", buttons:"One or two buttons under your thumb in Remote.", stick:"Add a stick under your thumb in Remote.", layout: "Auto follows the game. Any other choice is yours.", finish: "Choose a complete finish, or one of your saved looks.", effects: "Optional skin animation.", triggers: "L2 and R2 inside the shell or above the shoulders.", labels: "Letters with A or B at the bottom, or PlayStation shapes.", "button-sound": "A short click every time you press a key.", "button-haptics": "A short vibration you feel on every press.", "game-rumble": "Vibration the game sends.", "game-sounds": "Sounds the game sends." };
+// Build and group the menu with stable keys, then translate its own labels. Values can be player names.
 function consoleSettings() {
+  const rows = consoleRows();
+  return !spanish ? rows : rows.map(row => ({ ...row, title: pairingLabel(row.title), section: pairingLabel(row.section), help: pairingLabel(row.help) }));
+}
+function consoleRows() {
   const rows = [{ title: "Scan QR code", help: "Scan the QR code on your game or computer.", activate: () => $("scan-button").click() }];
   rows.push({title:"Your name",value:$("player-name").value,help:"The name the game sees.",activate:editName});
   rows.push({title:"Connection details",help:"Recent connection steps and status codes.",activate:()=>statusUI.open()});
@@ -2048,7 +2071,8 @@ function consoleSettings() {
     const title=row.title.replace(" ★", "");
     let section = ["Appearance","Finish","Body","Buttons","Screen","Effect","Surprise me","Save this look","Effects","Flip controller"].includes(title)?"LOOK":/sound|haptic|rumble/i.test(title)?"FEEL":/Scan|Disconnect|Connection|Mouse|name|Contact|computers/i.test(title)?"CONNECTION":/guide|Done/i.test(title)?"ABOUT":"PLAY";
     if(title==="Appearance")row.title="Finish";
-    if(title==="Disconnect")row.title="Disconnect from " + (gameName === "Not connected" ? "game" : gameName);
+    if(title==="Disconnect")row.title=gameName === "Not connected" ? pairingText("Disconnect from game", "Desconectarse del juego")
+      : pairingText("Disconnect from ", "Desconectarse de ") + gameName;
     row.section=section;groups[section].push(row);
   }
   if(!groups.LOOK.length)groups.LOOK.push({title:"LCD",value:"Olive",section:"LOOK",help:"Connection and game messages appear on this screen.",activate:()=>statusUI.setMessage("Connection and game messages appear on the LCD.")});
@@ -2073,7 +2097,7 @@ function resizeConsole(){
 }
 function openConsole(at=""){
   menuConsole?.destroy();$("options").classList.add("hardware-console");
-  const cursor=Math.max(0,at?consoleSettings().findIndex(row=>row.title===at):0);
+  const cursor=Math.max(0,at?consoleSettings().findIndex(row=>row.title===pairingLabel(at)):0);
   menuConsole=createConsoleMenu({element:consoleBox,rows:consoleSettings,onClose:()=>$("options").close(),onPress:k=>pressFeedback.press(k),theme:()=>mixTheme(looks.look),animation:()=>animation,remote:controlMode==="remote",cursor});
   const note=document.createElement('div');note.className='mix-notice';note.role='status';note.textContent=mixMessage;consoleBox.append(note);
   resizeConsole();

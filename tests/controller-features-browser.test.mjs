@@ -207,3 +207,84 @@ if(process.env.CONTROLLER_PLUS_CAPTURE_DIR)test('phone and tablet visual matrix'
     await writeFile(path.join(dir,'manifest.json'),JSON.stringify(manifest,null,2));
   });
 });
+
+test('only an explicit game disconnect sends controller-leave, for its own seat', browser, async t => {
+  await fixture(t, async ({ driver, host, events }) => {
+    const phone = await driver.openPhone(host.credentials().joinURL, { name:'Ada' });
+    const { playerId } = await phone.ready();
+    const departures = () => events.filter(e => e.event === 'controller-leave');
+    await phone.disconnect();
+    assert.equal((await phone.reconnect()).playerId, playerId);
+    await phone.reload();
+    assert.deepEqual(departures(), []);
+    await phone.evaluate("document.getElementById('leave-room').click()");
+    await waitFor(() => !host.players.get(playerId)?.socket);
+    assert.deepEqual(departures(), [{ playerId, event:'controller-leave', payload:{} }]);
+    assert.ok(host.players.has(playerId), 'keeping or releasing the seat is still the host’s decision');
+  });
+});
+
+test('a Spanish browser can join a game, reconnect and find Disconnect in its own language', browser, async t => {
+  await fixture(t, async ({ driver, host }) => {
+    const phone = await unnamedPhone(driver, host.credentials().joinURL, { width:390, height:844, orientation:'landscape' });
+    await phone.send('Page.addScriptToEvaluateOnNewDocument', {
+      source:"Object.defineProperty(navigator,'language',{value:'es-AR'})"
+    });
+    const localized = new URL(phone.joinURL);
+    localized.searchParams.set("language-test", "es");
+    phone.joinURL = localized.href;
+    await phone.navigate();
+    await waitFor(() => phone.evaluate("document.getElementById('name-prompt').open"));
+    await settle(phone);
+    assert.deepEqual(await phone.evaluate("[...document.querySelectorAll('#name-form h2, #name-form label, #name-form button')].map(n=>n.textContent)"),
+      ['¿Cómo quieres que te llame el juego?', 'Tu nombre', 'Jugar', 'Omitir']);
+    assert.equal(await phone.evaluate("document.getElementById('name-prompt').scrollWidth <= document.getElementById('name-prompt').clientWidth"),true);
+    if (process.env.PAIRING_CAPTURES) await phone.screenshot(process.env.PAIRING_CAPTURES + '/name-es.png');
+    await tapDOM(phone,'#name-skip');
+    const { playerId } = await phone.ready();
+    assert.equal(host.players.get(playerId).name, 'Player', 'the wire default stays unchanged');
+    await phone.disconnect();
+    await waitFor(async () => (await phone.snapshot()).status?.code === 'N3');
+    assert.match((await phone.snapshot()).status.text, /^Reconectando/);
+    assert.equal((await phone.reconnect()).playerId, playerId);
+    await phone.evaluate("document.getElementById('settings-button').click()");
+    assert.ok((await phone.evaluate('window.controllerPlusTest.menuRows()')).some(r => r.title === 'Desconectarse de Rally'));
+  }, { game: { id:'rally', name:'Rally', controls:{} } });
+});
+
+test('the documented stick view fits and the QR canvas example draws sized and viewBox-only images', browser, async t => {
+  const { readFile } = await import('node:fs/promises');
+  const { default: QRCode } = await import('qrcode');
+  const { default: jsQR } = await import('jsqr');
+  const doc = name => readFile(new URL('../docs/' + name + '.md', import.meta.url), 'utf8');
+  const draw = (await doc('sdk-relay-host')).match(/async function drawInvite\(canvas, svg\) \{[^]+?\n\}/)[0];
+  await fixture(t, async ({ driver, host }) => {
+    const phone = await driver.openPhone(host.credentials().joinURL, { name:'Sky', width:390, height:844, orientation:'landscape' });
+    const { playerId } = await phone.ready();
+    const pad = { id:'stick-actions', kind:'gamepad', parts:{ left:'stick', right:'buttons-4', shoulders:'lr' },
+      completeControls:true, faceLabels:{ 'face.south':'JUMP', 'face.west':'FIRE', 'face.east':'SWAP', 'face.north':'DASH' },
+      captions:{ 'stick.left':'MOVE', 'shoulder.left':'AIM', 'shoulder.right':'FIRE', 'menu.select':'SWAP', 'menu.start':'PAUSE' } };
+    await view(phone, host, playerId, pad);
+    const ids = (await phone.controls()).map(c => c.id);
+    for (const id of ['stick.left', 'face.south', 'face.west', 'face.east', 'face.north', 'shoulder.left', 'shoulder.right', 'menu.select', 'menu.start'])
+      assert.ok(ids.includes(id), id);
+    assert.ok(!ids.includes('stick.right') && !ids.includes('trigger.right'));
+    if (process.env.PAIRING_CAPTURES) await phone.screenshot(path.join(process.env.PAIRING_CAPTURES, 'stick-actions.png'));
+    // Draw the published example verbatim, with a safe link instead of a room invitation.
+    const url = 'https://controller.plus/';
+    for (const options of [{ margin:1 }, { width:320, margin:2 }]) {
+      const svg = await QRCode.toString(url, { type:'svg', errorCorrectionLevel:'M', ...options });
+      const bytes = await phone.evaluate(`(async () => {
+        ${draw}
+        const c = document.createElement('canvas');
+        if (!(await drawInvite(c, ${JSON.stringify(svg)}))) return null;
+        return Array.from(c.getContext('2d').getImageData(0, 0, 512, 512).data);
+      })()`);
+      assert.ok(bytes);
+      assert.equal(jsQR(new Uint8ClampedArray(bytes), 512, 512)?.data, url);
+    }
+    assert.equal(await phone.evaluate(`(async()=>{ ${draw}
+      return drawInvite(document.createElement('canvas'), 'invalid');
+    })()`), false);
+  }, { game:{ id:'rally', name:'Rally', controls:{} } });
+});

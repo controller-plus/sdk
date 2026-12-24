@@ -251,6 +251,7 @@ Reserved player events are validated before delivery by ControllerHost and Relay
 
 | Event | Payload |
 | --- | --- |
+| `controller-leave` | `{}`. The browser player deliberately chose Disconnect from a game. Best effort. Only the authenticated sender’s own seat is affected if the game [opts in](sdk-relay-host.md#let-a-player-give-up-a-seat). |
 | `controller-mode` | `{ mode, hand? }`: mode gamepad/remote/wheel/flight. Optional hand left/right is accepted only in Remote mode; omitted means right. |
 | `swing` | `{ power, speed, dir, hand, t }`: power 0…1, speed 0…200 rad/s, dir forehand/backhand/overhead/underhand, hand left/right. |
 | `flick` | `{ power, dir, t }`: power 0…1, dir forward/up/down. |

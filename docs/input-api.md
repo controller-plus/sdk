@@ -14,6 +14,7 @@ Keep one full input state per player and sample it from the game loop. Phone and
 - [Held input and press edges](#held-input-and-press-edges)
 - [Named actions and physical controllers](#named-actions-and-physical-controllers)
 - [Gamepad, wheel, flight and Remote](#gamepad-wheel-flight-and-remote)
+- [Choose the sticks, buttons and shoulders](#choose-the-sticks-buttons-and-shoulders)
 - [Motion and custom events](#motion-and-custom-events)
 - [Errors and reconnects](#errors-and-reconnects)
 
@@ -108,7 +109,11 @@ Change names, captions and colours whenever the game needs it, such as Jump turn
 
 In MENU, Layout **Auto** follows the game, including compact requests. Full, Classic, Stick and 2 buttons keep the player's chosen layout. Mode remains the player's choice too; a compact request does not switch a wheel or flight controller into gamepad mode.
 
-On the first QR/link join, the browser asks for a name before connecting. Play remembers it; Skip remembers “Player”. Players can change it under **Change your name** in MENU. A returning seat briefly shows “Welcome back, NAME” on the controller's status LCD after reload or a same-page reconnect.
+On the first QR or link join, the browser asks for a name before connecting. Play remembers it. Skip remembers “Player”. Change the name in MENU. A returning seat sees a welcome message after reload or reconnect.
+
+![Spanish name prompt with Jugar and Omitir on the browser controller](images/name-es.png)
+
+A Spanish browser shows **Jugar** and **Omitir**. Connection progress, reconnect guidance and the disconnect action follow the browser language too. The game supplies its own action labels. Some settings and help pages are still in English.
 
 
 | Mode | Normal input mapping |
@@ -141,6 +146,32 @@ room.instruments(playerId, { lcd: null, attitude: null });
 Updates coalesce at most 20 times a second per player. The last value is sent even if updates stop. The saved view includes pending changes, so a reconnect gets the latest readout. These methods return `false` for unknown seats or a view other than gamepad; RelayRoom also returns `false` for a local physical gamepad. Invalid patches throw before changing the saved view.
 
 An absent or null `lcd` restores the normal display. An absent or null `attitude` restores the phone's tilt. A full `view` replaces the previous view, including its instruments. Local menus and temporary device messages still take priority on native screens. Text uses the existing pixel font and truncates to fit the glass. Older clients ignore the new fields. Keep warnings visible on the game screen too. See the [racing and flight recipes](recipes.md#racing-with-the-wheel).
+
+### Choose the sticks, buttons and shoulders
+
+![A browser gamepad with a movement stick, four action buttons, and L and R](images/stick-actions.png)
+
+Hold R to fire while moving with your left thumb. Your right thumb can jump without letting go of fire. In your game, map both R and the west face button to fire.
+
+```js
+room.view(playerId, {
+  kind: 'gamepad',
+  parts: { left: 'stick', right: 'buttons-4', shoulders: 'lr' },
+  completeControls: true,
+  faceLabels: {
+    'face.south': 'JUMP', 'face.west': 'FIRE',
+    'face.east': 'SWAP', 'face.north': 'DASH'
+  },
+  captions: {
+    'stick.left': 'MOVE', 'shoulder.left': 'AIM', 'shoulder.right': 'FIRE',
+    'menu.select': 'SWAP', 'menu.start': 'PAUSE'
+  }
+})
+```
+
+On the browser controller, choose **Gamepad → Layout → Auto**. Set both `left` and `right`. Common values are `stick`, `dpad`, `buttons-2`, `buttons-4`, `buttons-6`, `buttons-9` and `none`. For combinations such as `stick-dpad`, see [PART_IDS](../web/gamepad-parts.mjs). The `shoulders` choices are `none`, `lr` (default) and `lr-triggers`. This stick layout keeps SELECT and START. Use a compact layout instead when you only need movement and a few actions.
+
+Supply all four `faceLabels`. Each starts with a capital letter or digit and uses up to eight characters from A to Z, digits, spaces and hyphens. A controller that ignores `parts` can use the full pad requested by `completeControls`. Keep actions on standard positions for that case. The player can override Auto in MENU.
 
 ## Remote
 

@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.37.0 (24 December 2026)
+
+**Give a seat back when a player chooses Disconnect.** Browser controllers send a best-effort [`controller-leave` event](docs/sdk-relay-host.md#let-a-player-give-up-a-seat) on a deliberate exit from a game. The game decides whether to release that player's seat. Signal loss and reloads keep the existing reconnect path.
+
+Spanish browser users get the name prompt, connection and reconnect guidance and the game disconnect action in Spanish. Game labels still come from the game. Try the [stick and four-button example](docs/input-api.md#choose-the-sticks-buttons-and-shoulders) or [draw a QR on a canvas](docs/sdk-relay-host.md#show-the-qr-on-a-canvas).
+
 ## 0.36.0 (24 December 2026)
 
 **Engine games open their rooms near the player.** A room opened from Unity, Godot, Python, Java, C, C++ or Lua goes to the Controller+ relay that answers the computer fastest: in Europe, Canada or Singapore. Browser games already did this. Before, every engine game used the relay in Europe, so a press from America crossed the ocean twice. If that relay does not answer, the next one takes the room. The first room of a run takes up to about a second longer, because the game times the relays first. Name a relay to use that one, as before. In Java, `RoomApi.create(request)` finds the nearest and `RoomApi.create(RoomApi.DEFAULT_RELAY, request)` stays in Europe.

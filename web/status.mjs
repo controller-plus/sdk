@@ -1,3 +1,4 @@
+import { pairingStatus, pairingText } from "./pairing-language.mjs";
 import { SDK_VERSION, validateNotice } from "../src/protocol.mjs";
 import { bindLCDScroll } from "./lcd-scroll.mjs";
 import { LCD_PAGE_MS } from "./lcd-text.mjs";
@@ -176,9 +177,9 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
     const disconnect = !!host || ["S3","J2","J3","J4","J5","J6","J7","V1","N5","D6","C1"].includes(network?.code);
     const motionExit = disconnect && !remote;
     $("status-motion").hidden = !remote && !motionExit && (!current || !["M1", "M2", "M4", "M5"].includes(current.code));
-    $("status-motion").textContent = motionExit ? "DISCONNECT" : remote ? "MOTION" : current?.code === "M4" ? "Motion off" : "Enable motion";
+    $("status-motion").textContent = motionExit ? pairingText("DISCONNECT", "DESCONECTAR") : remote ? "MOTION" : current?.code === "M4" ? "Motion off" : "Enable motion";
     $("status-motion").classList.toggle("status-disconnect", motionExit);
-    $("status-motion").setAttribute("aria-label", motionExit ? "Disconnect" : remote ? "Toggle motion" : current?.code === "M4" ? "Turn motion off" : "Enable motion");
+    $("status-motion").setAttribute("aria-label", motionExit ? pairingText("Disconnect", "Desconectar") : remote ? "Toggle motion" : current?.code === "M4" ? "Turn motion off" : "Enable motion");
     document.documentElement.style.setProperty("--status-bottom", current ? $("status-card").getBoundingClientRect().bottom + "px" : "0px");
     if (!keepStatusScroll) statusScroll.reset();
     onStatus?.(current);
@@ -186,7 +187,8 @@ export function createStatusUI({ getContext, getPicture, onStatus, onPress = () 
   };
   function show(code, extra = "", channel = "network") {
     const base = code ? STATUS_CODES[code] : null;
-    const entry = base && getContext().computer ? computerStatus(code, base) : base;
+    const computer = base && getContext().computer;
+    const entry = pairingStatus(code, computer ? computerStatus(code, base) : base, computer);
     const action = entry && channel === "motion" && remote ? entry[1].replace("Enable motion", "MOTION") : entry?.[1];
     const value = entry ? { code, text: entry[0] + (extra ? " " + extra : ""), action, level: ["N1", "N2", "J2", "J3", "J4", "S3", "V3"].includes(code) ? "error" : "warning" } : null;
     if (channel === "motion") motion = value;

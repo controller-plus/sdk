@@ -4,7 +4,7 @@
 //
 //   import { createRoom } from "https://controller.plus/sdk/src/relay-host.mjs";
 //   const room = await createRoom({ game: { id: "space-race", name: "Space Race" } });
-//   document.querySelector("#qr").innerHTML = room.qrSVG;   // players scan this
+//   document.querySelector("img#qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(room.qrSVG);
 //   room.on("join", ({ playerId, name, resumed }) => resumed ? resumeShip(playerId) : addShip(playerId, name));
 //   room.on("input", ({ playerId, input }) => steer(playerId, input.axes[0], input.buttons[0]));
 //   room.on("disconnect", ({ playerId }) => pauseShip(playerId));

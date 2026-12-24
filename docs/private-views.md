@@ -18,7 +18,7 @@ The browser draws game screens in landscape, including surfaces and the older dr
 | Kind | Use and fields |
 | --- | --- |
 | `surface` | Compose LCDs, keys, canvas, keyboard and trackpad. See [Custom controllers](custom-controllers.md). Preferred for new layouts. |
-| `gamepad` | `title`, `hint`, `playerLabel`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start` and `captions`. See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
+| `gamepad` | `title`, `hint`, `playerLabel`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional [`parts`](input-api.md#choose-the-sticks-buttons-and-shoulders), `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start` and `captions`. See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
 | `remote` | One or two named positional buttons, required `stick` boolean, optional `hand`, `playerLabel` and `instruments.lcd`. See [Remote](remote.md). |
 | `waiting` | `title`, `text`, optional `sub`. Becomes an LCD surface on capable clients. |
 | `choices` | `title`, `text`, 1–12 `choices: [{ id, label, event?, color? }]`, `submitted`, optional `status`. Sends `payload.target`; event defaults to `choice`. |

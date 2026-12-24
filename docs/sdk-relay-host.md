@@ -6,6 +6,7 @@ Create a game room from a browser or Node 22+. The helper handles roster changes
 
 - [createRoom](#createroom)
 - [Room properties](#room-properties)
+- [Show the QR on a canvas](#show-the-qr-on-a-canvas)
 - [Room methods](#room-methods)
 - [Keeping track of players](#keeping-track-of-players)
 - [Events](#events)
@@ -51,7 +52,7 @@ Missing game strings throw `TypeError`. Invalid requirements throw `ProtocolErro
 | `joinCode: string \| null` | Six characters a player can type under **ENTER CODE** on a phone instead of scanning, from letters and digits that cannot be mistaken for each other. Show it under the QR. `null` from a relay that registered none: then show the QR and the link only. |
 | `relay: string \| null` | Origin of the relay the room lives on, such as `https://controller.plus`. |
 | `joinURL: string` | Player invite to show as a link or encode as a QR. Keep it out of permanent logs. |
-| `qrSVG: string` | Ready-to-insert SVG of `joinURL` with `&via=qr` added, a field phones ignore that counts the join as a QR scan in Controller+'s usage counts. This is a string property, not a function. |
+| `qrSVG: string` | [SVG image text](#show-the-qr-on-a-canvas) for `joinURL` with `&via=qr` added, a field phones ignore that counts the join as a QR scan in Controller+'s usage counts. This is a string property, not a function. |
 | `expires: string` | ISO expiry time returned by the service. Rooms last at most six hours. A room nobody is connected to ends after 5 minutes, or after 30 while a phone that dropped out still has its seat kept. |
 | `players: Map<string, Player>` | Current roster. Entries can remain with `connected: false` while their seats are reserved. |
 | `lifecycle` | `open`, `closing` or `closed`; see the lifecycle tables below. `closed` is true from the start of shutdown. |
@@ -63,6 +64,32 @@ A phone Player is `{ id, name, connected, link, source: 'phone', app: { platform
 Phone entries also have `features`, a Set of names agreed with the relay, and optional `motion: { tilt, receiving }`. The relay sends these fields only to clients that negotiated the extensions. Motion is unknown until reported on the current connection.
 
 All entries also expose read-only `lifecycle`, `connection: { state, route, network, pingMs }` and `reservedUntil`. Connection routes use the shared `local`/`peer`/`turn`/`relay`/`developer`/`unknown` names. Ping starts at `null`. An older relay may not supply an exact reservation deadline (`null`). See [Connection quality and reconnects](connection-quality.md).
+
+### Show the QR on a canvas
+
+![A game waiting for two players with a QR on the shared screen](images/duel-join.png)
+
+The preview QR above opens the public downloads page. In a game, display the invitation at a size that a phone can scan. Leave white space on all four sides. Offer the short code too when `room.joinCode` is available.
+
+The relay supplies a complete SVG document as text. A self-hosted Node game can get one from `await host.qrSVG()`. The image may have a `viewBox` alone or explicit dimensions too. Paths, stroke widths, quoting and margins can change. Give the image to the browser’s SVG decoder. Parsing path commands yourself can lose whole rows.
+
+```js
+async function drawInvite(canvas, svg) {
+  if (typeof svg !== 'string' || !svg) return false
+  const image = new Image()
+  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+  try { await image.decode() } catch { return false }
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return false
+  canvas.width = canvas.height = 512
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, 512, 512)
+  ctx.drawImage(image, 48, 48, 416, 416)
+  return true
+}
+```
+
+Call `await drawInvite(canvas, room.qrSVG)` once per new invite. Use a dedicated canvas. Hide it while waiting and on failure so a stale invitation never remains visible. If your page blocks data images or decoding fails, show the player link and any short code. Keep the host token and room links out of screenshots and logs.
 
 ## Room methods
 
@@ -153,6 +180,18 @@ The relay bounds every connection and room: frame size and structure, bytes and 
 Private views and public relay state each have a 14,000-byte JSON budget. Client messages have a 16,384-byte total budget and a 180-message/second ceiling per connection. Budget the command envelope too. Do not send views every render frame. See [surface limits](custom-controllers.md#limits) for controller-tree limits.
 
 Phone seats are reserved for five minutes after disconnect. A valid rotating resume ticket keeps the `playerId`. The SDK releases stale held binary input after 1.2 seconds, checked every 250 ms. Clear your stored input on `leave` and host disconnect too. Initial input is event-driven, not a continuous 60 Hz stream. Host reconnection restores the roster; your game owns its simulation state and should resend current private views when needed.
+
+### Let a player give up a seat
+
+When a player deliberately disconnects from a game, the browser controller tries to send `controller-leave` before closing its connection. A game that wants to make that seat available immediately can opt in.
+
+```js
+room.on('event', ({ playerId, event }) => {
+  if (event === 'controller-leave') room.remove(playerId)
+})
+```
+
+Use the sender ID supplied by the relay. Ignore any seat mentioned in a payload. An interrupted connection can lose the event. A dropped signal, a page reload and older clients may send only the usual disconnect. Keep your normal reservation and reconnect handling for them. If your game always reserves seats, you can ignore the event.
 
 ## Keep a room across a page reload
 
