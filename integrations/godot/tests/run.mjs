@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import http from "node:http";
+import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -10,6 +11,7 @@ import { ControllerHost } from "../../../adapters/node-host.mjs";
 import { Session } from "../../../src/client.mjs";
 import { parseJoinURL } from "../../../src/protocol.mjs";
 import { NEUTRAL } from "../../../src/controls.mjs";
+import { checkNearestRelay } from "./relays.mjs";
 
 // All project copies, logs and user data live under the caller's scratch directory.
 const scratch = process.argv[2];
@@ -33,7 +35,7 @@ const customDir = process.platform === "darwin" ? "/" : "userdata";
 const settings = (await readFile(path.join(source, "project.godot"), "utf8")).replace("[application]", "[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name=" + JSON.stringify(customDir));
 await writeFile(path.join(project, "project.godot"), settings);
 const binary = process.env.GODOT_BIN || (process.platform === "darwin" ? "/opt/homebrew/bin/godot" : "godot");
-let task, host, server;
+let task, host, server, hanging;
 const phones = [];
 let interrupted = false;
 const interrupt = () => { interrupted = true; task?.child.kill("SIGTERM"); };
@@ -282,16 +284,29 @@ try {
       const { game, maxPlayers } = JSON.parse(body);
       if (game.id === "busy-game") return res.writeHead(429, { "Content-Type": "application/json", "Retry-After": "60" }).end(JSON.stringify({ error: "room_limit", message: "Your network has many relay rooms open already." }));
       assert.deepEqual([game, maxPlayers], [{ id: "godot-relay", name: "Godot relay" }, 4]);
-      res.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ ...host.credentials(), joinCode: "ABC234", qrSVG: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\"/></svg>", tier: "standard", expires: new Date(Date.now() + 6 * 3600000).toISOString() }));
+      res.writeHead(201, { "Content-Type": "application/json" }).end(JSON.stringify({ ...host.credentials(), endpoint: host.credentials().endpoint.replace(":" + port, ":" + hanging.address().port), joinCode: "ABC234", qrSVG: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\"><rect width=\"8\" height=\"8\"/></svg>", tier: "standard", expires: new Date(Date.now() + 6 * 3600000).toISOString() }));
     });
   });
+  // The first connection to the room hangs: it is accepted and never answered. The add-on gives it up and the next one works.
+  let connections = 0; const open = new Set();
+  hanging = net.createServer(socket => {
+    open.add(socket); socket.on("error", () => {}).on("close", () => open.delete(socket));
+    if (++connections === 1) return;
+    const up = net.connect(port, "127.0.0.1"); open.add(up); up.on("error", () => {}).on("close", () => open.delete(up)); socket.pipe(up).pipe(socket);
+  });
+  hanging.drop = () => { for (const socket of open) socket.destroy(); };
+  await new Promise(resolve => hanging.listen(0, "127.0.0.1", resolve));
+  const relayStarted = Date.now();
   const relayRun = godot("relay", { CONTROLLER_PLUS_QA_RELAY: "http://127.0.0.1:" + port });
-  await stage("relay-connected");
+  await waitFor(() => stages.has("relay-connected"), "relay-connected", 25000);
+  assert.equal(connections, 2);
+  assert.ok(Date.now() - relayStarted > 8000, "The hanging connection was given up too early");
   const relayPhone = await phone("Cy");
   relayPhone.input({ ...NEUTRAL(), buttons: [1, ...Array(15).fill(0)] }, true);
   await stage("relay-input");
   await finished(relayRun);
   await waitFor(() => relayCommands.includes("end"), "close() ending the room");
+  await checkNearestRelay(async cases => { const run = godot("relays", { CONTROLLER_PLUS_QA_CASES: JSON.stringify(cases) }); await finished(run); return run.output; });
   console.log("Godot and Session phone checks passed on port " + port + ". Logs: " + project);
   console.log("Godot writes restricted to scratch: " + project);
 } finally {
@@ -301,6 +316,7 @@ try {
     if (!task.exited) { task.child.kill("SIGKILL"); await task.done; }
   }
   for (const session of phones) session.close();
+  if (hanging) { hanging.drop(); await new Promise(resolve => hanging.close(resolve)); }
   if (host) await host.close();
   if (server) await new Promise(resolve => server.close(resolve));
   process.removeListener("SIGINT", interrupt);

@@ -285,7 +285,8 @@ namespace ControllerPlus
         private bool ready, paused;
         private volatile int generation;
         private int attempt;
-        private float retryAt;
+        private float retryAt, openedAt;
+        private const float ConnectSeconds = 8f; // a connection that hangs this long is given up like a lost one
         public event Action<string, Gamepad> ControllerJoined;
         public event Action<string> ControllerLeft;
         public event Action<string, Gamepad> ControllerResumed;
@@ -386,7 +387,7 @@ namespace ControllerPlus
         private void Open()
         {
             ClearOutgoing();
-            generation++; int current = generation; ready = false;
+            generation++; int current = generation; ready = false; openedAt = Time.unscaledTime;
             string hello = JsonUtility.ToJson(new Hello { room = room, token = hostToken });
             if (CanOfferPeers) hello=hello.Substring(0,hello.Length-1)+",\"peer\":[\"webrtc\"]}";
 #if !UNITY_WEBGL || UNITY_EDITOR
@@ -551,23 +552,7 @@ namespace ControllerPlus
                 Frame frame;
                 try { frame = new Frame(); JsonUtility.FromJsonOverwrite(raw, frame); } catch { continue; }
                 if (frame == null) continue;
-                if (frame.type == "transport-closed")
-                {
-                    bool neverReady = !ready && attempt == 0;
-                    ready = false; DisconnectPhones(); ConnectionChanged?.Invoke(false); ClearOutgoing();
-                    if (!closed && neverReady)
-                    {
-                        // The message may reach players; the details are for the developer, in the Console.
-                        ConnectionError?.Invoke("Could not reach the game host. Retrying.");
-                        Debug.LogWarning("Controller+: could not reach the game host at " + endpoint + ". Check that it is running and that Unity has its current endpoint, room and host token."
-#if UNITY_WEBGL && !UNITY_EDITOR
-                            + " A browser also sends the game page's origin: the host must list it (ControllerHost allowedOrigins)."
-#endif
-                            + " Unity keeps retrying.");
-                    }
-                    if (!closed) retryAt = Time.unscaledTime + Mathf.Min(5, 0.4f * Mathf.Pow(2, attempt++));
-                    continue;
-                }
+                if (frame.type == "transport-closed") { Lost(); continue; }
                 if (frame.v != 1) continue;
                 if (frame.type == "welcome") { ReadPeerIce(raw); relayOwn = null; relayNext = 0; ready = true; attempt = 0; retryAt = 0; snapshotPending = true; features.Clear(); if (frame.features != null) foreach (string feature in frame.features) if (Array.IndexOf(SupportedFeatures, feature) >= 0) features.Add(feature); ConnectionChanged?.Invoke(true); }
                 else if (frame.type == "signal" && ready && CanOfferPeers) AcceptPeerSignal(raw);
@@ -610,9 +595,27 @@ namespace ControllerPlus
                 }
             }
         }
+        // The connection ended, or never came up. Unity tries again a little later.
+        private void Lost()
+        {
+            bool neverReady = !ready && attempt == 0;
+            ready = false; DisconnectPhones(); ConnectionChanged?.Invoke(false); ClearOutgoing();
+            if (!closed && neverReady)
+            {
+                // The message may reach players; the details are for the developer, in the Console.
+                ConnectionError?.Invoke("Could not reach the game host. Retrying.");
+                Debug.LogWarning("Controller+: could not reach the game host at " + endpoint + ". Check that it is running and that Unity has its current endpoint, room and host token."
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    + " A browser also sends the game page's origin: the host must list it (ControllerHost allowedOrigins)."
+#endif
+                    + " Unity keeps retrying.");
+            }
+            if (!closed) retryAt = Time.unscaledTime + Mathf.Min(5, 0.4f * Mathf.Pow(2, attempt++));
+        }
         private void Update()
         {
             DrainNetwork();
+            if (!closed && !ready && retryAt <= 0 && Time.unscaledTime - openedAt > ConnectSeconds) Lost();
             TickPeers();
             float silence=Mathf.Clamp(InputSilenceSeconds,.2f,1f);
             foreach (var phone in phones.Values) if (!phone.neutral && Time.unscaledTime - phone.seen > silence) Neutral(phone);

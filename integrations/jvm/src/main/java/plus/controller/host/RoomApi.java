@@ -16,7 +16,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 /**
@@ -24,8 +26,12 @@ import java.util.regex.Pattern;
  * ({@code POST <relay>/relay/api/rooms}), so a game needs no server of its own. The connection uses
  * the JVM's normal trust store and host name checks over HTTPS. Opening a room uses the network and
  * counts against the relay's per-address room limits: end rooms with {@link HostClient#endRoom()}.
+ *
+ * <p>Without a relay address the room opens on the Controller+ relay that answers this computer fastest, in
+ * Europe, North America or Asia. The first room of a program takes up to a second longer for that.
  */
 public final class RoomApi {
+    /** The relay in Europe. Pass it only to open the room there wherever the game runs. */
     public static final URI DEFAULT_RELAY = URI.create("https://controller.plus");
     private static final Pattern GAME_ID = Pattern.compile("[a-z0-9-]{1,48}");
     private static final int MAX_RESPONSE_BYTES = 65536;
@@ -122,7 +128,17 @@ public final class RoomApi {
         public String code() { return code; }
     }
 
-    /** Opens a room and waits for the answer. Call it at start-up, not from the game loop. */
+    /** Opens a room on the nearest relay and waits for the answer. Call it at start-up, not from the game loop. */
+    public static Room create(Request request) throws IOException, InterruptedException {
+        return create(null, request);
+    }
+
+    /** Opens a room on the nearest relay without blocking. The client is as in {@link #createAsync(URI, Request, HttpClient)}. */
+    public static CompletableFuture<Room> createAsync(Request request, HttpClient client) {
+        return createAsync(null, request, client);
+    }
+
+    /** Opens a room on this relay (null: the nearest) and waits for the answer. Call it at start-up, not from the game loop. */
     public static Room create(URI relay, Request request) throws IOException, InterruptedException {
         try {
             return createAsync(relay, request, null).get();
@@ -136,22 +152,40 @@ public final class RoomApi {
     /** Opens a room without blocking. Pass your own HttpClient only for a proxy; never one that skips TLS checks. */
     public static CompletableFuture<Room> createAsync(URI relay, Request request, HttpClient client) {
         try {
-            URI base = base(relay);
             HttpClient http = client != null ? client : HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).version(HttpClient.Version.HTTP_1_1)
                     .followRedirects(HttpClient.Redirect.NEVER).build();
-            HttpRequest post = HttpRequest.newBuilder(base.resolve("/relay/api/rooms")).timeout(Duration.ofSeconds(10))
-                    .header("Content-Type", "application/json").header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(request.toJson(), StandardCharsets.UTF_8)).build();
-            return http.sendAsync(post, HttpResponse.BodyHandlers.ofInputStream()).thenApply(response -> {
-                try {
-                    return parse(base, response.statusCode(), read(response.body()));
-                } catch (IOException e) {
-                    throw new java.util.concurrent.CompletionException(e);
-                }
-            });
+            return relay == null ? nearest(Relays.SHARED, request, http) : open(base(relay), request, http, () -> {});
         } catch (RuntimeException e) {
             return CompletableFuture.failedFuture(e);
         }
+    }
+
+    /** The nearest relay takes the room, or the next one when it does not answer. A refusal is final. */
+    static CompletableFuture<Room> nearest(Relays relays, Request request, HttpClient http) {
+        return relays.order(http).thenCompose(order -> {
+            AtomicBoolean down = new AtomicBoolean();
+            URI first = order.get(0);
+            return open(first, request, http, () -> down.set(true)).handle((room, error) -> {
+                if (error == null) return CompletableFuture.completedFuture(room);
+                if (down.get()) relays.failed(first);
+                return down.get() && order.size() > 1 ? open(order.get(1), request, http, relays::forget) : CompletableFuture.<Room>failedFuture(error);
+            }).thenCompose(next -> next);
+        });
+    }
+
+    private static CompletableFuture<Room> open(URI base, Request request, HttpClient http, Runnable down) {
+        HttpRequest post = HttpRequest.newBuilder(base.resolve("/relay/api/rooms")).timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json").header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(request.toJson(), StandardCharsets.UTF_8)).build();
+        return http.sendAsync(post, HttpResponse.BodyHandlers.ofInputStream()).whenComplete((response, error) -> {
+            if (error != null || response.statusCode() >= 500) down.run();
+        }).thenApply(response -> {
+            try {
+                return parse(base, response.statusCode(), read(response.body()));
+            } catch (IOException e) {
+                throw new CompletionException(e);
+            }
+        });
     }
 
     static URI base(URI relay) {
@@ -165,7 +199,7 @@ public final class RoomApi {
         return URI.create(scheme + "://" + relay.getRawAuthority());
     }
 
-    private static String read(InputStream in) throws IOException {
+    static String read(InputStream in) throws IOException {
         try (in) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[4096];
@@ -209,7 +243,7 @@ public final class RoomApi {
         return new Room(credentials, code, svg, text(o, "tier"), text(o, "expires"));
     }
 
-    private static String text(JsonObject o, String key) {
+    static String text(JsonObject o, String key) {
         JsonElement v = o.get(key);
         return v != null && v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() ? v.getAsString() : null;
     }

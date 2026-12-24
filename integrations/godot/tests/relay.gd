@@ -2,7 +2,7 @@ extends SceneTree
 
 # open_relay_room against a stand-in Room API (run.mjs answers with its ControllerHost's
 # credentials): a refusal is reported with its wait, the answer comes back, the hub connects, a
-# phone's input arrives, and close() ends the room.
+# phone's input arrives, and close() ends the room. The first connection hangs, so the hub has to try again.
 var hub: Node
 var elapsed: float = 0
 var phase: int = 0
@@ -38,7 +38,7 @@ func _process(delta: float) -> bool:
 	if failed:
 		return false
 	elapsed += delta
-	if not check(elapsed < 20, "Godot relay test timed out at phase %d" % phase):
+	if not check(elapsed < 32, "Godot relay test timed out at phase %d" % phase):
 		return false
 	match phase:
 		0:

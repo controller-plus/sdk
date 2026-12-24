@@ -69,6 +69,6 @@ Headless checks do not prove camera QR scanning, LAN reachability, audible sound
 
 ## Use it in your game
 
-Call `poll()` once per frame, then read movement and consumed button presses. Keep scores by player ID. The starter starts a Node host and passes credentials through a private pipe; Python owns the game. Build the C library and bindings from the same source and for the same CPU architecture. There is no runtime ABI version query. Before release, read [Ship a game](shipping.md).
+Call `poll()` once per frame, then read movement and consumed button presses. Keep scores by player ID. The starter starts a Node host and passes credentials through a private pipe; Python owns the game. To ship without Node, let the game open its room on a Controller+ relay with `create_relay_room` ([how](../integrations/python/README.md#open-a-room-without-a-server-of-your-own)). Players then need internet access. Build the C library and bindings from the same source and for the same CPU architecture. There is no runtime ABI version query. Before release, read [Ship a game](shipping.md).
 
 [All start pages](index.md) · [Search developer docs](search.md) · [Ship a game](shipping.md)

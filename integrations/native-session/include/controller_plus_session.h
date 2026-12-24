@@ -123,10 +123,10 @@ CP_API cp_result cp_session_end_room(cp_session *session);
 /* Escape hatch for a frame you built with the tr_command_* builders. */
 CP_API cp_result cp_session_send(cp_session *session,const char *frame,size_t length);
 
-/* Relay room creation (POST <relay>/relay/api/rooms). https only, except loopback. Blocking. */
+/* Relay room creation (POST <relay>/relay/api/rooms). https only, except loopback. Blocking: call it while your game loads. */
 typedef struct {
     unsigned struct_size;
-    const char *relay;        /* origin, e.g. https://controller.plus; NULL uses that default */
+    const char *relay;        /* origin, e.g. https://controller.plus; NULL: the Controller+ relay that answers this computer fastest */
     const char *game_id;      /* 1-48 lowercase letters, digits, dashes */
     const char *game_name;    /* 1-80 characters */
     unsigned max_players;     /* 0: relay default */

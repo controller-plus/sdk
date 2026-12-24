@@ -36,6 +36,7 @@ public final class TestMain {
         SecureTransportTests.register();
         SampleTests.register();
         RoomApiTests.register();
+        RelaysTests.register();
         String filter = args.length > 0 ? args[0] : "";
         int passed = 0;
         List<String> failed = new ArrayList<>();

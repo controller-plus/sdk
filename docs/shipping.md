@@ -18,6 +18,8 @@ Choose who runs the input host before you build your release. Keep the SDK files
 
 **Hosted browser room — `createRoom`.** You serve the game page and its SDK files. Controller+ operates the room service and rendezvous socket. Each phone joins that service. Input can move to a WebRTC peer link; when no direct path works it stays on our relay, and for a Pro player Cloudflare's TURN relay can carry it. Views, public state and signaling still need the host socket. Phones open the controller from controller.plus, so they run its current version ([what stays live](#pin-the-sdk)). The desktop app is not required.
 
+**Room from an engine.** Unity (`OpenRoom`), Godot (`open_relay_room`), Python (`create_relay_room`), Java (`RoomApi.create`), C and C++ (`cp_room_create`) and Lua (`cp.open_room`) open a room on the nearest of our relays by themselves. You ship only your game, without Node or a server. Players need internet access.
+
 **Your own host — `ControllerHost`.** You run Node on a reachable computer or server. It serves the phone controller, QR and WebSocket endpoint. A browser game can run its simulation there. A Godot, Unity, Unreal or Python game connects separately with host authority. You must start, supervise and stop both processes. Local touch play can work without internet when all game, phone and feedback files are local. No Controller+ service is needed.
 
 **Existing game — desktop app.** The companion sends compatible virtual-controller or game-key input to a game that has no SDK integration. It is a separate product path. An SDK game already receives input and private screens itself; installing the companion does not replace its host.

@@ -36,6 +36,7 @@ namespace ControllerPlus
         private UnityWebRequest web; private UnityWebRequestAsyncOperation operation;
         private static bool KnownError(string name) { return name == "invalid_game" || name == "reserved_game" || name == "rate_limited" || name == "service_unavailable" || name == "invalid_request" || name == "method_not_allowed" || name == "json_required"; }
         private int attempt; private float retryAt, closeUntil;
+        private ControllerPlusRelays search; private string relay = ""; private bool moved; // the relay of this create: the one the game named, or the nearest
         private string joinURL = "", joinCode = "", status = "";
         private Texture2D texture;
         private bool destroyed, subscribed, endPending, discarding, quitting;
@@ -76,7 +77,7 @@ namespace ControllerPlus
         // At quit Unity is tearing everything down: no new objects may be made then, so an unfinished create is just dropped.
         private void OnQuitting() { quitting = true; }
 
-        /// <summary>Opens a room on the relay (default https://controller.plus) and connects this game to it. Returns false when the arguments are invalid,
+        /// <summary>Opens a room and connects this game to it, on the Controller+ relay that answers this computer fastest unless you name one. Returns false when the arguments are invalid,
         /// a different room is already open or opening, or this ControllerPlusInput already has a Connect connection of the game's own.</summary>
         public bool OpenRoom(string gameId, string gameName, int maxPlayers = 4, string relayOrigin = null)
         {
@@ -107,8 +108,23 @@ namespace ControllerPlus
             current = request; attempt = 0; retryAt = 0;
             state = LobbyState.Opening; input.Opener = this;
             SetStatus("Opening a room...");
-            StartCreate();
+            Begin();
             return state == LobbyState.Opening;
+        }
+
+        private void Begin()
+        {
+            moved = false;
+            if (current.Relay != null) { relay = current.Relay; StartCreate(); return; }
+            search = new ControllerPlusRelays();
+            Search();
+        }
+        // Takes up to about a second, once while the game runs.
+        private void Search()
+        {
+            if (!search.Step()) return;
+            search = null; relay = ControllerPlusRelays.First;
+            StartCreate();
         }
 
         /// <summary>Ends a room this lobby created and frees its input devices and texture. Never touches a room the game connected itself.</summary>
@@ -143,7 +159,7 @@ namespace ControllerPlus
 
         private static string Validate(string gameId, ref string gameName, int maxPlayers, string relayOrigin, out string origin)
         {
-            origin = DefaultRelayOrigin;
+            origin = null;
             if (gameId == null || !GameId.IsMatch(gameId)) return "The game id needs 1 to 48 lowercase letters, digits or dashes.";
             gameName = gameName == null ? "" : gameName.Trim();
             if (gameName.Length == 0 || gameName.Length > 80) return "The game name needs 1 to 80 characters.";
@@ -179,7 +195,8 @@ namespace ControllerPlus
             return host == "localhost" || host.EndsWith(".localhost", StringComparison.Ordinal) || host.EndsWith(".local", StringComparison.Ordinal) ||
                 host.EndsWith(".test", StringComparison.Ordinal) || host.IndexOf('.') < 0;
         }
-        private static bool SameRequest(Request a, Request b) { return a.GameId == b.GameId && a.GameName == b.GameName && a.MaxPlayers == b.MaxPlayers && a.Relay == b.Relay; }
+        // A call that names no relay is content with the room that is there.
+        private static bool SameRequest(Request asked, Request there) { return asked.GameId == there.GameId && asked.GameName == there.GameName && asked.MaxPlayers == there.MaxPlayers && (asked.Relay == null || asked.Relay == there.Relay); }
 
         private void StartCreate()
         {
@@ -187,7 +204,7 @@ namespace ControllerPlus
             try
             {
                 string body = JsonUtility.ToJson(new CreateBody { game = new GameBody { id = current.GameId, name = current.GameName }, maxPlayers = current.MaxPlayers });
-                request = new UnityWebRequest(current.Relay + "/relay/api/rooms", "POST")
+                request = new UnityWebRequest(relay + "/relay/api/rooms", "POST")
                 {
                     uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body)),
                     downloadHandler = new ControllerPlusLimitedBody(),
@@ -210,10 +227,11 @@ namespace ControllerPlus
         // A create request that is still in flight is handed to a releaser, because the relay may already have made the room.
         private void AbortRequest()
         {
+            if (search != null) { search.Stop(); search = null; }
             if (web == null) return;
             var request = web; web = null; operation = null;
             if (quitting) { try { request.Abort(); } catch (Exception) { } request.Dispose(); return; }
-            ControllerPlusRoomReleaser.Discard(request, current.Relay != null && current.Relay.StartsWith("https:", StringComparison.Ordinal));
+            ControllerPlusRoomReleaser.Discard(request, relay.StartsWith("https:", StringComparison.Ordinal));
         }
         private void ClearOpener() { if (input != null && input.Opener == this) input.Opener = null; }
 
@@ -222,8 +240,9 @@ namespace ControllerPlus
             if (destroyed) return;
             if (state == LobbyState.Opening)
             {
-                if (web != null && (operation == null || operation.isDone)) Finish();
-                else if (web == null && retryAt > 0 && Time.unscaledTime >= retryAt) { retryAt = 0; SetStatus("Opening a room..."); StartCreate(); }
+                if (search != null) Search();
+                else if (web != null && (operation == null || operation.isDone)) Finish();
+                else if (web == null && retryAt > 0 && Time.unscaledTime >= retryAt) { retryAt = 0; SetStatus("Opening a room..."); Begin(); }
             }
             else if (state == LobbyState.Closing && discarding) UpdateDiscard();
             else if (state == LobbyState.Closing)
@@ -269,7 +288,7 @@ namespace ControllerPlus
             long code; string text, retryAfter; bool transport, oversize;
             string endpoint = null, room = null, token = null;
             if (ReadAnswer(out code, out text, out retryAfter, out transport, out oversize) && !transport && !oversize && code == 201)
-                TryReadCreated(text, current.Relay.StartsWith("https:", StringComparison.Ordinal), out endpoint, out room, out token);
+                TryReadCreated(text, relay.StartsWith("https:", StringComparison.Ordinal), out endpoint, out room, out token);
             if (token != null)
             {
                 releasing = ControllerPlusRoomReleaser.EndRoom(endpoint, room, token);
@@ -296,6 +315,12 @@ namespace ControllerPlus
             RelayError error = null;
             try { error = JsonUtility.FromJson<RelayError>(text); } catch (Exception) { }
             string reason = error != null && !string.IsNullOrEmpty(error.error) && KnownError(error.error) ? error.error : null;
+            if ((transport || code >= 500) && current.Relay == null)
+            {
+                // The nearest relay does not answer: the next one takes the room. A refusal is final.
+                if (moved) ControllerPlusRelays.Forget();
+                else if (ControllerPlusRelays.Failed(relay)) { moved = true; relay = ControllerPlusRelays.First; StartCreate(); return; }
+            }
             bool again = transport || code == 429 || code >= 500;
             if (again && attempt + 1 < MaxAttempts)
             {
@@ -345,7 +370,7 @@ namespace ControllerPlus
 
         private string Accept(CreatedRoom room)
         {
-            bool secure = current.Relay.StartsWith("https:", StringComparison.Ordinal);
+            bool secure = relay.StartsWith("https:", StringComparison.Ordinal);
             string bad = CheckConnect(room, secure);
             if (bad != null) return bad; // no usable address, so there is nothing to connect to and end
             ClearOpener();

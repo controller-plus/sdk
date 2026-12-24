@@ -9,7 +9,7 @@ A minimal Godot 4 project with two phone players, a QR texture, movement, aiming
 - [Install and run](#install-and-run)
 - [See phone input](#see-phone-input)
 - [Check the integration](#check-the-integration)
-- [Ship the host with the game](#ship-the-host-with-the-game)
+- [Ship your game](#ship-your-game)
 
 ## Install and run
 
@@ -54,8 +54,16 @@ See [shared setup](local-setup.md) for scratch paths, addresses and trusted HTTP
 
 The gamepad view has `id: "godot-controls"` and movement, aim and score captions. The copied add-on negotiates SDK extensions. Use `input_received` and `clock` for local input times, `status` for motion, `view_result` for phone diagnostics and `patch_surface` for display updates. See the [Godot API](integrations.md#godot-4).
 
-## Ship the host with the game
+## Ship your game
 
-This launcher starts Node and Godot together. The exported game still needs a running `ControllerHost`; the add-on does not create one. Package and supervise a matching host, or operate your own reachable server. Send its host credentials only to the authorized game process. Start it before connecting the add-on, and close both processes on exit. A host restart creates a new room and invitation. See [Ship a game](shipping.md) before choosing your release setup.
+**Without a server of your own.** Let the game open its room on a Controller+ relay. Players then need only your game, their phones and internet access:
+
+```gdscript
+var room: Dictionary = await ControllerPlus.open_relay_room("my-game", "My Game", 4)
+```
+
+The answer has the join link, a six-character code and a QR code to show, and the add-on is already connected to the room. It opens on the nearest of our relays. See [the add-on's guide](../integrations/godot/README.md) for the QR code and for errors.
+
+**Without internet.** This launcher starts Node and Godot together. To play that way, the exported game needs a running `ControllerHost`: package and supervise a matching host, or operate your own reachable server. Send its host credentials only to the authorized game process. Start it before connecting the add-on, and close both processes on exit. A host restart creates a new room and invitation. See [Ship a game](shipping.md) before choosing your release setup.
 
 [All start pages](index.md) · [Search developer docs](search.md) · [Ship a game](shipping.md)

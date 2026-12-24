@@ -18,6 +18,7 @@ try:
 except ImportError:  # Hub, Roster, ButtonEdges and Commands work without it
     websocket = None
 
+from . import relays as _relays
 from .native import (Button, Commands, Hub, InputEvent, Invitation, LibraryPath, Lifecycle,
                      NativeLibrary, Player, PlayerEvent, Roster, State, MotionEvent, ViewResult, ClockEstimate, Motion, _json, _library, _text)
 
@@ -52,6 +53,10 @@ class RelayRoomError(RuntimeError):
         self.retry_after = retry_after
 
 
+class _RelayDown(RelayRoomError):
+    """No answer, or a server error: another relay may take the room."""
+
+
 @dataclass(frozen=True)
 class RelayRoom:
     """A room on a Controller+ relay, so the game needs no server of its own. Connect with
@@ -67,28 +72,52 @@ class ControllerRequirements(TypedDict, total=False):
 
 
 def create_relay_room(game_id: str, game_name: str, *, max_players: int = 8, requires: ControllerRequirements | None = None,
-                      relay: str = "https://controller.plus", timeout: float = 10.0) -> RelayRoom:
+                      relay: str | None = None, timeout: float = 10.0) -> RelayRoom:
     """Open a room on the hosted relay (the Room API on controller.plus/docs/protocol.html). Standard
-    library only. game_id: lowercase letters, digits and dashes. Raises RelayRoomError."""
+    library only. game_id: lowercase letters, digits and dashes. Without relay, the room opens on the
+    Controller+ relay that answers this computer fastest; the first room of a program takes up to a
+    second longer for that. relay: an origin such as "https://controller.plus", used as it is.
+    Blocks, so call it while loading. Raises RelayRoomError."""
     game: dict[str, Any] = {"id": game_id, "name": game_name}
     if requires:
         game["requires"] = requires
-    request = urllib.request.Request(relay.rstrip("/") + "/relay/api/rooms", method="POST",
-                                     data=json.dumps({"game": game, "maxPlayers": max_players}).encode(),
+    body = json.dumps({"game": game, "maxPlayers": max_players}).encode()
+    if relay:
+        return _open_room(relay.rstrip("/"), body, timeout)
+    first, *others = _relays.order()
+    try:
+        return _open_room(first, body, timeout)
+    except _RelayDown:
+        _relays.failed(first)
+        if not others:
+            raise
+    try:
+        return _open_room(others[0], body, timeout)
+    except _RelayDown:
+        _relays.forget()
+        raise
+
+
+def _open_room(relay: str, body: bytes, timeout: float) -> RelayRoom:
+    request = urllib.request.Request(relay + "/relay/api/rooms", method="POST", data=body,
                                      headers={"Content-Type": "application/json", "Accept": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             value = json.loads(response.read())
     except urllib.error.HTTPError as error:
-        try:
-            body = json.loads(error.read() or b"{}")
-        except ValueError:
-            body = {}
+        with error:
+            try:
+                answer = json.loads(error.read() or b"{}")
+            except ValueError:
+                answer = {}
+        if not isinstance(answer, dict):
+            answer = {}
         retry = error.headers.get("Retry-After", "")
-        raise RelayRoomError(str(body.get("error") or error.code), str(body.get("message") or f"The relay answered {error.code}."),
-                             int(retry) if retry.isdigit() else None) from None
+        refused = _RelayDown if error.code >= 500 else RelayRoomError
+        raise refused(str(answer.get("error") or error.code), str(answer.get("message") or f"The relay answered {error.code}."),
+                      int(retry) if retry.isdigit() else None) from None
     except (urllib.error.URLError, OSError, ValueError) as error:
-        raise RelayRoomError("unreachable", f"Could not reach the relay: {error}") from None
+        raise _RelayDown("unreachable", f"Could not reach the relay: {error}") from None
     code, expires = value.get("joinCode"), value.get("expires")
     try:  # an ISO time ("2026-11-16T21:43:19.332Z")
         ends = datetime.fromisoformat(str(expires).replace("Z", "+00:00")).timestamp()

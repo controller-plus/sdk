@@ -2,6 +2,16 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.36.0 (24 December 2026)
+
+**Engine games open their rooms near the player.** A room opened from Unity, Godot, Python, Java, C, C++ or Lua goes to the Controller+ relay that answers the computer fastest: in Europe, Canada or Singapore. Browser games already did this. Before, every engine game used the relay in Europe, so a press from America crossed the ocean twice. If that relay does not answer, the next one takes the room. The first room of a run takes up to about a second longer, because the game times the relays first. Name a relay to use that one, as before. In Java, `RoomApi.create(request)` finds the nearest and `RoomApi.create(RoomApi.DEFAULT_RELAY, request)` stays in Europe.
+
+**Phones come back after a gap in the Wi-Fi.** When a relay hears nothing from a phone for about eight seconds, it keeps the seat for five minutes. The phone's browser page now returns to that seat by itself. Before, it showed NOT CONNECTED until the player scanned again. The relay at controller.plus closes such a connection with `4010`, so the phone apps and games return too. See [close codes](docs/protocol.md#errors-before-a-close).
+
+**Unity and Godot try again when a connection hangs.** On a bad network a connection can start and never finish. Both packages now give it up after eight seconds and try again, as the others already do. Before, players could wait on "Connecting the game to the room..." for over a minute.
+
+**Docs.** How to [ship a Godot game](docs/godot.md#ship-your-game) or [a Python game](integrations/python/README.md#open-a-room-without-a-server-of-your-own) without a server of your own.
+
 ## 0.35.2 (24 December 2026)
 
 **Removing a phone releases its controls immediately.** If a player holds a direction or button while the host removes them, the browser game now sees neutral input straight away. The host emits `leave` once, marks the player disconnected and keeps the record until the relay confirms removal. A delayed roster update can no longer put that phone back into the game.

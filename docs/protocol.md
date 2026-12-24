@@ -105,7 +105,7 @@ A Controller+ relay may answer a phone's `hello` with `{"v":1,"type":"relay-move
 
 Echo a `ping` message's `at` field in a `pong` frame (or a binary ping's id in a binary pong). Each side measures its own round trip; clocks do not need to agree.
 
-A reconnect uses the previous resume ticket. On success the server rotates it and neutralizes the seat. The old socket loses authority. Tickets and desktop-control approval are different: reconnecting does not carry mouse/keyboard approval to a new connection.
+A reconnect uses the previous resume ticket. On success the server rotates it and neutralizes the seat. The old socket loses authority. The relay closes a connection it has not heard from for about eight seconds with `4010` (Connection timed out) and keeps the seat for five minutes, so reconnect with the ticket. Tickets and desktop-control approval are different: reconnecting does not carry mouse/keyboard approval to a new connection.
 
 ## Errors and extensions
 
@@ -179,7 +179,7 @@ On the relay, a frame that is too deeply nested or holds too many objects is ref
 
 ### Room API on the relay
 
-`POST https://controller.plus/relay/api/rooms` with a JSON body opens a room; this is what `createRoom` does, and an engine or server can call it directly. The body is `{ "game": { "id": "my-game", "name": "My Game", "requires"?: {...} }, "maxPlayers"?: 1-16, "allowedOrigins"?: ["https://my.site"] }`: `id` is 1-48 lowercase letters, digits or dashes; `name` at most 80 characters; up to eight exact origins whose pages may connect as the game (a browser page that creates the room is added on its own). A `201` answers `{ room, endpoint, hostToken, joinURL, joinCode, qrSVG, tier, expires }`:
+`POST https://controller.plus/relay/api/rooms` with a JSON body opens a room; this is what `createRoom` does, and an engine or server can call it directly. Every relay in [the list](https://controller.plus/api/relays) takes the same request at its own address; `createRoom` and the engine packages use the one that answers fastest. The body is `{ "game": { "id": "my-game", "name": "My Game", "requires"?: {...} }, "maxPlayers"?: 1-16, "allowedOrigins"?: ["https://my.site"] }`: `id` is 1-48 lowercase letters, digits or dashes; `name` at most 80 characters; up to eight exact origins whose pages may connect as the game (a browser page that creates the room is added on its own). A `201` answers `{ room, endpoint, hostToken, joinURL, joinCode, qrSVG, tier, expires }`:
 
 | Field | Meaning |
 | --- | --- |
@@ -194,7 +194,7 @@ The game then connects to `endpoint` and sends `{"v":1,"type":"hello","role":"ho
 
 ### Errors before a close
 
-A refused or ended connection gets an `error` frame before the relay closes the socket, so a client knows to stop retrying. `room_expired` means the room has ended or was never there: open a new room. `invalid_hello` means the hello was malformed, and `origin_denied` that the page's site may not join this room. The close codes are final as well: `4003` (unknown or ended session, removed, refused) and `4008` (over the connection's limits); do not reconnect after them.
+A refused or ended connection gets an `error` frame before the relay closes the socket, so a client knows to stop retrying. `room_expired` means the room has ended or was never there: open a new room. `invalid_hello` means the hello was malformed, and `origin_denied` that the page's site may not join this room. These close codes are final as well: `4003` (unknown or ended session, removed, refused) and `4008` (over the connection's limits); do not reconnect after them.
 
 Use the stricter budget when supporting both host types. JSON host commands include envelope overhead. See [wire codecs](sdk-wire.md) for exact binary sizes and serial-number handling.
 

@@ -2,7 +2,22 @@
 
 Copy `addons/controller_plus` into your project and enable the plugin. It adds the `ControllerPlus` autoload. Supply endpoint, room and host token at runtime from your own ControllerHost. Show only the player join link or QR. Keep host tokens out of scenes, source and project settings.
 
-Connect signals before calling `connect_host`:
+Or open a room without a server of your own. It opens on the Controller+ relay that answers this computer fastest:
+
+```gdscript
+var room: Dictionary = await ControllerPlus.open_relay_room("my-game", "My Game", 4)
+if room.has("error"):
+    show_message(room.message)
+else:
+    code_label.text = room.joinCode                  # six characters, typed under ENTER CODE
+    var picture := Image.new()
+    picture.load_svg_from_string(room.qrSVG, 4.0)    # the join link as a QR code
+    qr.texture = ImageTexture.create_from_image(picture)
+```
+
+`close()` ends the room. The first room of a run takes up to about a second longer, while the add-on finds the nearest relay. A fourth argument names a relay instead.
+
+Connect signals before calling `connect_host` or `open_relay_room`:
 
 ```gdscript
 ControllerPlus.controller_joined.connect(pair_phone)

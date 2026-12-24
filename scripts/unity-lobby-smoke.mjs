@@ -6,9 +6,11 @@
 //        [--inputsystem-version V | --inputsystem-tgz FILE] [--relay fixture|private]
 //
 // --relay fixture (default): scripts/unity-lobby-relay.mjs, a public in-memory Room API relay. Ports N (relay) and N+1 (a sniffing proxy
-// Unity connects through; it can refuse or delay room creation and records each hostToken so the run can prove it never leaks).
+// Unity connects through; it can refuse or delay room creation and records each hostToken so the run can prove it never leaks). N+2 and
+// N+3 are two more ways to the same relay, for rooms that open on the nearest of several. N+4 leaves its first connection hanging.
 // --relay private: the hosted relay's own code, loaded from CONTROLLER_PLUS_PRIVATE_RELAY (path to relay.mjs). Maintainer QA only.
 import http from "node:http";
+import net from "node:net";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -57,14 +59,17 @@ async function unityCommand(command, timeout = 15000) {
 const lastState = name => events().filter(e => (e.ev === "result" || e.ev === "opened" || e.ev === "invitation") && e.name === name && e.lobby).pop();
 
 // An HTTP front for the relay that Unity uses as its relay origin. It records host tokens (to prove they stay out of logs and
-// files) and can refuse, delay or drop room creation.
-function startProxy(listenPort, targetPort) {
-  const state = { tokens: new Set(), creates: 0, refuse: [], delay: 0, down: false, requests: [], origins: [] };
+// files) and can refuse, delay or drop room creation. With a list it stands in for controller.plus, and healthDelay makes it a far one.
+function startProxy(listenPort, targetPort, { healthDelay = 0 } = {}) {
+  const state = { tokens: new Set(), creates: 0, refuse: [], delay: 0, down: false, requests: [], origins: [], list: null, healthDelay, origin: `http://127.0.0.1:${listenPort}` };
+  state.checks = () => state.requests.filter(r => r === "GET /relay/health").length;
   const server = http.createServer((req, res) => {
     const chunks = []; req.on("data", c => chunks.push(c));
     req.on("end", async () => {
       state.requests.push(req.method + " " + req.url); state.origins.push(req.headers.origin || null);
       if (state.down) return req.socket.destroy();
+      if (req.url === "/api/relays") { res.writeHead(state.list ? 200 : 404, { "Content-Type": "application/json" }); return res.end(JSON.stringify(state.list || {})); }
+      if (req.url === "/relay/health") await sleep(state.healthDelay);
       if (req.method === "POST" && req.url === "/relay/api/rooms") {
         state.creates++;
         if (state.delay) { const ms = state.delay; state.delay = 0; await sleep(ms); }
@@ -88,7 +93,7 @@ function startProxy(listenPort, targetPort) {
 
 const phoneOptions = { WebSocketImpl: WebSocket, reconnect: false, peer: false };
 const held = (...indexes) => { const input = NEUTRAL(); for (const i of indexes) input.buttons[i] = 1; return input; };
-let relay, proxy, editor, exited = false;
+let relay, proxy, far, twin, editor, exited = false;
 const phones = [];
 async function health() { const r = await fetch(`http://127.0.0.1:${port}/relay/health`); return r.json(); }
 const rooms = async () => (await health()).rooms;
@@ -116,7 +121,7 @@ async function cleanup() {
     if (!exited) { editor.kill("SIGTERM"); for (let i = 0; i < 100 && !exited; i++) await sleep(100); }
     if (!exited) editor.kill("SIGKILL");
   }
-  try { await proxy?.close(); } catch {}
+  for (const front of [proxy, far, twin]) try { await front?.close(); } catch {}
   try { await relay?.close(); } catch {}
 }
 
@@ -343,6 +348,83 @@ try {
   });
   await unityCommand({ cmd: "close", name: "Second" });
 
+  // Rooms without a relay address. far lists the three and stands in for controller.plus.
+  far = await startProxy(port + 2, port, { healthDelay: 1500 });
+  twin = await startProxy(port + 3, port, { healthDelay: 800 });
+  const listOf = (standard, ...fronts) => ({ v: 1, default: "r" + standard, maxAgeSeconds: 21600, relays: fronts.map((f, i) => ({ id: "r" + i, region: "eu", origin: f.origin })) });
+  const openAnywhere = async () => {
+    const m = mark(), before = [far, proxy, twin].map(f => f.creates);
+    const r = await unityCommand({ cmd: "open", name: "Second", id: "second", gameName: "Second" });
+    if (!r.ok) throw new Error("OpenRoom refused: " + r.status);
+    const opened = await until(() => after(m, e => (e.ev === "opened" || e.ev === "failed") && e.name === "Second"), 30000, "a room");
+    if (opened.ev === "failed") throw new Error(opened.message);
+    const retries = events().slice(m).filter(e => e.ev === "status" && /Trying again/.test(e.text)).length;
+    await unityCommand({ cmd: "close", name: "Second" });
+    await until(async () => (await unityCommand({ cmd: "state", name: "Second" })).state === "Idle", 8000, "the room to close");
+    return { asked: [far, proxy, twin].map((f, i) => f.creates - before[i]).join(" "), retries }; // rooms asked for: far, near, twin
+  };
+  const expectAsked = (room, asked, retries = 0) => { if (room.asked !== asked || room.retries !== retries) throw new Error(`asked ${room.asked} (expected ${asked}), ${room.retries} retries`); };
+  await check("without a relay address the room opens on the nearest relay, and the next one there at once", async () => {
+    far.list = listOf(0, far, proxy, twin);
+    await unityCommand({ cmd: "home", relay: far.origin });
+    const checks = proxy.checks();
+    expectAsked(await openAnywhere(), "0 1 0");
+    expectAsked(await openAnywhere(), "0 1 0");
+    if (proxy.checks() - checks !== 3) throw new Error(`${proxy.checks() - checks} health checks`);
+    return "three health checks, then two rooms";
+  });
+  await check("a near tie goes to the default relay", async () => {
+    twin.healthDelay = 0;
+    try {
+      const tries = [];
+      for (const [standard, asked] of [[1, "0 1 0"], [2, "0 0 1"]]) {
+        far.list = listOf(standard, far, proxy, twin);
+        for (let i = 1; ; i++) { // on a busy computer two equal relays can differ by more than a tie
+          await unityCommand({ cmd: "home", relay: far.origin });
+          const room = await openAnywhere();
+          if (room.asked === asked) { tries.push(i); break; }
+          if (i === 4) expectAsked(room, asked);
+        }
+      }
+      return `either way round (tries: ${tries.join(" and ")})`;
+    } finally { twin.healthDelay = 800; far.list = listOf(0, far, proxy, twin); }
+  });
+  await check("the next relay takes the room at once when the nearest is down, a refusal stays with it, and after two failures the relays are measured again", async () => {
+    // Only the nearest answers in time. Among the others the default goes first: the twin.
+    far.list = listOf(2, far, proxy, twin); far.healthDelay = twin.healthDelay = 5000;
+    try {
+      await unityCommand({ cmd: "home", relay: far.origin });
+      proxy.refuse.push({ status: 503, body: { error: "service_unavailable" } });
+      expectAsked(await openAnywhere(), "0 1 1");
+      expectAsked(await openAnywhere(), "0 0 1");
+      await unityCommand({ cmd: "home", relay: far.origin });
+      proxy.refuse.push({ status: 429, body: { error: "rate_limited" }, headers: { "Retry-After": "1" } });
+      expectAsked(await openAnywhere(), "0 2 0", 1);
+      await unityCommand({ cmd: "home", relay: far.origin });
+      proxy.refuse.push({ status: 503 }); twin.refuse.push({ status: 503 });
+      const checks = proxy.checks();
+      expectAsked(await openAnywhere(), "0 2 1", 1);
+      if (proxy.checks() - checks !== 6) throw new Error(`${proxy.checks() - checks} health checks`);
+      return "503 moves on, 429 waits, two 503 measure again";
+    } finally { far.healthDelay = 1500; twin.healthDelay = 800; far.list = listOf(0, far, proxy, twin); }
+  });
+  await check("CloseRoom during the search stops it: no room is asked for", async () => {
+    await unityCommand({ cmd: "home", relay: far.origin });
+    const before = [far, proxy, twin].map(f => f.creates).join(" ");
+    await unityCommand({ cmd: "open", name: "Second", id: "second", gameName: "Second" });
+    const s = await unityCommand({ cmd: "close", name: "Second" });
+    await sleep(1500);
+    if (s.state !== "Idle" || [far, proxy, twin].map(f => f.creates).join(" ") !== before) throw new Error(`state ${s.state}, creates ${[far, proxy, twin].map(f => f.creates)} (before ${before})`);
+    return "idle at once";
+  });
+  await check("controller.plus takes the room when there is no usable list", async () => {
+    for (const list of [null, { v: 2, relays: [] }, { v: 1, relays: [{ id: "x", origin: "ftp://127.0.0.1" }, { id: "y", origin: "https://127.0.0.1" }] }]) {
+      far.list = list; await unityCommand({ cmd: "home", relay: far.origin });
+      expectAsked(await openAnywhere(), "1 0 0");
+    }
+    return "three times";
+  });
+
   // Developer-owned connections.
   await check("a developer's own Connect keeps working: the lobby refuses to open on it, never ends a room it did not create, and a late Connect on a lobby room ends only the lobby's room", async () => {
     // A room made by the test (not by a lobby) and connected with the direct API on a plain Input.
@@ -367,6 +449,27 @@ try {
     await until(async () => !(await roomAlive(ownerRoom, ownerToken)), 8000, "Owner's room to end");
     if (!await roomAlive(created.room, created.hostToken)) throw new Error("the external room ended");
     return `reason ${closed.reason}; the external room is still open`;
+  });
+
+  await check("a connection that hangs is given up after eight seconds and tried again", async () => {
+    const created = await (await fetch(`http://127.0.0.1:${port}/relay/api/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ game: { id: "hang", name: "Hang" } }) })).json();
+    // Accepts the first connection and never says a word; passes the next one on to the relay.
+    const open = new Set(); let connections = 0;
+    const mute = net.createServer(socket => {
+      open.add(socket); socket.on("error", () => {}); socket.on("close", () => open.delete(socket));
+      if (++connections === 1) return;
+      const up = net.connect(port, "127.0.0.1"); open.add(up); up.on("error", () => {}); socket.pipe(up).pipe(socket);
+    });
+    await new Promise(resolve => mute.listen(port + 4, "127.0.0.1", resolve));
+    try {
+      const m = mark(), t0 = Date.now();
+      await unityCommand({ cmd: "make", name: "Hang" });
+      await unityCommand({ cmd: "direct", name: "Hang", endpoint: `ws://127.0.0.1:${port + 4}/relay/ws`, room: created.room, token: created.hostToken });
+      await until(() => after(m, e => e.ev === "connection" && e.name === "Hang" && e.connected), 14000, "the second connection");
+      const took = Date.now() - t0;
+      if (connections !== 2 || took < 7000) throw new Error(`${connections} connections, ${took} ms`);
+      return `connected after ${took} ms`;
+    } finally { await unityCommand({ cmd: "direct-close", name: "Hang" }); for (const s of open) s.destroy(); await new Promise(resolve => mute.close(resolve)); }
   });
 
   // Disable and re-enable; the relay ending the room.

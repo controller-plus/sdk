@@ -27,7 +27,7 @@ public final class Cli {
             System.exit(2);
         }
         Credentials credentials = null;
-        URI relay = RoomApi.DEFAULT_RELAY;
+        URI relay = null; // the nearest
         String createId = null, createName = null, qrFile = null;
         long seconds = 0;
         for (int i = 1; i < args.length; i++) {

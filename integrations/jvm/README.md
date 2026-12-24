@@ -28,9 +28,9 @@ export OUT=/absolute/path/to/scratch/jvm-build # build output, outside the check
 ./build.sh sample                              # library jar + sample
 ```
 
-This writes `$OUT/controller-plus-host-0.35.2.jar` and compiles the sample into `$OUT/sample`. Annotation processing is off (`-proc:none`). The version follows the SDK. Nothing is published.
+This writes `$OUT/controller-plus-host-0.36.0.jar` and compiles the sample into `$OUT/sample`. Annotation processing is off (`-proc:none`). The version follows the SDK. Nothing is published.
 
-`pom.xml` declares the same library for Maven projects (`plus.controller:controller-plus-host:0.35.2`, Gson 2.15.0, release 11). It was written to match the tested `build.sh` build but was **not run** where this was developed, because Maven was not available there. The jar is not on Maven Central: build it from this source, or install it into your own repository.
+`pom.xml` declares the same library for Maven projects (`plus.controller:controller-plus-host:0.36.0`, Gson 2.15.0, release 11). It was written to match the tested `build.sh` build but was **not run** where this was developed, because Maven was not available there. The jar is not on Maven Central: build it from this source, or install it into your own repository.
 
 ## Run the sample in two minutes
 
@@ -110,11 +110,13 @@ Phone events (`onEvent`) are the player's claim, not a fact. Check the seat, the
 ## Open a room without your own server (relay)
 
 ```java
-RoomApi.Room room = RoomApi.create(RoomApi.DEFAULT_RELAY, new RoomApi.Request("my-game", "My Game").maxPlayers(4));
+RoomApi.Room room = RoomApi.create(new RoomApi.Request("my-game", "My Game").maxPlayers(4));
 System.out.println("Code: " + room.joinCode());          // six characters, typed under ENTER CODE
 Files.writeString(Path.of("join.svg"), room.qrSvg());    // the join link as a QR picture
 try (HostClient client = new HostClient(room.credentials()).start()) { ... client.endRoom(); }
 ```
+
+The room opens on the Controller+ relay that answers this computer fastest; the first room of a run takes up to about a second longer for that. Put a relay's address before the request to use that one.
 
 `RoomApi` calls the relay's public REST Room API (`POST /relay/api/rooms`) over HTTPS with the JVM's normal certificate and host name checks, reads at most 64 KiB, drops a QR picture that contains a script, and refuses an insecure endpoint from an HTTPS relay. A refusal throws `RoomApiException` with the relay's `code` (such as `rate_limited`). Rooms count against per-address limits: end them with `endRoom()`. `RoomApi.create` blocks, so call it at start-up; `createAsync` does not.
 

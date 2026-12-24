@@ -24,20 +24,20 @@ This page takes you from an empty project to phones controlling a Unity game, th
 
 **Prefer to start from a finished game?** Open [the complete Puck Duel Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel). The package below includes it as the Puck Duel sample, along with the side picker (`ControllerPlusPicker`).
 
-Download [controller-plus-unity-0.35.2.tgz](https://controller.plus/downloads/controller-plus-unity-0.35.2.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:
+Download [controller-plus-unity-0.36.0.tgz](https://controller.plus/downloads/controller-plus-unity-0.36.0.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:
 
 1. **Package Manager window (Unity 6000.7).** **Window → Package Management → Package Manager**, open the install (**+**) menu, choose **Install package from tarball…** and pick the file ([Unity's steps](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/managing-packages-window/upm-ui-actions/upm-ui-tarball)). Unity notes that the package has no signature. That is expected for a local tarball. (Unity 2021.3 labels these **Window → Package Manager** and **Add package from tarball…**. We did not run that Editor.)
-2. **The manifest.** Add one line to `Packages/manifest.json`. The path is relative to the `Packages` folder: for a tarball beside the `Assets` folder it is `file:../controller-plus-unity-0.35.2.tgz`.
+2. **The manifest.** Add one line to `Packages/manifest.json`. The path is relative to the `Packages` folder: for a tarball beside the `Assets` folder it is `file:../controller-plus-unity-0.36.0.tgz`.
 
    ```json
-   "plus.controller.input": "file:../controller-plus-unity-0.35.2.tgz"
+   "plus.controller.input": "file:../controller-plus-unity-0.36.0.tgz"
    ```
 
    Unity accepts a local file only. A web address is not valid there.
 3. **The installer script**, if you have the SDK archive or a checkout and prefer a command. It edits only that one manifest line, keeps the rest of the file, works with spaces in paths and can be run again:
 
    ```sh
-   node scripts/unity-install.mjs --project "/path/to/MyGame" --tarball "/path/to/controller-plus-unity-0.35.2.tgz"
+   node scripts/unity-install.mjs --project "/path/to/MyGame" --tarball "/path/to/controller-plus-unity-0.36.0.tgz"
    ```
 
    Add `--dry-run` to see the change without writing it and `--remove` to take the line out. It also prints warnings about your Input System pin and Active Input Handling. It never changes Active Input Handling, and it leaves your Input System pin alone unless you pass `--unpin-input-system`, which removes only an old 1.x line. Close the Editor first or let it reload the manifest when it regains focus.
@@ -52,7 +52,7 @@ From a source checkout you can point at the folder instead: `--source integratio
 
 1. **Window → Package Management → Package Manager** (Unity 6000.7), select **Controller+ Input**, open **Samples** and press **Import** next to **Phone Dots**. It lands in `Assets/Samples/Controller+ Input/<version>/Phone Dots`. Existing scenes and settings are not touched.
 2. Open `PhoneDotsScene` from that folder (or **Controller+ → Phone Dots → Open the Phone Dots scene**). It is complete: no objects to add.
-3. Press **Play**. Pressing Play here is your opt-in to open a Controller+ room: the sample asks the Controller+ relay at `https://controller.plus` for a room and shows one QR code and the join code in the top right of the Game view. The host token stays inside the running game. Nothing secret is saved in the scene. Your computer and each phone need internet access to the relay.
+3. Press **Play**. Pressing Play here is your opt-in to open a Controller+ room: the sample asks the nearest Controller+ relay for a room and shows one QR code and the join code in the top right of the Game view. The host token stays inside the running game. Nothing secret is saved in the scene. Your computer and each phone need internet access to the relay.
 4. On two phones, the easy way in is the phone's own camera: scan the QR, then tap **Join in your browser** on the page it opens. No app is needed. Players who use the Controller+ app can enter the typed code there instead. The panel's caption says the same. Move a phone's left stick or D-pad: only its own numbered dot moves. Tap the bottom face button: only its score rises. The cards along the bottom name each player (Player 1, Player 2) and say Connected or Away. Disconnect a phone and return within five minutes: its dot keeps its place.
 
 Keep the Game view focused for the first test. If the text says the room could not be opened, it names the cause and the Console has the details.

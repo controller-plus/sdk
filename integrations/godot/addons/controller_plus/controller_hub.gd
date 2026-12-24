@@ -2,6 +2,7 @@ extends Node
 class_name ControllerPlusHub
 
 const InputClock = preload("input_clock.gd")
+const Relays = preload("controller_relays.gd")
 const FEATURES = ["input-time", "surface-patch", "motion-state", "view-result"]
 
 class Player extends RefCounted:
@@ -62,6 +63,8 @@ var _connected: bool = false
 var _closed: bool = true
 var _retry_at: int = 0
 var _retry: int = 0
+const CONNECT_LIMIT: int = 8000 # ms; a connection that hangs this long is given up like a lost one
+var _opened_at: int = 0
 var _instrument_pending: Dictionary = {}
 var _instrument_sent_at: Dictionary = {}
 
@@ -70,28 +73,55 @@ var _instrument_sent_at: Dictionary = {}
 ## joinURL, joinCode (six characters a phone types under ENTER CODE), qrSVG (show it with
 ## Image.load_svg_from_string) and expires. On failure: {"error": code, "message": text} and, when
 ## the relay says, "retry_after" in seconds. Usage: var room := await ControllerPlus.open_relay_room("my-game", "My Game")
-func open_relay_room(game_id: String, game_name: String, max_players: int = 8, relay: String = "https://controller.plus", requires: Dictionary = {}) -> Dictionary:
+## Without a relay address the room opens on the Controller+ relay that answers this computer fastest.
+func open_relay_room(game_id: String, game_name: String, max_players: int = 8, relay: String = "", requires: Dictionary = {}) -> Dictionary:
 	if not is_inside_tree():
 		return {"error": "not_ready", "message": "Add the hub to the scene tree first (the ControllerPlus autoload is)."}
-	var request := HTTPRequest.new()
-	request.timeout = 15.0
-	add_child(request)
 	var game := {"id": game_id, "name": game_name}
 	if not requires.is_empty():
 		game["requires"] = requires
 	var body: String = JSON.stringify({"game": game, "maxPlayers": max_players})
+	if relay != "":
+		return _take_room(await _ask_relay(relay, body))
+	if Relays.known().is_empty():
+		var search := Relays.new()
+		add_child(search)
+		await search.finished
+		search.queue_free()
+	# The nearest relay takes the room, or the next one when it does not answer. A refusal is final.
+	var order: PackedStringArray = Relays.known()
+	var first: String = Relays.home if order.is_empty() else order[0]
+	var answer: Dictionary = await _ask_relay(first, body)
+	if answer.code == 0 or answer.code >= 500:
+		Relays.failed(first)
+		if order.size() > 1:
+			answer = await _ask_relay(order[1], body)
+			if answer.code == 0 or answer.code >= 500:
+				Relays.forget()
+	return _take_room(answer)
+
+# The relay's answer to a new room: its HTTP code (0 when it did not answer), headers and value.
+func _ask_relay(relay: String, body: String) -> Dictionary:
+	var request := HTTPRequest.new()
+	request.timeout = 15.0
+	add_child(request)
 	if request.request(relay.trim_suffix("/") + "/relay/api/rooms", PackedStringArray(["Content-Type: application/json", "Accept: application/json"]), HTTPClient.METHOD_POST, body) != OK:
 		request.queue_free()
-		return {"error": "unreachable", "message": "Could not reach the relay."}
+		return {"code": 0}
 	var answer: Array = await request.request_completed
 	request.queue_free()
 	if int(answer[0]) != HTTPRequest.RESULT_SUCCESS:
-		return {"error": "unreachable", "message": "Could not reach the relay."}
+		return {"code": 0}
 	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8())
-	var value: Dictionary = parsed if parsed is Dictionary else {}
-	if int(answer[1]) != 201 or not (value.get("endpoint") is String and value.get("room") is String and value.get("hostToken") is String):
-		var refused: Dictionary = {"error": str(value.get("error", answer[1])), "message": str(value.get("message", "The relay could not open a room."))}
-		for header: String in answer[2]:
+	return {"code": int(answer[1]), "headers": answer[2], "value": parsed if parsed is Dictionary else {}}
+
+func _take_room(answer: Dictionary) -> Dictionary:
+	if answer.code == 0:
+		return {"error": "unreachable", "message": "Could not reach the relay."}
+	var value: Dictionary = answer.value
+	if answer.code != 201 or not (value.get("endpoint") is String and value.get("room") is String and value.get("hostToken") is String):
+		var refused: Dictionary = {"error": str(value.get("error", answer.code)), "message": str(value.get("message", "The relay could not open a room."))}
+		for header: String in answer.headers:
 			if header.to_lower().begins_with("retry-after:") and header.get_slice(":", 1).strip_edges().is_valid_int():
 				refused["retry_after"] = header.get_slice(":", 1).strip_edges().to_int()
 		return refused
@@ -116,6 +146,7 @@ func _open() -> Error:
 	_socket.inbound_buffer_size = 262144
 	_socket.outbound_buffer_size = 32768
 	_hello_sent = false
+	_opened_at = Time.get_ticks_msec()
 	return _socket.connect_to_url(_endpoint)
 
 func _process(_delta: float) -> void:
@@ -123,6 +154,9 @@ func _process(_delta: float) -> void:
 		return
 	_socket.poll()
 	var state: int = _socket.get_ready_state()
+	if not _connected and state != WebSocketPeer.STATE_CLOSED and Time.get_ticks_msec() - _opened_at > CONNECT_LIMIT:
+		_socket.close(-1)
+		state = WebSocketPeer.STATE_CLOSED
 	if state == WebSocketPeer.STATE_OPEN:
 		if not _hello_sent:
 			_socket.send_text(JSON.stringify({"v": 1, "type": "hello", "role": "host", "room": _room, "token": _token, "features": FEATURES}))

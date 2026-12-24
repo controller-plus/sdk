@@ -46,6 +46,7 @@ public sealed class LobbyReporter : MonoBehaviour
                 case "make": Make(c.name, true); break;
                 case "make-input-only": { var go = new GameObject(c.name); objects[c.name] = go; go.AddComponent<ControllerPlusInput>(); break; }
                 case "open": ok = lobby.OpenRoom(c.id, c.gameName, c.max, string.IsNullOrEmpty(c.relay) ? null : c.relay); break;
+                case "home": Home(c.relay); break;
                 case "close": lobby.CloseRoom(); break;
                 case "rotate": ok = lobby.RotateInvitation(); break;
                 case "hide": lobby.ShowPairing = c.flag; break;
@@ -65,6 +66,15 @@ public sealed class LobbyReporter : MonoBehaviour
         }
         catch (Exception ex) { ok = false; extra = ",\"threw\":" + Q(ex.GetType().Name + ": " + ex.Message); }
         Write("result", "\"cmd\":" + Q(c.cmd) + ",\"name\":" + Q(c.name) + ",\"ok\":" + B(ok) + extra + "," + Snapshot(Lobby(c.name)));
+    }
+
+    // Where a room without a relay address looks for the relays, instead of https://controller.plus. Forgets what was measured.
+    private static void Home(string origin)
+    {
+        var relays = typeof(ControllerPlusLobby).Assembly.GetType("ControllerPlus.ControllerPlusRelays");
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        relays.GetField("Home", Hidden).SetValue(null, origin);
+        relays.GetMethod("Forget", Hidden).Invoke(null, null);
     }
 
     private void Make(string name, bool lobby)

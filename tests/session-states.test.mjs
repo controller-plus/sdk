@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Session } from '../src/client.mjs';
+import { statusForClose } from '../web/status.mjs';
 
 class Socket extends EventTarget {
   readyState=0;
@@ -35,8 +36,13 @@ test('all final server refusals stop reconnects before and after welcome',async(
   }
 });
 
+test('the phone page keeps its seat when the relay only lost patience',()=>{
+  assert.equal(statusForClose(4010,'Connection timed out'),null);assert.equal(statusForClose(4003,'Connection timed out'),null);
+  assert.equal(statusForClose(4003,'Removed'),'J2');assert.equal(statusForClose(4003,'Session ended'),'J4');assert.equal(statusForClose(4003,'Unknown session'),'S3');
+});
+
 test('terminal close codes stop retries while an ordinary joined transport close still reconnects',async()=>{
-  for(const [code,reason,terminal,state]of [[4001,'',true,'moved'],[4005,'',true,'moved'],[4003,'Removed',true,'disconnected'],[4003,'',true,'disconnected'],[4004,'',true,'disconnected'],[1009,'',true,'disconnected'],[1006,'',false,'reconnecting']]){
+  for(const [code,reason,terminal,state]of [[4001,'',true,'moved'],[4005,'',true,'moved'],[4003,'Removed',true,'disconnected'],[4003,'',true,'disconnected'],[4004,'',true,'disconnected'],[1009,'',true,'disconnected'],[1006,'',false,'reconnecting'],[4010,'Connection timed out',false,'reconnecting'],[4003,'Connection timed out',false,'reconnecting']]){
     const s=session(),states=[],steps=[];s.on('connection',v=>states.push(v.state));s.on('step',v=>steps.push(v.step));
     const connected=s.connect();await flush();Socket.latest.frame({type:'welcome',role:'player',room:'TEST',playerId:'p1'});await connected;Socket.latest.close(code,reason);await flush();
     assert.equal(s.reconnect,!terminal);assert.equal(states.at(-1),state);assert.equal(steps.includes('retry'),!terminal);s.close();

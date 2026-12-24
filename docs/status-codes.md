@@ -96,7 +96,7 @@ Terminal failures stay on the LCD through socket closure, online events and late
 | Other rejected requests | C1 |
 
 
-J7 reserves an explicit approval refusal; the current relay’s pairing_revoked still means J3. Pending and approval errors keep waiting instead of failing the join. Close 4001/4005 means J6, 4003 with reason Removed means J2, 4003 with reason Session ended means J4 (the game closed its room), any other 4003 means S3, 4004 means J4, and 1009 means V1. An ordinary transport close reconnects with N3 only after a successful join. Native implementations should adopt these aliases too; unknown host notice codes continue to display their supplied explanation.
+J7 reserves an explicit approval refusal; the current relay’s pairing_revoked still means J3. Pending and approval errors keep waiting instead of failing the join. Close 4001/4005 means J6, 4003 with reason Removed means J2, 4003 with reason Session ended means J4 (the game closed its room), any other 4003 means S3, 4004 means J4, and 1009 means V1. Close 4010 (Connection timed out) means the relay heard nothing for about eight seconds, for example during a Wi-Fi gap. The seat is kept, so reconnect with N3. Relays before 24 December 2026 sent 4003 with that same reason. An ordinary transport close reconnects with N3 only after a successful join. Native implementations should adopt these aliases too; unknown host notice codes continue to display their supplied explanation.
 
 ## Notices from a computer or game
 

@@ -58,6 +58,23 @@ Call `poll()` and all game-facing methods from **one game thread**. The I/O thre
 
 `ready` requires welcome **and the first roster**, including an empty roster. `HostEvent` reports `welcome`, `ready`, `roster`, `disconnected` and `error`; its `data` carries the corresponding frame or error details. The client uses JSON v1 and negotiates `input-time`, `surface-patch`, `motion-state` and `view-result`. `features` holds the accepted names and is empty with an older host. Unknown valid frames are ignored; binary wire format 1 is not requested.
 
+## Open a room without a server of your own
+
+`create_relay_room` opens a room on a Controller+ relay, so nothing has to run beside your game:
+
+```python
+from controller_plus import HostConnection, create_relay_room
+
+opened = create_relay_room("my-game", "My Game", max_players=4)
+print("Code:", opened.join_code)           # six characters, typed under ENTER CODE
+with open("join.svg", "w") as picture:
+    picture.write(opened.qr_svg)           # the join link as a QR code
+with HostConnection(opened.credentials) as room:
+    ...                                    # the loop above; leaving the block ends the room
+```
+
+The room opens on the relay that answers this computer fastest. The first room of a run takes up to about a second longer for that, and the call waits for the answer, so make it while your game loads. `relay="https://controller.plus"` names a relay instead. When no room can be opened, `RelayRoomError` says why in `code` and, when the relay is busy, how many seconds to wait in `retry_after`.
+
 ## Seats and output
 
 `players` is a fresh dictionary of `Player(id, name, connected)` values. `reserved` means a listed seat is offline. `Lifecycle.kind` is `join`, `leave`, `resumed` or `removed`. A connected seat removed from the roster emits leave, then removed. A quick phone refresh can keep its connection continuously seated; a later roster need not contain a leave/resumed transition. Names may change without a lifecycle event, so redraw them from `players`.
