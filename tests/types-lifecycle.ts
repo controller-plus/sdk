@@ -1,7 +1,7 @@
 // Player lifecycle, feedback results and the test driver, as a strict TypeScript game sees them.
 import http from 'node:http';
 import {ControllerHost} from '@controller-plus/sdk/node-host';
-import {createRoom} from '@controller-plus/sdk/relay-host';
+import {createRoom, trackPlayers} from '@controller-plus/sdk/relay-host';
 import {withControllerTest,type ControllerTestDriver} from '@controller-plus/sdk/testing';
 
 const host = new ControllerHost({server: http.createServer(), origin: 'http://127.0.0.1:47411'});
@@ -24,6 +24,16 @@ host.on('removed', ({reason}) => reason === 'kicked');
 
 async function relayGame() {
   const room = await createRoom({game: {id: 'g', name: 'G'}, peer: false, localControllers: false, requires: {controller: '1.4.0'}});
+  trackPlayers(room, {
+    create: () => ({score: 0}),
+    changed(all) {
+      const online: boolean = all.online;
+      const score: number | undefined = all.get('p1')?.score;
+      void [online, score];
+      // @ts-expect-error Only the host updates the connection state.
+      all.online = true;
+    },
+  });
   room.on('join', ({resumed, source}) => void [resumed, source]);
   room.on('removed', ({reason}) => void reason);
   room.on('route', ({route, roundTripMs}) => void [route, roundTripMs]);

@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.40.1 (26 December 2026)
+
+**TypeScript** · The `trackPlayers` change callback now receives the same typed roster that the function returns. Games can read `players.online` immediately, including on the first call, while keeping their own per-player fields.
+
 ## 0.40.0 (25 December 2026)
 
 **Unity: choose what lies under each thumb.** `ControllerPlusView.Gamepad` takes `parts`, for example `("stick", "stick", "lr")` for two sticks with L and R. Until now a Unity game had to write this piece of the view by hand. The [Unity guide](integrations/unity/README.md#guns-wheels-keypads-and-private-screens) shows it on a phone.

@@ -17,8 +17,8 @@ export interface TrackPlayersOptions<T extends object> {
   create?: (player: { id: string; name: string }) => T;
   /** A phone took a seat or came back to it (resumed): send its view here. */
   joined?: (player: TrackedPlayer & T, info: { resumed: boolean }) => void;
-  /** Who is here, or how, changed. Never for input. */
-  changed?: (players: ReadonlyMap<string, TrackedPlayer & T>) => void;
+  /** The roster or connection changed. The first call includes players.online. */
+  changed?: (players: TrackedPlayers<T>) => void;
 }
 export interface TrackedPlayers<T extends object> extends ReadonlyMap<string, TrackedPlayer & T> {
   /** False while a room's page has lost its own connection to the relay; a ControllerHost is always online. */
