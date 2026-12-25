@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.39.1 (25 December 2026)
+
+**The last line of a driving hint stays visible.** A two-line hint could lose the bottom of the last word on the browser controller’s compact and full gamepads. Both lines now fit inside the screen. The stick, buttons and their touch targets stay in place.
+
 ## 0.39.0 (24 December 2026)
 
 **Phones and games come back sooner after a relay update.** The pause between two tries now grows by half instead of doubling, up to 5 seconds, and each phone waits a slightly different time, so they do not all knock at once. Every kit does this, from JavaScript, Unity, Unreal and Godot to C, C#, Java, Python, Lua and GameMaker.

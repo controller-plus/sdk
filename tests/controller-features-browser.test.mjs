@@ -288,3 +288,44 @@ test('the documented stick view fits and the QR canvas example draws sized and v
     })()`), false);
   }, { game:{ id:'rally', name:'Rally', controls:{} } });
 });
+
+test('both rows of a wrapped game hint fit inside the LCD glass', browser, async t => {
+  await fixture(t, async ({ driver, host }) => {
+    const phone = await driver.openPhone(host.credentials().joinURL, { name:'Sky', width:390, height:844, orientation:'landscape' });
+    await phone.ready();
+    const failures = await phone.evaluate(`(async () => {
+      const {paintLCD, padTheme} = await import('/sdk/web/gamepad-paint.mjs');
+      const {padLayout, padScreenFit} = await import('/sdk/web/gamepad-layout.mjs');
+      await document.fonts.load('800 9px Pixel');
+      const ctx = document.createElement('canvas').getContext('2d');
+      const errors = [];
+      let rows;
+      // Capture ink bounds after the renderer has centered and fitted each label.
+      ctx.fillText = (word, x, y) => {
+        const m = ctx.measureText(word);
+        const t = ctx.getTransform();
+        rows.push({word, top: t.f + y - m.actualBoundingBoxAscent,
+          bottom: t.f + y + m.actualBoundingBoxDescent});
+      };
+      const compact = {move:'stick',buttons:[{id:'face.south',label:'Boost'}]};
+      for (const [w,h] of [[568,320],[844,390],[928,430]]) {
+        for (const mode of [{compact}, {complete:true}, {}, {compact,parts:{left:'stick',right:'buttons-4',shoulders:'none'}}]) {
+          const l = padLayout({...mode,screen:padScreenFit(w,h)});
+          const [,y,,height] = l.lcd;
+          rows = [];
+          paintLCD(ctx,l,padTheme('classic'),{name:'Sky', route:'Game server', hint:'Up for gas, down to reverse'});
+          if (rows.length < 3 || rows.length > 4 || (mode.compact && rows.length !== 4) ||
+              rows.slice(2).map(r=>r.word).join(' ') !== 'UP FOR GAS, DOWN TO REVERSE')
+            errors.push([w,l.kind,'missing hint',rows]);
+          for (let i=0;i<rows.length;i++) {
+            const row = rows[i];
+            if (row.top < y+12 || row.bottom > y+height-12 || (i && row.top <= rows[i-1].bottom))
+              errors.push([w,l.kind,row.word,row.top-y,row.bottom-y,height-12]);
+          }
+        }
+      }
+      return errors;
+    })()`);
+    assert.deepEqual(failures, []);
+  });
+});

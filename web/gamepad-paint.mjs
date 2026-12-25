@@ -418,14 +418,18 @@ export function paintLCD(ctx,l,t,{label="",name="PLAYER",route="CONNECTING",hint
   else if(lcd!==null)paintReadout(ctx,{x:x+12,y:y+12,w:w-24,h:h-24},t.ink,lcd);
   else {
   text(ctx,(label||name).toUpperCase(),cx,y+h*.31,l.kind==="complete"?15:20,t.ink,{pixel:true,maxWidth:available});
-  const routeY=y+h*(hint?.54:.54);
+  const routeY=y+h*.54;
   text(ctx,route.toUpperCase(),cx,routeY,l.kind==="complete"?9:11,t.ink,{pixel:true,maxWidth:available});
   if(hint){
     ctx.font="800 9px Pixel, monospace";
     const words=hint.toUpperCase().split(/\s+/),lines=[];let line="";
     for(const word of words){const next=line?line+" "+word:word;if(ctx.measureText(next).width>available&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);
     const start = (hintPage % Math.ceil(lines.length / 2)) * 2;
-    lines.slice(start,start+2).forEach((v,i)=>text(ctx,v,cx,y+h*.73+i*12,9,t.ink,{pixel:true,maxWidth:available}));
+    // Fit both lines inside the glass on short LCDs. Keep single lines in their usual position.
+    const page = lines.slice(start,start+2);
+    const lastCenter = y + h - 12 - 6;
+    const firstCenter = Math.min(y + h * .73, lastCenter - (page.length - 1) * 12);
+    page.forEach((v,i)=>text(ctx,v,cx,firstCenter+i*12,9,t.ink,{pixel:true,maxWidth:available}));
   }
   }
   ctx.restore();
