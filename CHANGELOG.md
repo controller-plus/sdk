@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.40.2 (26 December 2026)
+
+**Browser controller** · On controller.plus, the scan screen now tells a player without a code where to get one: "NO CODE? OPEN CONTROLLER.PLUS ON YOUR COMPUTER". It fits phones of every size, in English and Spanish. A game that serves the controller from its own address keeps the screen as it was, because it shows its own code.
+
 ## 0.40.1 (26 December 2026)
 
 **TypeScript** · The `trackPlayers` change callback now receives the same typed roster that the function returns. Games can read `players.online` immediately, including on the first call, while keeping their own per-player fields.

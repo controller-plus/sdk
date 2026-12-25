@@ -2,6 +2,10 @@
 // status codes, diagnostics and text sent by the game alone.
 export const spanish = /^es(?:-|$)/i.test(globalThis.navigator?.language || "");
 export const pairingText = (english, es) => spanish ? es : english;
+/** The scan screen's second line, where controller.plus itself serves this controller: that page shows a
+ *  game with a code. A game that serves the controller shows its own code, so nothing is added there. */
+export const noCodeText = hostname => /(^|\.)controller\.plus$/i.test(hostname || "")
+  ? pairingText("NO CODE? OPEN CONTROLLER.PLUS ON YOUR COMPUTER", "¿SIN CÓDIGO? ABRE CONTROLLER.PLUS EN TU COMPUTADORA") : "";
 
 const labels = new Map([
   ["Scan QR code", "Leer código QR"], ["SCAN QR", "LEER QR"], ["STOP", "PARAR"],

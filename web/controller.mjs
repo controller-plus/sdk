@@ -1,4 +1,4 @@
-import { spanish, pairingText, pairingLabel, attemptText } from "./pairing-language.mjs";
+import { spanish, pairingText, pairingLabel, attemptText, noCodeText } from "./pairing-language.mjs";
 import { createLookStore, mixTheme, mixRows, finishOf, settingAllows, LOOK_HELP, PARTS, SWATCHES } from "./look-mix.mjs";
 import {FINISH_SHELVES,FINISHES,finishName} from "./finish-catalogue.mjs";
 import { surfaceSteps } from "./surface-transition.mjs";
@@ -373,7 +373,9 @@ function entryStatus(value) {
   $("entry-code").textContent = value?.code || "";
   $("entry-code").hidden = !value?.code;
   $("join-message").textContent = value?.text || pairingText("ON YOUR GAME OR COMPUTER", "DEL JUEGO O LA COMPUTADORA");
-  $("camera-note").textContent = value?.action || "";
+  const noCode = prompt && !scanningInGame ? noCodeText(location.hostname) : "";
+  $("camera-note").textContent = value?.action || noCode;
+  $("entry").classList.toggle("no-code", !!noCode);
   if (!keepEntryScroll) entryScroll.reset();
   showScanBack();
 }
