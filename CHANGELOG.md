@@ -2,6 +2,12 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.39.2 (25 December 2026)
+
+**Room creation can recover from a silent relay.** Each HTTP request to open a room now has eight seconds to receive the reply, including its body. Automatic relay selection can try one other server. A game that names a relay can handle `room_timeout` and offer a retry.
+
+**Screen readers use the game’s stick captions.** A custom layout that calls a stick PADDLE now announces PADDLE. The usual stick names return when the game removes its captions.
+
 ## 0.39.1 (25 December 2026)
 
 **The last line of a driving hint stays visible.** A two-line hint could lose the bottom of the last word on the browser controller’s compact and full gamepads. Both lines now fit inside the screen. The stick, buttons and their touch targets stay in place.

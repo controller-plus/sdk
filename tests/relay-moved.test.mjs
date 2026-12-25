@@ -279,3 +279,104 @@ test("a named relay is used as it is: no list, no health checks", async t => {
   assert.equal(chooser.current, shared.relay);
   assert.equal(shared.relay, EU.origin, "equal times: the default");
 });
+
+test("a stalled room POST gives the next relay one chance and ignores a late response", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const service = relayService({ health: {} });
+  const failed = [], choices = [], requests = [];
+  const relays = {
+    choose({ exclude } = {}) { choices.push(exclude); return exclude ? NA.origin : EU.origin; },
+    failed: origin => failed.push(origin), answered() {}, async check() {},
+  };
+  let signal, release;
+  const pending = createRoom({ game, relays, peer: false, localControllers: false,
+    WebSocketImpl: service.net.RelaySocket,
+    fetchImpl(url, init) {
+      requests.push(new URL(url).origin);
+      if (requests.length > 1) return service.fetchImpl(url, init);
+      signal = init.signal;
+      return new Promise(resolve => { release = resolve; });
+    },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(7999);
+  assert.deepEqual(requests, [EU.origin]);
+  t.mock.timers.tick(1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, [EU.origin, NA.origin]);
+  assert.ok(signal.aborted);
+  const room = await pending;
+  t.after(() => room.close());
+  assert.deepEqual(failed, [EU.origin]);
+  assert.deepEqual(choices, [undefined, EU.origin]);
+  assert.equal(room.relay, NA.origin);
+  release(await service.fetchImpl(EU.origin + "/relay/api/rooms", {method: "POST"}));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(service.net.opened.length, 1);
+});
+
+test("a named relay with stalled JSON times out without opening a socket", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let signal;
+  const net = network({});
+  const pending = createRoom({ game, relay: EU.origin, peer: false, localControllers: false,
+    WebSocketImpl: net.RelaySocket, fetchImpl: async (_url, init) => {
+      signal = init.signal;
+      return { ok: true, status: 201, json: () => new Promise(() => {}) };
+    }
+  });
+  const result = assert.rejects(pending, e => e.code === "room_timeout");
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(8000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(signal?.aborted);
+  await result;
+  assert.equal(net.opened.length, 0);
+});
+
+test("a refusal with a stalled error body and an explicit cancellation never try a second relay", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let retries = 0;
+  const relays = { choose: () => EU.origin, failed() { retries++; }, answered() {} };
+  const refusal = createRoom({ game, relays, fetchImpl: async () =>
+    ({ ok: false, status: 429, json: () => new Promise(() => {}) }) });
+  const result = assert.rejects(refusal, e => e.code === "room_timeout");
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(8000);
+  await result;
+  const canceled = new DOMException("Canceled by the game", "AbortError");
+  await assert.rejects(createRoom({ game, relays, fetchImpl: async () => { throw canceled; } }), e => e === canceled);
+  assert.equal(retries, 0);
+});
+
+test("a successful creation clears the room POST timer once the response has been read", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const service = relayService({ health: {} });
+  let signal;
+  const room = await createRoom({ game, relay: EU.origin, peer: false, localControllers: false,
+    WebSocketImpl: service.net.RelaySocket, fetchImpl: (url, init) => {
+      signal = init.signal;
+      return service.fetchImpl(url, init);
+    } });
+  t.after(() => room.close());
+  t.mock.timers.tick(8001);
+  assert.equal(signal.aborted, false);
+  assert.equal(room.session.ready, true);
+});
+
+test("a silent backup ends the attempt, even with a fetch implementation that ignores abort", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const attempts = [];
+  const relays = { choose: ({exclude} = {}) => exclude ? NA.origin : EU.origin, failed() {} };
+  const pending = createRoom({ game, relays, fetchImpl(url) {
+    attempts.push(new URL(url).origin);
+    return new Promise(() => {});
+  } });
+  const result = assert.rejects(pending, e => e.code === "room_timeout");
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(8000);
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(8000);
+  await result;
+  assert.deepEqual(attempts, [EU.origin, NA.origin]);
+});

@@ -286,7 +286,9 @@ export function createGamepad({ element, feel = {}, onTick = () => {}, complete 
     if (!t.control) return l.compactLabels?.[t.id] || captions[t.id] || spokenLabel(labels()[t.id]) || DESCRIPTIONS[t.id] || t.id;
     // A part's control: its printed name, with what the part is for a button that shows none.
     const c = l.controls.find(c => c.id === t.control), name = c.kind === "button" ? spokenLabel(controlName(c, labels())) : "";
-    return c.kind === "stick" ? (t.id === "stick.left" ? "Left analog stick" : "Right analog stick") : captions[t.id] || name || PART_NAMES[c.part] + " " + c.slot;
+    if (captions[t.id]) return captions[t.id];
+    if (c.kind === "stick") return t.id === "stick.left" ? "Left analog stick" : "Right analog stick";
+    return name || PART_NAMES[c.part] + " " + c.slot;
   }
   // `press`: what Space or Enter holds on a focused stick (its click), or null when it has none.
   function accessible(id, label, stick = false, press = stick && !compact ? id + ".press" : null) {

@@ -329,3 +329,24 @@ test('both rows of a wrapped game hint fit inside the LCD glass', browser, async
     assert.deepEqual(failures, []);
   });
 });
+
+test('custom sticks announce the game caption, including a relabel and the default when removed', browser, async t => {
+  await fixture(t, async ({ driver, host }) => {
+    const phone = await driver.openPhone(host.credentials().joinURL, { name: 'Sky' });
+    const { playerId } = await phone.ready();
+    const pad = { kind: 'gamepad', layout: 'compact', move: 'stick', captions: { 'stick.left': 'PADDLE' } };
+    const parts = { left: 'stick', right: 'none', shoulders: 'none' };
+    await view(phone, host, playerId, { ...pad, id: 'standard' });
+    assert.equal((await phone.control('stick.left')).label, 'PADDLE');
+    await view(phone, host, playerId, { ...pad, parts, id: 'custom' });
+    assert.equal((await phone.control('stick.left')).label, 'PADDLE');
+    await view(phone, host, playerId, { ...pad, parts, id: 'renamed', captions: { 'stick.left': 'AIM' } });
+    assert.equal((await phone.control('stick.left')).label, 'AIM');
+    await view(phone, host, playerId, { ...pad, parts, id: 'no-caption', captions: {} });
+    assert.equal((await phone.control('stick.left')).label, 'Left analog stick');
+    await view(phone, host, playerId, { ...pad, parts: { ...parts, right: 'stick' }, id: 'both',
+      captions: { 'stick.left': 'DRIVE', 'stick.right': 'LOOK' } });
+    assert.equal((await phone.control('stick.left')).label, 'DRIVE');
+    assert.equal((await phone.control('stick.right')).label, 'LOOK');
+  });
+});

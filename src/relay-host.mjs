@@ -71,29 +71,47 @@ export async function createRoom({
     throw new TypeError('createRoom needs game: { id: "my-game", name: "My Game" }.');
   const needs = validateRequires(requires ?? game.requires);
   const open = async (base) => {
-    let response;
+    // Bound both waiting for headers and reading the body. A custom fetch implementation
+    // may ignore the abort signal, so a late response must also lose the race.
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let response, timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error("Room creation timed out.");
+        error.code = "room_timeout";
+        // A refusal is final even if its error body never arrives.
+        if (!response || response.ok || response.status >= 500) unreachable.add(error);
+        reject(error);
+        controller?.abort();
+      }, 8000);
+    });
     try {
-      response = await fetchImpl(base + "/relay/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          game: { id: game.id, name: game.name, ...(needs ? { requires: needs } : {}) },
-          ...(maxPlayers ? { maxPlayers } : {}),
-          ...(allowedOrigins ? { allowedOrigins } : {}),
-        }),
-      });
-    } catch (error) {
-      if (error && typeof error === "object") unreachable.add(error);
-      throw error;
+      try {
+        response = await Promise.race([fetchImpl(base + "/relay/api/rooms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          ...(controller ? { signal: controller.signal } : {}),
+          body: JSON.stringify({
+            game: { id: game.id, name: game.name, ...(needs ? { requires: needs } : {}) },
+            ...(maxPlayers ? { maxPlayers } : {}),
+            ...(allowedOrigins ? { allowedOrigins } : {}),
+          }),
+        }), deadline]);
+      } catch (error) {
+        if (error && typeof error === "object" && error.name !== "AbortError") unreachable.add(error);
+        throw error;
+      }
+      const created = await Promise.race([response.json().catch(() => ({})), deadline]);
+      if (!response.ok) {
+        const error = new Error(created.message || `The relay refused the room (${created.error || response.status}).`);
+        error.code = created.error || "relay_error";
+        if (response.status >= 500) unreachable.add(error);
+        throw error;
+      }
+      return created;
+    } finally {
+      clearTimeout(timer);
     }
-    const created = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(created.message || `The relay refused the room (${created.error || response.status}).`);
-      error.code = created.error || "relay_error";
-      if (response.status >= 500) unreachable.add(error);
-      throw error;
-    }
-    return created;
   };
   // A named relay is used as it is. Otherwise the nearest listed relay, and once more on the
   // best of the others if that relay does not answer (a refusal is final).
