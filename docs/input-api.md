@@ -175,6 +175,8 @@ room.view(playerId, {
 
 On the browser controller, choose **Gamepad → Layout → Auto**. Set both `left` and `right`. Common values are `stick`, `dpad`, `buttons-2`, `buttons-4`, `buttons-6`, `buttons-9` and `none`. For combinations such as `stick-dpad`, see [PART_IDS](../web/gamepad-parts.mjs). The `shoulders` choices are `none`, `lr` (default) and `lr-triggers`. This stick layout keeps SELECT and START. Use a compact layout instead when you only need movement and a few actions.
 
+In Unity, give the same three names to the view builder: `ControllerPlusView.Gamepad("Graveyard", parts: ("stick", "stick", "lr"), completeControls: true)`. The [Unity guide](../integrations/unity/README.md#guns-wheels-keypads-and-private-screens) shows that one on a phone.
+
 Supply all four `faceLabels`. Each starts with a capital letter or digit and uses up to eight characters from A to Z, digits, spaces and hyphens. A controller that ignores `parts` can use the full pad requested by `completeControls`. Keep actions on standard positions for that case. The player can override Auto in MENU.
 
 ## Remote

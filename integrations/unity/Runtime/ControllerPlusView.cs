@@ -32,6 +32,7 @@ namespace ControllerPlus
         /// <summary>Icons that only a phone whose Player.Supports("surface-icons-2") is true draws. The others show the key's label.</summary>
         public static IReadOnlyList<string> NewerIcons { get { return LaterIcons; } }
         private static readonly string[] RemoteFirst = { "remote", "gamepad" };
+        private static readonly string[] Parts = { "dpad", "stick", "stick-dpad", "buttons-2", "buttons-4", "buttons-6", "buttons-9", "stick-buttons", "none", "dpad-over-stick", "buttons-2-over-stick", "buttons-2-over-dpad", "buttons-4-over-dpad", "buttons-6-over-stick", "buttons-6-over-dpad", "buttons-9-over-stick", "buttons-9-over-dpad" };
         private static readonly string[] Taken = { "swing", "flick", "remote-center", "controller-mode", "feedback-result", "sdk-path-drain", "sdk-path-return" };
 
         /// <summary>A named face button of a small gamepad: id is face.south, face.east, face.west or face.north, the label at most 12 characters.</summary>
@@ -45,10 +46,14 @@ namespace ControllerPlus
         /// `faceLabels` names the four face buttons (capitals, digits, spaces and dashes, up to 8). `captions` prints names beside controls: stick.left, dpad,
         /// shoulder.right, trigger.left, face.south, menu.start and so on. When `phase` changes, the phone lets go of everything the player holds: a menu's
         /// button does not reach the match. `viewId` asks for a ViewResult. `playerColor` ("#25b8a9", or "#" + ColorUtility.ToHtmlStringRGB(color)) lights the
-        /// edge around the controller, so everybody sees whose phone is whose: send it with a `playerLabel` that names the player in words.</summary>
+        /// edge around the controller, so everybody sees whose phone is whose: send it with a `playerLabel` that names the player in words.
+        /// `parts` picks what lies under each thumb and on top: ("stick", "stick", "lr") is two sticks with L and R. Left and right are stick, dpad, buttons-2,
+        /// -4, -6 or -9, none, or two of them such as stick-dpad. On top: lr, lr-triggers or none. Send `completeControls` with it: a phone that does not know
+        /// parts then shows the whole gamepad, with the same captions. Players can choose another layout in their phone's menu.</summary>
         public static string Gamepad(string title = null, string hint = null, string layout = null, string move = null, IReadOnlyList<ControllerPlusInput.CompactButton> buttons = null, bool start = false,
             IReadOnlyDictionary<string, string> captions = null, (string south, string east, string west, string north)? faceLabels = null, string labels = null, bool completeControls = false,
-            IReadOnlyList<string> modes = null, string motion = null, string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null, string playerColor = null)
+            IReadOnlyList<string> modes = null, string motion = null, string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null, string playerColor = null,
+            (string left, string right, string shoulders)? parts = null)
         {
             var view = Common("gamepad", title, hint, modes, captions, labels, playerLabel, instruments, feedback, phase, viewId, playerColor);
             view.Text("layout", One(layout, "layout", "compact", "full", "classic")).Text("move", One(move, "move", "stick", "dpad")).Text("motion", One(motion, "motion", "steering", "flight", "remote")).Flag("start", start).Flag("completeControls", completeControls);
@@ -69,6 +74,11 @@ namespace ControllerPlus
                 var f = faceLabels.Value; string[] names = { f.south, f.east, f.west, f.north }; var faces = new Fields();
                 for (int i = 0; i < 4; i++) { if (!FaceLabel(names[i])) throw Wrong("faceLabels", "each is one to eight capitals, digits, spaces or dashes: " + names[i]); faces.Text(Faces[i], names[i]); }
                 view.Raw("faceLabels", faces.End());
+            }
+            if (parts.HasValue)
+            {
+                var p = parts.Value; if (p.left == null || p.right == null) throw Wrong("parts", "name what is on the left and on the right");
+                view.Raw("parts", new Fields().Text("left", One(p.left, "parts", Parts)).Text("right", One(p.right, "parts", Parts)).Text("shoulders", One(p.shoulders, "parts", "none", "lr", "lr-triggers")).End());
             }
             return view.End();
         }
