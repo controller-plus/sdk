@@ -42,9 +42,9 @@ const interrupt = () => { interrupted = true; task?.child.kill("SIGTERM"); };
 process.once("SIGINT", interrupt);
 process.once("SIGTERM", interrupt);
 
-function godot(script, extra = {}) {
+function godot(script, extra = {}, root = project) {
   assert.ok(!task || task.exited, "Only one Godot process may run");
-  const args = ["--headless", "--path", project, "--max-fps", "60", "--log-file", path.join(project, script + ".log"), "--script", "tests/" + script + ".gd"];
+  const args = ["--headless", "--path", root, "--max-fps", "60", "--log-file", path.join(root, script + ".log"), "--script", "tests/" + script + ".gd"];
   const profile = `(version 1)(allow default)(deny file-write* (require-not (subpath ${JSON.stringify(project)})))`;
   const child = spawn(process.platform === "darwin" ? "/usr/bin/sandbox-exec" : binary,
     process.platform === "darwin" ? ["-p", profile, binary, ...args] : args,
@@ -102,6 +102,18 @@ async function phone(name, resume) {
   return session;
 }
 try {
+  // Register a game's global Player exactly as an editor import would, without
+  // opening the editor or writing outside the temporary project.
+  const strict = path.join(project, "strict");
+  await mkdir(path.join(strict, "tests"), { recursive: true });
+  await cp(path.join(source, "addons"), path.join(strict, "addons"), { recursive: true });
+  await cp(path.join(source, "tests/roster_types.gd"), path.join(strict, "tests/roster_types.gd"));
+  await writeFile(path.join(strict, "player.gd"), "extends Node\nclass_name Player\n");
+  await writeFile(path.join(strict, "project.godot"), settings + "\n[debug]\ngdscript/warnings/untyped_declaration=2\ngdscript/warnings/shadowed_variable=2\n");
+  await mkdir(path.join(strict, ".godot"));
+  await writeFile(path.join(strict, ".godot/global_script_class_cache.cfg"),
+    'list=[{"base": &"Node", "class": &"Player", "icon": "", "is_abstract": false, "is_tool": false, "language": &"GDScript", "path": "res://player.gd"}]\n');
+  await finished(godot("roster_types", {}, strict));
   await finished(godot("surface"));
   await finished(godot("surface_patches"));
   await finished(godot("actions"));

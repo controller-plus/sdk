@@ -28,9 +28,9 @@ export OUT=/absolute/path/to/scratch/jvm-build # build output, outside the check
 ./build.sh sample                              # library jar + sample
 ```
 
-This writes `$OUT/controller-plus-host-0.40.5.jar` and compiles the sample into `$OUT/sample`. Annotation processing is off (`-proc:none`). The version follows the SDK. Nothing is published.
+This writes `$OUT/controller-plus-host-0.40.6.jar` and compiles the sample into `$OUT/sample`. Annotation processing is off (`-proc:none`). The version follows the SDK. Nothing is published.
 
-`pom.xml` declares the same library for Maven projects (`plus.controller:controller-plus-host:0.40.5`, Gson 2.15.0, release 11). It was written to match the tested `build.sh` build but was **not run** where this was developed, because Maven was not available there. The jar is not on Maven Central: build it from this source, or install it into your own repository.
+`pom.xml` declares the same library for Maven projects (`plus.controller:controller-plus-host:0.40.6`, Gson 2.15.0, release 11). It was written to match the tested `build.sh` build but was **not run** where this was developed, because Maven was not available there. The jar is not on Maven Central: build it from this source, or install it into your own repository.
 
 ## Run the sample in two minutes
 

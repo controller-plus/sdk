@@ -5,7 +5,7 @@ const InputClock = preload("input_clock.gd")
 const Relays = preload("controller_relays.gd")
 const FEATURES = ["input-time", "surface-patch", "motion-state", "view-result"]
 
-class Player extends RefCounted:
+class ControllerPlusRosterPlayer extends RefCounted:
 	var id: String
 	var name: String
 	var connected: bool
@@ -19,12 +19,15 @@ class Player extends RefCounted:
 		name = player_name
 		connected = is_connected
 
+# Keep the public Hub.Player type without hiding a game's global Player class.
+const Player = ControllerPlusRosterPlayer
+
 signal controller_joined(player_id: String)
 signal controller_left(player_id: String)
 signal controller_resumed(player_id: String)
 signal controller_removed(player_id: String)
-signal roster_changed(players: Array[Player])
-signal roster_snapshot(players: Array[Player])
+signal roster_changed(players: Array[ControllerPlusRosterPlayer])
+signal roster_snapshot(players: Array[ControllerPlusRosterPlayer])
 signal invitation_changed(token: String, join_url: String)
 signal feedback_result(player_id: String, request_id: String, status: String)
 signal input_received(player_id: String, input: Dictionary, time: float)
@@ -213,10 +216,10 @@ func _accept_frame(frame: Dictionary) -> void:
 			var buttons: Variant = input.get("buttons", [])
 			if id.is_empty() or not axes is Array or not buttons is Array or axes.size() != 4 or buttons.size() != 16:
 				return
-			for value in axes:
+			for value: Variant in axes:
 				if not (value is float or value is int) or not is_finite(float(value)) or absf(float(value)) > 1:
 					return
-			for value in buttons:
+			for value: Variant in buttons:
 				if not (value is float or value is int) or not is_finite(float(value)) or float(value) < 0 or float(value) > 1:
 					return
 			var received: float = Time.get_ticks_usec() / 1000.0
@@ -280,10 +283,10 @@ func _accept_frame(frame: Dictionary) -> void:
 			if frame.get("code", "") in ["unauthorized", "room_expired"]:
 				close(true)
 
-func get_roster() -> Array[Player]:
-	var result: Array[Player] = []
-	for seat: Player in _roster.values():
-		var copy := Player.new(seat.id, seat.name, seat.connected)
+func get_roster() -> Array[ControllerPlusRosterPlayer]:
+	var result: Array[ControllerPlusRosterPlayer] = []
+	for seat: ControllerPlusRosterPlayer in _roster.values():
+		var copy := ControllerPlusRosterPlayer.new(seat.id, seat.name, seat.connected)
 		copy.motion = seat.motion.duplicate()
 		result.append(copy)
 	return result
@@ -305,7 +308,7 @@ func _reconcile(frame: Dictionary) -> void:
 		var id: String = entry.id
 		if id.is_empty() or next.has(id):
 			return
-		next[id] = Player.new(id, entry.name, entry.connected)
+		next[id] = ControllerPlusRosterPlayer.new(id, entry.name, entry.connected)
 		if entry.connected and _motion.has(id):
 			next[id].motion = _motion[id].duplicate()
 	var previous: Dictionary = _roster
@@ -325,7 +328,7 @@ func _reconcile(frame: Dictionary) -> void:
 			_clock_kinds.erase(id)
 			_motion.erase(id)
 			controller_removed.emit(id)
-	for seat: Player in next.values():
+	for seat: ControllerPlusRosterPlayer in next.values():
 		if not seat.connected:
 			continue
 		if not phones.has(seat.id):
@@ -382,7 +385,7 @@ func unassign_physical(player_id: String) -> void:
 func remap(player_id: String, button_indices: Array) -> Error:
 	if button_indices.size() != 16:
 		return ERR_INVALID_PARAMETER
-	for index in button_indices:
+	for index: Variant in button_indices:
 		if not index is int or index < 0 or index > 15:
 			return ERR_INVALID_PARAMETER
 	profiles[player_id] = button_indices.duplicate()
@@ -421,7 +424,7 @@ func input_for(player_id: String) -> Dictionary:
 
 func pressed(player_id: String, action: String) -> bool:
 	var input: Dictionary = input_for(player_id)
-	for index in bindings.get(action, []):
+	for index: Variant in bindings.get(action, []):
 		if float(input.buttons[index]) >= 0.5:
 			return true
 	return false
@@ -577,7 +580,7 @@ func _command(command: String, payload: Dictionary) -> Error:
 	return _socket.send_text(json)
 
 func neutralize() -> void:
-	for id in phones:
+	for id: String in phones:
 		phones[id].axes = [0.0, 0.0, 0.0, 0.0]
 		phones[id].buttons.fill(0.0)
 
