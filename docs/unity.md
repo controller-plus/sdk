@@ -24,20 +24,20 @@ This page takes you from an empty project to phones controlling a Unity game, th
 
 **Prefer to start from a finished game?** Open [the complete Puck Duel Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel). The package below includes it as the Puck Duel sample, along with the side picker (`ControllerPlusPicker`).
 
-Download [controller-plus-unity-0.40.6.tgz](https://controller.plus/downloads/controller-plus-unity-0.40.6.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:
+Download [controller-plus-unity-0.40.7.tgz](https://controller.plus/downloads/controller-plus-unity-0.40.7.tgz) and keep it somewhere stable (for example next to your project, outside `Assets`). The version, file name and checksum of the current release are listed in [/.well-known/controller-sdk.json](https://controller.plus/.well-known/controller-sdk.json). Then use one of these:
 
 1. **Package Manager window (Unity 6000.7).** **Window → Package Management → Package Manager**, open the install (**+**) menu, choose **Install package from tarball…** and pick the file ([Unity's steps](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/managing-packages-window/upm-ui-actions/upm-ui-tarball)). Unity notes that the package has no signature. That is expected for a local tarball. (Unity 2021.3 labels these **Window → Package Manager** and **Add package from tarball…**. We did not run that Editor.)
-2. **The manifest.** Add one line to `Packages/manifest.json`. The path is relative to the `Packages` folder: for a tarball beside the `Assets` folder it is `file:../controller-plus-unity-0.40.6.tgz`.
+2. **The manifest.** Add one line to `Packages/manifest.json`. The path is relative to the `Packages` folder: for a tarball beside the `Assets` folder it is `file:../controller-plus-unity-0.40.7.tgz`.
 
    ```json
-   "plus.controller.input": "file:../controller-plus-unity-0.40.6.tgz"
+   "plus.controller.input": "file:../controller-plus-unity-0.40.7.tgz"
    ```
 
    Unity accepts a local file only. A web address is not valid there.
 3. **The installer script**, if you have the SDK archive or a checkout and prefer a command. It edits only that one manifest line, keeps the rest of the file, works with spaces in paths and can be run again:
 
    ```sh
-   node scripts/unity-install.mjs --project "/path/to/MyGame" --tarball "/path/to/controller-plus-unity-0.40.6.tgz"
+   node scripts/unity-install.mjs --project "/path/to/MyGame" --tarball "/path/to/controller-plus-unity-0.40.7.tgz"
    ```
 
    Add `--dry-run` to see the change without writing it and `--remove` to take the line out. It also prints warnings about your Input System pin and Active Input Handling. It never changes Active Input Handling, and it leaves your Input System pin alone unless you pass `--unpin-input-system`, which removes only an old 1.x line. Close the Editor first or let it reload the manifest when it regains focus.

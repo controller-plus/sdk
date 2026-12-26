@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.40.7 (26 December 2026)
+
+**GitHub** · Game maintainers can [request phone controls](https://github.com/controller-plus/sdk/issues/new?template=game-controls.yml) and describe the controls, supported platforms and project rules. This update leaves input and pairing behavior unchanged.
+
 ## 0.40.6 (26 December 2026)
 
 **Godot** · Games that declare `class_name Player` can now use the add-on without renaming their player class. Existing `ControllerPlusHub.Player` annotations still work. The hub also declares the types of its loop variables for projects that treat untyped declarations as errors.

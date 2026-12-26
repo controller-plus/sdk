@@ -1,0 +1,47 @@
+name: Request phone controls for your game
+description: Invite a Controller+ pull request for an open-source game you maintain.
+title: "[Game controls] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Check for an existing request](https://github.com/controller-plus/sdk/issues?q=is%3Aissue+%22Game+controls%22+in%3Atitle) before opening a new one.
+        This issue is public. Leave out private links, player details, credentials, QR images and pairing codes.
+        We'll check whether the SDK fits your game before proposing a change.
+  - type: input
+    id: repository
+    attributes:
+      label: Which game do you maintain?
+      description: Link to the public source repository. Include the game name in the issue title.
+    validations:
+      required: true
+  - type: textarea
+    id: controls
+    attributes:
+      label: What should players be able to do with a phone?
+      description: Describe one moment in the game and which players need controls.
+      placeholder: Let me steer and brake from my phone while a friend races with a gamepad on the same TV.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Where does the game run?
+      description: Include the engine or language, version, platforms and any assets needed to test the game.
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: What should we check before proposing a change?
+      description: |
+        Link to any related issue or contribution guide. Mention rules for new dependencies, licensing and networking, such as local Wi-Fi only.
+        [Read the Controller+ SDK license](https://github.com/controller-plus/sdk/blob/main/LICENSE.md).
+  - type: checkboxes
+    id: invitation
+    attributes:
+      label: Maintainer invitation
+      description: You decide whether to merge any proposed change.
+      options:
+        - label: I maintain this game and welcome a Controller+ pull request for the controls described here.
+          required: true

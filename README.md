@@ -6,6 +6,8 @@
 
 **[Unity starter](docs/puck-duel.md)** · [Web starter](docs/choose-sides.md) · [All integration guides](docs/index.md) · [Engine compatibility](docs/integrations.md#engine-readiness)
 
+**Do you maintain an open-source game?** [Request phone controls for your game](https://github.com/controller-plus/sdk/issues/new?template=game-controls.yml). Tell us what players should be able to do, like steering a kart on a TV with a phone.
+
 Puck Duel was tested with **Unity 6000.7.0f1 and Input System 6.7.0** on macOS. The package declares Unity 2021.3 and Input System 1.7.0 as minimums.
 
 **Commercial games are welcome.** The [Controller+ SDK Integration License](LICENSE.md) permits you to modify the SDK and distribute it with your game.
