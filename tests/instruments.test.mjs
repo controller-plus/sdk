@@ -200,3 +200,16 @@ test("a caption that only repeats the word on its key is left out", () => {
   const compact = { move: "stick", buttons: [{ id: "face.south", label: "Jump" }, { id: "face.east", label: "Dash" }] };
   assert.deepEqual(drawn({ compact }, words, { "face.south": "JUMP", "face.east": "Fire" }), ["FIRE"]);
 });
+
+test("LCD fitting preserves an entire valid action even if the canvas rounds the font up", () => {
+  // A font change can shift the measurement by a fraction of one pixel.
+  const words = ["BLOCK JAM", "P1 PHONE", "Release at the top"];
+  const drawn = [];
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+    measureText(s) { return { width: s.length * Math.ceil(parseFloat(this.font.split(" ")[1]) * 8) / 8 }; },
+    fillText(s, x) { drawn.push(s); assert.ok(x + this.measureText(s).width <= 187.151); },
+  };
+  paintReadout(ctx, {x:0, y:0, w:197, h:90}, "#123", words);
+  assert.deepEqual(drawn, words);
+});

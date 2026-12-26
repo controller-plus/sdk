@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.40.4 (26 December 2026)
+
+**Browser controller** · The LCD keeps the last letter of a game hint when the browser rounds its font size up. For example, “Release at the top” now fits on the compact sports gamepad.
+
 ## 0.40.3 (26 December 2026)
 
 **Flight controls** · The large Flight button now follows the game's `face.south` label, including changes during play. Games that supply no labels keep FIRE.

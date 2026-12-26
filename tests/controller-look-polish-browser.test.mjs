@@ -218,3 +218,34 @@ test('Flight draws the supplied south action, invalidates its cache and restores
     await p.close();
   });
 });
+
+test('The compact sports pad displays the entire shot hint on short LCDs', browser, async t => {
+  await fixture(t, async f => {
+    const base = {kind:'gamepad', title:'Practice', modes:['gamepad'], completeControls:true, labels:'standard',
+      parts:{left:'stick',right:'buttons-4',shoulders:'lr-triggers'},
+      faceLabels:{'face.south':'SHOOT','face.east':'SHOVE','face.west':'PASS','face.north':'TEAMS'}};
+    for (const [width,height] of [[390,844],[320,568]]) {
+      f.view(base);
+      const p = await f.driver.openPhone(f.url, {width,height,orientation:'landscape',name:'Ada'});
+      await p.ready();
+      await settle(p);
+      await p.evaluate(`(() => {
+        const proto = CanvasRenderingContext2D.prototype, draw = proto.fillText;
+        window.hintInk = [];
+        proto.fillText = function (s,...args) {
+          if (s.startsWith('Release at') || s.startsWith('Hold for')) window.hintInk.push(s);
+          return draw.call(this,s,...args);
+        };
+      })()`);
+      for (const hint of ['Release at the top','Hold for slap shot']) {
+        f.view({...base,instruments:{lcd:['Practice','P1 Phone',hint]}});
+        await waitFor(async () => (await p.snapshot()).view?.instruments?.lcd?.[2] === hint);
+        await settle(p);
+        await shot(p, 'hint-' + width + '-' + hint.split(' ')[0]);
+        assert.equal(await p.evaluate('window.hintInk.at(-1)'),hint);
+      }
+      assert.deepEqual(p.errors(),[]);
+      await p.close();
+    }
+  });
+});

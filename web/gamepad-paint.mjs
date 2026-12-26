@@ -368,18 +368,26 @@ export function paintCaptions(ctx,l,t,captions={},labels={}) {
   }
 }
 
-/** Three stable pixel rows. Truncate rather than squeeze the glyphs. */
+/** Three stable pixel rows. Measure the final font before dropping a character. */
 export function paintReadout(ctx, {x,y,w,h}, ink, lines) {
-  const pad=w*.05,row=h/3;
+  const pad=w*.05,row=h/3,available=w-2*pad;
+  const rows=lines.slice(0,3).map(line=>line.slice(0,20));
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
-  ctx.font=`800 ${row*.58}px Pixel,monospace`;
-  const natural=Math.max(1,...lines.slice(0,3).map(line=>ctx.measureText(line.slice(0,20)).width));
-  const size=Math.max(row*.26,Math.min(row*.58,row*.58*(w-2*pad)/natural)); // 20 characters fit on the gamepad's small LCD
-  ctx.font=`800 ${size}px Pixel,monospace`;ctx.textAlign="left";ctx.textBaseline="middle";
+  const min=row*.26;
+  let size=row*.58;
+  // The browser can round a fractional font size up. Leave a small margin on
+  // resizes and measure again so a rounding error never costs a whole letter.
+  for(let attempt=0; ;attempt++){
+    ctx.font=`800 ${size}px Pixel,monospace`;
+    const widest=Math.max(0,...rows.map(line=>ctx.measureText(line).width));
+    if(widest<=available || size<=min || attempt===3)break;
+    size=Math.max(min,size*available/widest*.99);
+  }
+  ctx.textAlign="left";ctx.textBaseline="middle";
   ctx.fillStyle=ink;
-  lines.slice(0,3).forEach((line,i)=>{
-    let shown=line.slice(0,20);
-    while(shown && ctx.measureText(shown).width>w-2*pad)shown=shown.slice(0,-1);
+  rows.forEach((line,i)=>{
+    let shown=line;
+    while(shown && ctx.measureText(shown).width>available)shown=shown.slice(0,-1);
     ctx.fillText(shown,x+pad,y+row*(i+.5));
   });
   ctx.restore();
