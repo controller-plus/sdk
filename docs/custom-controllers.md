@@ -185,7 +185,7 @@ The game receives `{ playerId, event, payload }` through `room.on('event', ...)`
 | Ordinary event key | Supplied `payload`, or `{}`. Fires on release over the same key; canceled press does not activate. |
 | Confirm/send key | `{ ...payload, target: selected.value ?? selected.id }`. Target is normally a string. |
 | Toggle without event | No host event. Selection stays local until a send key commits it. |
-| Held `button` key | No custom event. Corresponding `input.buttons[index]` is 1 while held, 0 after release. |
+| Held `button` key | No custom event. Corresponding `input.buttons[index]` is 1 while held, 0 after release. In the browser, it stays at 1 until the last finger or keyboard control lets go. |
 | Canvas stroke | `{ points: [[x,y], ...], color, width, stroke }`. Coordinates 0…1, rounded to three decimals; up to 20 points per browser chunk, overlapping one point between chunks. Stroke counter is local to the surface. No final/end flag. |
 | Canvas undo | `{ stroke: number \| null }`. Remove all authoritative chunks of that player's last stroke. |
 | Canvas clear | `{}`. |

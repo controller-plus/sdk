@@ -14,8 +14,8 @@ test('replacement, accents and quick-switch cleanup in the painted renderer',{ti
  try{await withControllerTest({},async driver=>{
   const page=await driver.openPage('http://127.0.0.1:49524/',{width:844,height:390});
   await page.evaluate(`(async()=>{
-   const {createSurfaceView}=await import('/web/surface.mjs');window.sent=[];window.releaseThrows=false;
-   window.view=createSurfaceView({element:document.querySelector('#surface'),language:()=> 'fr',insets:()=>({}),onEvent:(e,p)=>sent.push([e,p]),onButton:(i,d)=>{if(!d&&releaseThrows)throw Error('release fault')}});
+   const {createSurfaceView}=await import('/web/surface.mjs');window.sent=[];window.buttonEdges=[];window.releaseThrows=false;
+   window.view=createSurfaceView({element:document.querySelector('#surface'),language:()=> 'fr',insets:()=>({}),onEvent:(e,p)=>sent.push([e,p]),onButton:(i,d)=>{buttonEdges.push([i,d]);if(!d&&releaseThrows)throw Error('release fault')}});
    window.show=kind=>view.show({surface:{v:1,id:kind,root:{type:'column',children:[{type:'lcd',entry:kind==='keyboard',size:128,quick:{id:'swap',label:'Switch controller',icon:'keyboard',event:'swap',payload:{to:kind==='keyboard'?'trackpad':'keyboard'}}},kind==='keyboard'?{type:'keyboard',charset:'text',language:'fr',input:{event:'typing'}}:{type:'trackpad',touchEvent:'touch'}, {type:'keys',size:44,keys:[{id:'hold',label:'Hold',button:0}]}]}}});
    window.hit=(kind,label)=>view.targets().find(t=>t.kind===kind&&(!label||t.label===label));
    window.point=(type,t,id=1)=>{const [clientX,clientY]=t.center;const canvas=document.querySelectorAll('canvas')[1];canvas.setPointerCapture=()=>{};canvas.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX,clientY,bubbles:true}))};
@@ -61,6 +61,50 @@ test('replacement, accents and quick-switch cleanup in the painted renderer',{ti
    assert(same(look.renamed,look.held),'the renamed key still looks held: '+JSON.stringify(look));
    assert(same(look.other,look.up)&&same(look.after,look.up),'other keys and a released key look up: '+JSON.stringify(look));
    assert.equal(look.text,'Wq');
+  });
+  await t.test('two fingers share a held button until the last touch leaves',async()=>{
+   const edges=await page.evaluate(`(()=>{
+     show('keyboard');buttonEdges=[];
+     const key=hit('key','Hold');
+     point('pointerdown',key,1);point('pointerdown',key,2);point('pointerup',key,2);
+     const oneLeft=buttonEdges.slice();
+     point('pointercancel',key,1);point('lostpointercapture',key,1);
+     return [oneLeft,buttonEdges];
+   })()`);
+   assert.deepEqual(edges,[[[0,true]],[[0,true],[0,false]]]);
+  });
+  await t.test('a held button shared with a keyboard is released once across suspension and blur',async()=>{
+   const edges=await page.evaluate(`(()=>{
+     show('keyboard');buttonEdges=[];
+     view.setConnection({});
+     const key=hit('key','Hold'),control=[...document.querySelectorAll('.surface-control')].find(el=>el.surfaceRecord?.key?.button===0);
+     control.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}));
+     point('pointerdown',key,1);point('pointerdown',key,2);
+     view.setConnection({},true,true);
+     point('pointerup',key,1);
+     const oneLeft=buttonEdges.slice();
+     window.dispatchEvent(new Event('blur'));
+     point('pointerup',key,2);
+     view.setConnection({});
+     return [oneLeft,buttonEdges];
+   })()`);
+   assert.deepEqual(edges,[[[0,true]],[[0,true],[0,false]]]);
+  });
+  await t.test('a spoken tap cannot cancel a longer hold and view replacement releases only once',async()=>{
+   const edges=await page.evaluate(`(async()=>{
+     show('keyboard');buttonEdges=[];
+     const key=hit('key','Hold'),control=[...document.querySelectorAll('.surface-control')].find(el=>el.surfaceRecord?.key?.button===0);
+     control.click();
+     control.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}));
+     control.dispatchEvent(new KeyboardEvent('keydown',{code:'Enter'}));
+     control.dispatchEvent(new KeyboardEvent('keyup',{code:'Space'}));
+     await new Promise(resolve=>setTimeout(resolve,180));
+     const stillHeld=buttonEdges.slice();
+     point('pointerdown',key,1);point('pointerdown',key,2);
+     show('trackpad');
+     return [stillHeld,buttonEdges];
+   })()`);
+   assert.deepEqual(edges,[[[0,true]],[[0,true],[0,false]]]);
   });
   await t.test('throwing releases cannot stop a new screen',async()=>{
    await page.evaluate(`(()=>{point('pointerdown',hit('key','Hold'));releaseThrows=true;show('trackpad')})()`);
