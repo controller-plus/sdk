@@ -73,7 +73,7 @@ export function padTilt(g, rotation, options = {}) {
   if (!usableGravity(g)) return 0;
   return steering(turnDegrees(g,levelAngle(rotation),storedCentre()),options.half,options.zone);
 }
-export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = () => CLASSIC_LABELS, onChange = () => {}, onMotion: onMotionState = () => {}, onMotionChoice = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
+export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = () => {}, mode = "wheel", theme = null, animation = false, labels = null, onChange = () => {}, onMotion: onMotionState = () => {}, onMotionChoice = () => {}, onDraw = () => {}, onMenu = null, onDisconnect = () => {}, insets = () => ({ left: 0, right: 0, bottom: 0 }) }) {
   const screenCtx = canvas.getContext("2d"), events = new AbortController();
   let t = theme || padTheme("classic");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -134,6 +134,8 @@ export function createSurface({ canvas, feel = {}, onTick = () => {}, onPress = 
   }
 
   // -------------------------------------------------------------------------------------
+  const flightLabels = {...CLASSIC_LABELS, "face.south": "FIRE"};
+  labels ??= () => s.mode === "flight" ? flightLabels : CLASSIC_LABELS;
   // Output.
   function keyIndex(letter) {
     if (BUTTONS.includes(letter)) return BUTTONS.indexOf(letter);

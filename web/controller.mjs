@@ -262,6 +262,11 @@ const faceLabelsOf = (view) => view?.faceLabels && FACES.every((f) => typeof vie
 // shapes shown, the letters a computer sends (A B X Y) are drawn as their shapes.
 const activeLabels = () => labelSet($("label-select").value, latestView?.labels);
 function labels(){const set=activeLabels(),given=faceLabelsOf(latestView);if(given)return set==="playstation"?shapeLabels(given):given;return set==="playstation"?SHAPE_LABELS:set==="standard"?STANDARD_LABELS:CLASSIC_LABELS;}
+// Flight uses a dedicated action key until the game names the four buttons.
+function surfaceLabels() {
+  const map = labels();
+  return controlMode === "flight" && !faceLabelsOf(latestView) ? {...map, "face.south": "FIRE"} : map;
+}
 // The player's own parts, kept when Layout is "parts".
 let ownParts = (() => { try { return normalizeParts(JSON.parse(storeRead("localStorage", "controller-parts") || "null")); } catch { return null; } })();
 if (layoutStyle === "parts" && !ownParts) layoutStyle = "auto";
@@ -471,7 +476,7 @@ function surfaceInput({ axes, buttons }, timing) {
 function showSurface() {
   $("surface").hidden = false;
   if (!surface) {
-    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveRoom(); }, insets: safeAreaReader() });
+    surface = createSurface({ canvas: $("surface"), feel, onPress: kind => pressFeedback.press(kind), onTick: kind => pressFeedback.tap(kind), mode: controlMode, theme:mixTheme(looks.look), animation, labels: surfaceLabels, onChange: surfaceInput, onMotion: hardwareMotionChanged, onMotionChoice, onDraw: viewDrawn, onMenu: () => { pressFeedback.press("small"); $("settings-button").click(); }, onDisconnect: () => { pressFeedback.press("small"); leaveRoom(); }, insets: safeAreaReader() });
     // A wheel or flight surface made while the page is already turned (portrait) starts turned too:
     // applyTurn only reaches renderers when the angle changes (playtest QA2-02).
     surface.setTurn(turn);
@@ -611,7 +616,7 @@ function testControls() {
       add("trigger.right", "pedal", "Gas", l.gas, track("trigger.right"));
       add("wheel", "wheel", "Wheel", circle(l.cx, l.cy, l.R), { arc: { center: point([l.cx, l.cy]), start: vector([0, -l.R * .8]), right: vector([l.R * .8, 0]) } });
     } else {
-      add("face.south", "button", spokenLabel(labels()["face.south"]) || "Fire", circle(l.fire.x, l.fire.y, l.fire.r));
+      add("face.south", "button", faceLabelsOf(latestView) ? spokenLabel(surfaceLabels()["face.south"]) : "Fire", circle(l.fire.x, l.fire.y, l.fire.r));
       add("throttle", "lever", "Throttle", {x:l.lever.x-45,y:l.lever.y-24,w:l.lever.w+90,h:l.lever.h+48}, track("throttle"));
       add("stick.left", "stick", "Flight stick", circle(l.cx, l.cy, l.R), { drag: { x: vector([l.R * .6, 0]), y: vector([0, l.R * .6]) } });
     }

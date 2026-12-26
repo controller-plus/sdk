@@ -56,7 +56,7 @@ export async function heldFeedbackMatrix({desktop=false,capture=false}={}){
    if(['wheel','flight'].includes(mode)){
     l=surfaceLayout(W,H,{},mode);v={scale:l.scale,x:0,y:0};ctx.scale(v.scale,v.scale);hardware.paintHardwareStatic(ctx,l,t,hardware.decorateHardware(ctx,l,t,finish,3200));
     const down=input===held,s={steer:0,gas:down?1:0,brake:down?1:0,roll:0,pitch:0,throttle:0,fire:down,keys:new Set(down?[...layout.FACE_IDS,"shoulder.left","shoulder.right"]:[]),select:down,start:down,menu:down,center:down};
-    hardware.paintHardwareDynamic(ctx,l,t,s,{name:'TEST',connected:true,instruments:gamepadInstruments(null)},3200,()=>hardware.paintWheelRim(ctx,l),STANDARD_LABELS);
+    hardware.paintHardwareDynamic(ctx,l,t,s,{name:'TEST',connected:true,instruments:gamepadInstruments(null)},3200,()=>hardware.paintWheelRim(ctx,l),mode === "flight" ? {...STANDARD_LABELS, "face.south": "FIRE"} : STANDARD_LABELS);
    }else{
     l=layout.padLayout({...config,screen:layout.padScreenFit(W,H,{},config.console)});v=layout.padViewport(W,H,l);ctx.setTransform(v.scale,0,0,v.scale,v.x,v.y);
     paint.paintShoulders(ctx,l,t,input.buttons);paint.paintShell(ctx,l,t,finish,()=>paint.paintEffects(ctx,l,t,finish,3200));paint.paintControls(ctx,l,t,input,STANDARD_LABELS,!!input.menu);paint.paintLCD(ctx,l,t,{name:'TEST'});

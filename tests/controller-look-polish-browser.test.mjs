@@ -186,3 +186,35 @@ test('R5: terminal Remote instructions put Disconnect in MENU and preserve CENTE
   assert.match(doc,/Terminal failures[^\n]+MENU → DISCONNECT on Remote/);
   assert.match(doc,/On Remote, CENTER keeps its name and action/);
 });
+
+test('Flight draws the supplied south action, invalidates its cache and restores FIRE', browser, async t => {
+  await fixture(t, async f => {
+    const base = {kind: 'gamepad', title: 'Flight test', modes: ['flight', 'gamepad']};
+    f.view(base);
+    const p = await f.driver.openPhone(f.url, {width:390, height:844, orientation:'landscape', name:'Ada'});
+    await p.ready();
+    await waitFor(async () => (await p.snapshot()).mode === 'flight');
+    await p.evaluate(`(() => {
+      window.flightInk = [];
+      const ctx = CanvasRenderingContext2D.prototype, draw = ctx.fillText;
+      ctx.fillText = function (word, ...args) {
+        if (['FIRE', 'BOOST', 'AIRBRAKE'].includes(word)) window.flightInk.push(word);
+        return draw.call(this, word, ...args);
+      };
+    })()`);
+    for (const action of ['BOOST', 'AIRBRAKE', null]) {
+      await p.evaluate('window.flightInk.length = 0');
+      f.view(action ? {...base, faceLabels: {
+        'face.south':action, 'face.east':'BRAKE', 'face.west':'HORN', 'face.north':'CAM'
+      }} : base);
+      await waitFor(async () => ((await p.snapshot()).view.faceLabels?.['face.south'] ?? null) === action);
+      await settle(p);
+      const south = (await p.controls()).find(k => k.id === 'face.south');
+      assert.equal(south.label, action ?? 'Fire');
+      assert.equal(await p.evaluate('window.flightInk.at(-1)'), action ?? 'FIRE');
+      await shot(p, 'flight-' + (action ?? 'default'));
+    }
+    assert.deepEqual(p.errors(), []);
+    await p.close();
+  });
+});

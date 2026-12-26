@@ -261,7 +261,8 @@ export function paintHardwareDynamic(ctx,L,t,s,status,now,drawRim,labels,cache=(
   }else {
     cache("lever",s.throttle,{x:L.lever.x+L.lever.w/2-82,y:L.lever.y-48,w:164,h:L.lever.h+96},off=>lever(off,L,s));
     attitude(ctx,L,s,status.instruments.attitude);
-    cache("fire",s.fire,{x:L.fire.x-L.fire.r-28,y:L.fire.y-L.fire.r-28,w:(L.fire.r+28)*2,h:(L.fire.r+28)*2},off=>faceKey(off,[L.fire.x,L.fire.y],L.fire.r,t.mixed?t.buttons[2]:"#d93a3f","FIRE",t.mixed?t.labels[2]:"#fff",s.fire,false,t.mixed,t.buttonRims?.[2]));
+    const action = labels["face.south"] || "FIRE";
+    cache("fire",`${s.fire}/${action}`,{x:L.fire.x-L.fire.r-28,y:L.fire.y-L.fire.r-28,w:(L.fire.r+28)*2,h:(L.fire.r+28)*2},off=>faceKey(off,[L.fire.x,L.fire.y],L.fire.r,t.mixed?t.buttons[2]:"#d93a3f",action,t.mixed?t.labels[2]:"#fff",s.fire,false,t.mixed,t.buttonRims?.[2]));
   }
   for(const [id,x,y,r] of L.keys){const pos=FACE_IDS.indexOf(id);
     cache(id,`${s.keys.has(id)}/${labels[id]}`,{x:x-r-20,y:y-r-20,w:(r+20)*2,h:(r+20)*2},off=>faceKey(off,[x,y],r,t.buttons[pos],labels[id]||"",t.labels[pos],s.keys.has(id),!t.mixed&&(t.buttonFX??t.fx)==="neon",t.mixed,t.buttonRims?.[pos]));
