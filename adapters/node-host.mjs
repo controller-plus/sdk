@@ -21,7 +21,7 @@ import {
 import { NEUTRAL } from "../src/controls.mjs";
 import { InstrumentUpdates, mergeInstruments, privateView } from "../src/instruments.mjs";
 import { validateCatalog, validateFeedback } from "../src/feedback.mjs";
-import { KIND, WireError, continuesHold, decodeInput, decodePing, encodePong, frameKind, seqNewer } from "../src/wire.mjs";
+import { KIND, WireError, recoveryState, decodeInput, decodePing, encodePong, frameKind, seqNewer } from "../src/wire.mjs";
 import { ConnectionUpdates, playerConnection } from "../src/player-connection.mjs";
 import { RetryQueue, SendQueue, sendBounded, priorityFrame, OUTPUT_BUFFER_BYTES } from "../src/output.mjs";
 
@@ -266,9 +266,7 @@ export class ControllerHost extends EventEmitter {
         p.input = p.acceptedWireInput;
         p.neutral = false;
         p.hostRefreshAt = this.now();
-        const frame = { playerId: p.id, input: structuredClone(p.input), time: performance.now(), recovered: true };
-        this.notify("input", frame);
-        this.hostFrame({ type: "device-input", name: p.name, ...frame });
+        this.#deliverInput(p, performance.now(), p.input);
         return;
       }
       // A held control refreshes the same frame. Engines that age samples out (ControllerManager
@@ -280,17 +278,29 @@ export class ControllerHost extends EventEmitter {
       }
       return;
     }
-    const recovered = p.neutral && p.wseq !== undefined && seq === ((p.wseq + 1) & 0xffff) &&
-      continuesHold(p.acceptedWireInput, input);
-    p.wseq = seq;
     p.input = normalizeMotionInput(input, p.motionRevision);
+    const recovery = p.neutral && p.wseq !== undefined && seq === ((p.wseq + 1) & 0xffff)
+      ? recoveryState(p.acceptedWireInput, p.input) : undefined;
+    p.wseq = seq;
     p.acceptedWireInput = p.input;
     const time = this.inputTime(p, at);
     p.neutral = false;
     p.hostRefreshAt = this.now();
-    const recovery = recovered ? { recovered: true } : {};
-    this.notify("input", { playerId: p.id, input: structuredClone(p.input), time, ...recovery });
-    this.hostFrame({ type: "device-input", playerId: p.id, name: p.name, input: p.input, time, ...recovery });
+    this.#deliverInput(p, time, recovery);
+  }
+  #deliverInput(p, time, recovery) {
+    const { input, socket } = p;
+    const current = () => !this.closing && this.players.get(p.id) === p && p.socket === socket && p.input === input;
+    const deliver = (state, recovered) => {
+      const frame = { playerId: p.id, time, ...(recovered ? { recovered: true } : {}) };
+      this.notify("input", { ...frame, input: structuredClone(state) });
+      if (current()) this.hostFrame({ type: "device-input", name: p.name, ...frame, input: state });
+    };
+    if (recovery && recovery !== input) {
+      deliver(recovery, true);
+      if (!current()) return;
+    }
+    deliver(input, recovery === input);
   }
   /** Tells the game (an EventEmitter event). Listeners run after the host's own work is done, and
    * one that throws cannot disconnect a phone or skip a seat change: its error goes to the
@@ -574,8 +584,9 @@ export class ControllerHost extends EventEmitter {
             }
             return;
           }
-          const recovered = repeat || (p.neutral && frame.seq === p.seq + 1 && continuesHold(p.acceptedJsonInput, input));
           p.input = normalizeMotionInput(input, p.motionRevision);
+          const recovery = repeat ? p.input : p.neutral && frame.seq === p.seq + 1
+            ? recoveryState(p.acceptedJsonInput, p.input) : undefined;
           p.acceptedJsonInput = p.input;
           // A complete refresh heals a synthetic release, but its timestamp is still the
           // original touch. Report recovery at receipt without sampling that touch again.
@@ -584,20 +595,7 @@ export class ControllerHost extends EventEmitter {
           p.lastInput = this.now();
           p.neutral = false;
           p.hostRefreshAt = this.now();
-          this.notify("input", {
-            playerId: p.id,
-            input: structuredClone(p.input),
-            time,
-            ...(recovered ? { recovered: true } : {}),
-          });
-          this.hostFrame({
-            type: "device-input",
-            playerId: p.id,
-            name: p.name,
-            input: p.input,
-            time,
-            ...(recovered ? { recovered: true } : {}),
-          });
+          this.#deliverInput(p, time, recovery);
           return;
         }
         if (frame.type === "status" && p) {

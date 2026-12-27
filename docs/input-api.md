@@ -67,7 +67,9 @@ reconcile(); // the first roster may arrive before these listeners are attached
 
 If updates stop, the host releases held controls for safety. When a sample has `recovered: true`, update movement and the stored buttons but skip new press actions. For example, a player can hold Jump, lose the connection briefly and center the stick. When that sample arrives, Jump stays held without starting a second jump.
 
-This also works when the next consecutive sample releases one button while another stays down. If a new button goes down or a sequence number is missing, the host leaves the sample unflagged so the game can act on a new press.
+If the player keeps Attack down and presses Jump as updates resume, the host can send two events with the same time. The first has `recovered: true` and restores Attack alone. The second has both buttons down. Compare each event with the last one and only Jump fires. Process both events in order, even if the game renders just once.
+
+This works when the next sample follows the last accepted one in sequence. A gap could hide a release and another tap, so the host treats the new sample as fresh.
 
 After the game reconnects, reconcile from `room.players`: a phone that stayed connected may not emit another `join`. Update connection flags while keeping jump counts, and delete records only when their seats are gone.
 

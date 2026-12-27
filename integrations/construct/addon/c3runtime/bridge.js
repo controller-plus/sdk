@@ -112,8 +112,8 @@ export class ControllerPlusBridge {
     this.#room = room; this.#online = true; this.#expectReplay();
     const on = (target, type, fn) => { const off = target.on(type, (payload) => this.#guard(() => fn(payload ?? {}))); this.#offs.push(typeof off === "function" ? off : () => {}); };
     on(room, "join", (e) => this.#join(e));
-    // RelayRoom's JSON path does not pass the host's `recovered` flag on. The raw frame does, and it is handled
-    // right after RelayRoom's own listener in the same dispatch, so the input is applied one microtask later.
+    // Older RelayRoom versions expose the host's recovery flag only on the raw JSON frame.
+    // That listener runs second, so apply input one microtask later for compatibility.
     on(room.session, "device-input", (f) => { if (f.playerId !== undefined) this.#raw.set(String(f.playerId), f.recovered === true); });
     on(room, "input", (e) => queueMicrotask(() => this.#guard(() => this.#input(e))));
     on(room, "leave", (e) => this.#gone(e.playerId, "left"));

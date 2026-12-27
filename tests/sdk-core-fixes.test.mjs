@@ -4,7 +4,7 @@ import http from "node:http";
 import { EventEmitter } from "node:events";
 import { ControllerHost } from "../adapters/node-host.mjs";
 import { NEUTRAL } from "../src/controls.mjs";
-import { InputTrack, encodeInput, decodeInput, WireError } from "../src/wire.mjs";
+import { InputTrack, encodeInput, encodeRelayed, decodeInput, WireError } from "../src/wire.mjs";
 import { ControllerManager } from "../src/actions.mjs";
 import { Session } from "../src/client.mjs";
 import { RelayRoom } from "../src/relay-host.mjs";
@@ -192,6 +192,163 @@ test("a recovered stick release preserves trigger pressure and leaves the next p
   track.set(NEUTRAL());
   track.apply(4, driving);
   assert.equal(track.recovered, false, "crossing the trigger threshold is a new press");
+});
+
+function attack(jump = false) {
+  const input = NEUTRAL();
+  input.buttons[2] = 1;
+  if (jump) input.buttons[0] = 1;
+  return input;
+}
+
+function checkAttackAndJump(frames) {
+  let down = [];
+  const presses = [];
+  for (const { input: { buttons }, recovered } of frames) {
+    if (!recovered) buttons.forEach((value, i) => {
+      if (value >= 0.5 && !(down[i] >= 0.5)) presses.push(i);
+    });
+    down = buttons;
+  }
+  assert.deepEqual(presses, [2, 0], "one Attack and one Jump");
+  assert.deepEqual(frames.map(f => f.recovered), [undefined, undefined, true, undefined]);
+  assert.deepEqual(frames[2].input, attack());
+  assert.deepEqual(frames[3].input, attack(true));
+  assert.equal(frames[2].time, frames[3].time, "both events refer to one sample");
+}
+
+for (const binary of [true, false]) {
+  test((binary ? "binary" : "JSON") + " direct mixed sample restores Attack before Jump", t => {
+    const f = fixture(t), engine = f.connect("host"), phone = f.connect("player");
+    const frames = [];
+    f.host.on("input", frame => frames.push(frame));
+    const send = (seq, input) => binary
+      ? phone.emit("message", encodeInput(input, seq, { at: seq + 20 }), true)
+      : phone.receive({ type: "input", seq, at: seq + 20, ...input });
+    send(7, attack());
+    f.advance(1100);
+    f.host.sweep();
+    send(8, attack(true));
+    send(8, attack(true));
+    checkAttackAndJump(frames);
+    checkAttackAndJump(engine.sent.filter(f => f.type === "device-input"));
+    assert.equal(f.host.clock(phone.playerId).samples, 2);
+    send(9, NEUTRAL());
+    send(10, attack());
+    assert.equal(frames.length, 6);
+    assert.equal(frames[5].recovered, undefined);
+  });
+}
+
+test("a phone that leaves during recovery cannot send a new press to the engine", t => {
+  const f = fixture(t), engine = f.connect("host"), phone = f.connect("player");
+  f.host.on("input", frame => { if (frame.recovered) phone.close(1000); });
+  phone.emit("message", encodeInput(attack(), 7), true);
+  f.advance(1100);
+  f.host.sweep();
+  phone.emit("message", encodeInput(attack(true), 8), true);
+  assert.equal(phone.readyState, 3);
+  assert.equal(engine.sent.some(f => f.type === "device-input" && f.input.buttons[0]), false);
+  assert.deepEqual(engine.sent.filter(f => f.type === "device-input").at(-1).input, NEUTRAL());
+});
+
+function mixedRoom(t, format) {
+  const room = new RelayRoom({ room: "ROOM01", endpoint: "ws://127.0.0.1:49200/ws", hostToken: "t".repeat(32) }, class {}, { peer: false, localControllers: false });
+  t.after(() => room.close());
+  room.session.features.add("input-time");
+  room.session.emit("state", { room: { players: [{ id: "p1", name: "Player", connected: true, features: ["input-time"] }] } });
+  const frames = [];
+  room.on("input", frame => frames.push(frame));
+  const send = (seq, input) => {
+    if (format === "bytes" && seq !== undefined) {
+      room.session.emit("binary", { path: "socket", bytes: encodeRelayed("p1", encodeInput(input, seq, { at: seq + 20 })) });
+    } else {
+      room.session.emit("device-input", { playerId: "p1", input, ...(seq === undefined ? {} : { seq, at: seq + 20 }), ...(format === "wire" ? { wire: 1 } : {}) });
+    }
+  };
+  send(7, attack());
+  send(undefined, NEUTRAL());
+  return { room, frames, send };
+}
+
+for (const format of ["wire", "JSON", "bytes"]) {
+  test(format + " relayed mixed sample restores Attack before Jump", t => {
+    const { room, frames, send } = mixedRoom(t, format);
+    send(8, attack(true));
+    send(8, attack(true));
+    checkAttackAndJump(frames);
+    assert.equal(room.clock("p1").samples, 2);
+    send(undefined, NEUTRAL());
+    const extra = attack(true);
+    extra.buttons[3] = 1;
+    send(10, extra);
+    assert.equal(frames.length, 6, "a gap may include new presses of all three buttons");
+    assert.equal(frames.at(-1).recovered, undefined);
+  });
+}
+
+test("a mixed sample keeps only still-held buttons and their current pressure across wrap", () => {
+  const track = new InputTrack();
+  const old = attack();
+  old.buttons[15] = 1;
+  old.buttons[7] = 0.9;
+  const next = NEUTRAL();
+  next.axes[0] = -0.7;
+  next.buttons[15] = 1;
+  next.buttons[7] = 0.6;
+  next.buttons[6] = 0.8;
+  track.apply(65535, old);
+  track.set(NEUTRAL());
+  track.apply(0, next);
+  const restored = NEUTRAL();
+  restored.buttons[15] = 1;
+  restored.buttons[7] = 0.6;
+  assert.deepEqual(track.recoveryInput, restored);
+  assert.equal(track.recovered, false);
+  assert.equal(track.input, next);
+  track.recoveryInput.buttons[7] = 0;
+  assert.equal(next.buttons[7], 0.6);
+  assert.equal(track.apply(0, next), false);
+  assert.equal(track.recoveryInput, undefined);
+});
+
+test("a mixed sample interrupted by another release never revives the buttons", t => {
+  const { room, frames, send } = mixedRoom(t, "JSON");
+  room.on("input", f => { if (f.recovered) send(undefined, NEUTRAL()); });
+  send(8, attack(true));
+  assert.equal(frames.length, 4);
+  assert.deepEqual(frames.at(-1).input, NEUTRAL());
+});
+
+test("a mixed sample survives an error in a listener that watches recovered input", t => {
+  const { room, frames, send } = mixedRoom(t, "wire");
+  room.on("input", f => { if (f.recovered) throw new Error("listener failure"); });
+  assert.throws(() => send(8, attack(true)), /listener failure/);
+  checkAttackAndJump(frames);
+});
+
+test("identical JSON refreshes keep a held button alive without replaying presses", t => {
+  const { room, frames, send } = mixedRoom(t, "JSON");
+  const track = room.tracks.get("p1");
+  let now = 0;
+  track.now = () => now;
+  send(8, attack());
+  const count = frames.length, samples = room.clock("p1").samples;
+  for (let i = 0; i < 4; i++) {
+    now += 400;
+    send(8, attack());
+  }
+  assert.equal(track.stale(), false, "each refresh renews the hold");
+  assert.equal(frames.length, count);
+  assert.equal(room.clock("p1").samples, samples);
+  now += 1300;
+  assert.equal(track.stale(), true, "silence still releases the button");
+});
+
+test("a direct host recovery flag survives the unsequenced device-input path", t => {
+  const { room, frames } = mixedRoom(t, "JSON");
+  room.session.emit("device-input", { playerId: "p1", input: attack(), recovered: true });
+  assert.equal(frames.at(-1).recovered, true);
 });
 
 test("binary decoding rejects reserved sticks and out-of-range motion at every component", () => {
