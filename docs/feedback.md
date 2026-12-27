@@ -2,7 +2,7 @@
 
 A game can send a sound/vibration cue to one phone, a timed rumble, or a custom WAV with a built-in fallback. Always show a visible result too: players can mute either channel, and hardware support varies.
 
-Game rumble and Game sounds start on in the browser. An explicit saved choice stays in effect; a missing saved field defaults to on. Button sound and button haptics are separate settings.
+Game rumble and Game sounds start on in the browser. The controller remembers your choices. Turning off Game sounds cancels pending sound downloads and keeps built-in and custom cues muted across reconnects. Turning sound back on lets the controller load cues again. Game rumble, button sound and button haptics have separate settings.
 
 Add the optional `feedback: ['rumble', 'sound']` hint to a private view to say which outputs your game uses. Use just one entry when appropriate. For example, `host.setView(id, { kind: 'gamepad', title: 'My game', feedback: ['rumble', 'sound'] })`. The surface builder also accepts `feedback`. Demo bindings derive this list from their game definition's `features`.
 

@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.41.4 (27 December 2026)
+
+**Browser controller** · Turning off [Game sounds](docs/feedback.md) stops pending downloads. Joining or reconnecting while muted skips built-in and custom sound files. Turning sound back on restores loading without changing game rumble.
+
 ## 0.41.3 (27 December 2026)
 
 **Gamepads** · If your game keeps a reference to an unplugged gamepad, [`pollGamepads`](docs/sdk-actions.md) now releases its buttons and sticks while keeping the player’s seat. [`fromGamepad`](docs/sdk-controls.md) returns neutral input when `connected` is false. The browser controller skips that pad and reads the next connected one.
