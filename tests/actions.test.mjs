@@ -120,3 +120,25 @@ test("a phone or gamepad that comes back is announced again and keeps its player
   manager.disconnect("ana"); manager.connect("ana", { player: "ana" });
   assert.deepEqual(heard, ["ana disconnected", "ana back", "ana assigned"], "connecting it by hand says so too");
 });
+
+test("blocked gamepad access releases a physical button without affecting the phone", t => {
+  const manager = new ControllerManager({ now: () => 0 });
+  const pad = { id: "Pad", index: 0, axes: [0, 0], buttons: [{ value: 1 }] };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const blocked = () => { throw new DOMException("The page blocks gamepads", "SecurityError"); };
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { getGamepads: blocked } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, "navigator", previous); else delete globalThis.navigator; });
+  manager.connect("p1", { player: "phone", source: "phone" });
+  const phone = NEUTRAL();
+  phone.buttons[0] = 1;
+  manager.update("p1", phone);
+  manager.pollGamepads([pad]);
+  assert.ok(manager.actions("physical-0").primary);
+  manager.pollGamepads();
+  assert.equal(manager.actions("physical-0").primary, false);
+  assert.equal(manager.actions("phone").primary, true);
+  manager.pollGamepads([pad]);
+  assert.ok(manager.actions("physical-0").primary);
+  globalThis.navigator.getGamepads = () => { throw new Error("unexpected device error"); };
+  assert.throws(() => manager.pollGamepads(), /unexpected device error/);
+});

@@ -56,7 +56,7 @@ export interface CreateRoomOptions {
   /** Direct phone links when both sides can (default true). */
   peer?: boolean;
   RTCPeerConnectionImpl?: PeerConnectionConstructor;
-  /** Gamepads plugged into this computer become players too (default true). */
+  /** Gamepads plugged into this computer become players too (default true). Phones still work if the browser blocks gamepads. */
   localControllers?: boolean;
   requires?: AppRequirement;
   features?: readonly string[];

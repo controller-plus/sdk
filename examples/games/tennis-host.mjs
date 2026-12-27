@@ -38,7 +38,8 @@ export async function startTennisHost({firstPort = 49100, lastPort = 49199, manu
         inputs.set('keyboard', input); return json(res, {ok: true});
       }
       // The optional Remote SDK checkout is read-only. Always serve this game's own files.
-      if (url.pathname.startsWith('/sdk/examples/games/') || url.pathname.startsWith('/sdk/vendor/three/')) {
+      if (url.pathname.startsWith('/sdk/examples/games/') || url.pathname.startsWith('/sdk/vendor/three/') ||
+          url.pathname === '/sdk/src/browser-gamepads.mjs') {
         if (await localSDK.serveControllerAssets(req, res)) return;
       } else if (await sdk.serveControllerAssets(req, res)) return;
       res.writeHead(404).end('Not found.');

@@ -1,5 +1,6 @@
 import {createScene} from './scene.mjs';
 import {NEUTRAL, fromGamepad} from '../../src/controls.mjs';
+import {browserGamepads} from '../../src/browser-gamepads.mjs';
 const $ = id => document.getElementById(id);
 const scene = createScene($('court'), {audio: true, maxDpr: 1.5});
 scene.setMuted(true); scene.start();
@@ -41,8 +42,8 @@ async function updateInput() {
       input.axes[0] = Number(held.has('ArrowRight') || held.has('KeyD')) - Number(held.has('ArrowLeft') || held.has('KeyA'));
       input.axes[1] = Number(held.has('ArrowDown') || held.has('KeyS')) - Number(held.has('ArrowUp') || held.has('KeyW'));
       input.buttons[0] = Number(held.has('Space')); input.buttons[1] = Number(held.has('ShiftLeft') || held.has('ShiftRight'));
-      const pad = [...(navigator.getGamepads?.() || [])].find(p => p?.connected);
-      if (pad && $('keyboard').checked) {
+      const pad = $('keyboard').checked && [...browserGamepads()].find(p => p?.connected);
+      if (pad) {
         const next = fromGamepad(pad);
         input.axes = input.axes.map((v, i) => Math.abs(next.axes[i]) > Math.abs(v) ? next.axes[i] : v);
         input.buttons = input.buttons.map((v, i) => Math.max(v, next.buttons[i]));

@@ -230,6 +230,22 @@ test("an unplugged gamepad keeps its seat: back in the same slot it resumes; it 
   plug();
   assert.deepEqual(events.at(-1), ["join", { playerId: "pad1", name: "Travel pad", source: "gamepad", resumed: true }]);
   assert.equal(room.players.get("pad1").connected, true);
+  // Losing permission releases the held pad once. A new connection can wake the watcher.
+  const inputs = [];
+  room.on("input", frame => inputs.push(frame.input));
+  pad.buttons[0].value = 1;
+  step();
+  assert.equal(inputs.at(-1).buttons[0], 1);
+  const read = navigator.getGamepads;
+  navigator.getGamepads = () => { throw new DOMException("Gamepads blocked", "SecurityError"); };
+  step();
+  assert.deepEqual(inputs.at(-1), NEUTRAL());
+  assert.equal(room.players.get("pad1").connected, false);
+  assert.equal(frames.length, 0);
+  navigator.getGamepads = read;
+  pad.buttons[0].value = 0;
+  plug();
+  assert.equal(room.players.get("pad1").connected, true);
   // Removed by the game while away.
   unplug(); room.remove("pad1");
   assert.deepEqual(events.at(-1), ["removed", { playerId: "pad1", name: "Travel pad", reason: "removed" }]);

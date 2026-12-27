@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.41.2 (27 December 2026)
+
+**Browser input** · If an embedded page blocks access to physical gamepads, [phone players](docs/sdk-relay-host.md) can keep playing without repeated browser errors. The [input manager](docs/sdk-actions.md#controllermanager) releases held physical buttons. Rally Court still accepts keyboard input.
+
 ## 0.41.1 (27 December 2026)
 
 **Self-hosted phone controls** · Opening the [browser controller](docs/sdk-node-host.md#browser-assets) on your own HTTPS server no longer requests the public relay list. The phone still checks the list before it follows a link or a move to an unfamiliar relay.

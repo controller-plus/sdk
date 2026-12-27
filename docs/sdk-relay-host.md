@@ -35,7 +35,7 @@ Without a `relay` option the room opens on the nearest relay that `https://contr
 | `signal: AbortSignal` | Omitted | Cancel relay selection for this attempt, the room request or the opening WebSocket. Once the room opens, use `room.close()`. |
 | `peer: boolean` | `true` | Enable peer links if a peer constructor is available. |
 | `RTCPeerConnectionImpl` | `globalThis.RTCPeerConnection` | Browser WebRTC, or the [Node peer adapter](sdk-node-peer.md). Node does not provide this by default. |
-| `localControllers: boolean` | `true` | Watch browser physical gamepads after `gamepadconnected`. Has no effect without browser gamepad/event APIs. |
+| `localControllers: boolean` | `true` | Look for connected gamepads at startup and on `gamepadconnected`. If the browser blocks gamepad access, the room releases held physical controls and phone players can keep playing. |
 | `requires` | `game.requires`, then none | `{ controller: '1.0.0' }` or `{ controller: { ios: '1.0.0', android: '1.0.0' } }`. Gates installed phone apps; browser/unspecified apps are not gated. |
 | `features` | `FEATURES` | Optional extension allowlist for the game-to-relay connection. Use `[]` to simulate an earlier game. Inspect accepted names in `room.session.features`. |
 | `signalFilter(frame, existing)` | Omitted | Additional synchronous signal validation before allocation, replacement, retirement or delivery to RTC. Return exactly `true` to accept; false or an exception rejects it. `existing` is the matching peer context, or null for a new link. |
