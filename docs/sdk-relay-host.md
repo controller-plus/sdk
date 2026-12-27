@@ -32,6 +32,7 @@ Without a `relay` option the room opens on the nearest relay that `https://contr
 | `allowedOrigins: string[]` | Omitted | Up to eight allowed game-page origins in the request. Use exact origins, not paths. The creating browser page's accepted origin is also allowed. |
 | `WebSocketImpl` | `globalThis.WebSocket` | Browser-compatible WebSocket constructor. |
 | `fetchImpl` | `globalThis.fetch` | Fetch function used for room creation. |
+| `signal: AbortSignal` | Omitted | Cancel relay selection for this attempt, the room request or the opening WebSocket. Once the room opens, use `room.close()`. |
 | `peer: boolean` | `true` | Enable peer links if a peer constructor is available. |
 | `RTCPeerConnectionImpl` | `globalThis.RTCPeerConnection` | Browser WebRTC, or the [Node peer adapter](sdk-node-peer.md). Node does not provide this by default. |
 | `localControllers: boolean` | `true` | Watch browser physical gamepads after `gamepadconnected`. Has no effect without browser gamepad/event APIs. |
@@ -42,6 +43,33 @@ Without a `relay` option the room opens on the nearest relay that `https://contr
 
 
 Missing game strings throw `TypeError`. Invalid requirements throw `ProtocolError` with `code: 'invalid_requires'`. Network, URL and WebSocket errors propagate. HTTP refusal throws `Error` with the service's `code`, such as `invalid_game`, `invalid_game_origins`, `rate_limited`, `room_limit` or `service_unavailable`; a `room_limit` or `rate_limited` answer carries `Retry-After: 60` (see [rooms per network](#limits-and-reconnects)). Handle the initial rejection separately from later `error` events. Each room creation POST has eight seconds to return headers and a body. A timeout raises `room_timeout`. Automatic relay selection can try one other relay if the first does not respond. A named relay, an explicit cancellation or a 4xx refusal ends the attempt. Once the room exists, the initial WebSocket connection has its own eight-second timeout and is not automatically retried before the first successful welcome.
+
+### Cancel pairing
+
+Use a fresh `AbortController` for each attempt. A player can close the pairing panel even while the game waits for the relay to welcome it. Cancelling rejects the pending call with the signal’s reason and closes a pending socket. It leaves other rooms and their shared relay selection alone.
+
+```js
+async function pair(game, button) {
+  const attempt = new AbortController()
+  const { signal } = attempt
+  const stop = () => attempt.abort()
+  button.addEventListener('click', stop)
+  try {
+    return await createRoom({
+      game, signal,
+    })
+  } catch (error) {
+    if (signal.aborted) return null
+    throw error
+  } finally {
+    button.removeEventListener(
+      'click', stop,
+    )
+  }
+}
+```
+
+If the relay already allocated a room before the game could connect, the unused room expires on the relay. To disconnect after pairing, call `room.close()`.
 
 ## Room properties
 

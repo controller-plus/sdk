@@ -22,7 +22,7 @@ export async function relayTypes(): Promise<RelayRoom> {
   const phone = new Session({endpoint: 'wss://controller.plus/relay/ws', room: 'ABCD', token: 'token-token-token-token', relayMove: o => directory.trust(o)});
   phone.on('relay-moved', ({origin, endpoint, previous}) => { const text: string = origin + endpoint + previous; void text; });
   new Session({endpoint: 'wss://controller.plus/relay/ws', room: 'ABCD', token: 'token-token-token-token', relayMove: false});
-  const room = await createRoom({game: {id: 'typed', name: 'Typed'}, relays: chooser});
+  const room = await createRoom({game: {id: 'typed', name: 'Typed'}, relays: chooser, signal: new AbortController().signal});
   const where: string | null = room.relay;
   void where;
   return createRoom({game: {id: 'typed', name: 'Typed'}, relay: BUILT_IN_RELAY});

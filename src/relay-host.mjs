@@ -47,6 +47,29 @@ export const DEFAULT_RELAY = "https://controller.plus";
 // A relay that could not be reached (no answer, or a server error): another may take the room.
 const unreachable = new WeakSet();
 
+// A chooser may serve other games, and a custom fetch may ignore its signal. Stop
+// waiting in either case. Only cancel resources owned by this particular attempt.
+function cancellation(signal) {
+  return signal.reason === undefined ? new DOMException("Room creation cancelled.", "AbortError") : signal.reason;
+}
+
+async function cancellable(signal, start, cancel) {
+  if (signal.aborted) throw cancellation(signal);
+  let onAbort;
+  const stopped = new Promise((_, reject) => {
+    onAbort = () => {
+      reject(cancellation(signal));
+      cancel?.();
+    };
+  });
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    return await Promise.race([stopped, start()]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 export async function createRoom({
   game,
   maxPlayers,
@@ -57,6 +80,7 @@ export async function createRoom({
   allowedOrigins,
   WebSocketImpl = globalThis.WebSocket,
   fetchImpl = globalThis.fetch,
+  signal,
   peer = true,
   RTCPeerConnectionImpl = globalThis.RTCPeerConnection,
   localControllers = true,
@@ -70,12 +94,21 @@ export async function createRoom({
   if (!game || typeof game.id !== "string" || typeof game.name !== "string")
     throw new TypeError('createRoom needs game: { id: "my-game", name: "My Game" }.');
   const needs = validateRequires(requires ?? game.requires);
+  const checkCancelled = () => { if (signal?.aborted) throw cancellation(signal); };
+  const wait = (start, cancel) => signal ? cancellable(signal, start, cancel) : start();
+  checkCancelled();
   const open = async (base) => {
+    checkCancelled();
     // Bound both waiting for headers and reading the body. A custom fetch implementation
     // may ignore the abort signal, so a late response must also lose the race.
     const controller = typeof AbortController === "function" ? new AbortController() : null;
-    let response, timer;
+    let response, timer, onAbort;
     const deadline = new Promise((_, reject) => {
+      onAbort = () => {
+        reject(cancellation(signal));
+        controller?.abort();
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
       timer = setTimeout(() => {
         const error = new Error("Room creation timed out.");
         error.code = "room_timeout";
@@ -98,10 +131,13 @@ export async function createRoom({
           }),
         }), deadline]);
       } catch (error) {
+        checkCancelled();
         if (error && typeof error === "object" && error.name !== "AbortError") unreachable.add(error);
         throw error;
       }
+      checkCancelled();
       const created = await Promise.race([response.json().catch(() => ({})), deadline]);
+      checkCancelled();
       if (!response.ok) {
         const error = new Error(created.message || `The relay refused the room (${created.error || response.status}).`);
         error.code = created.error || "relay_error";
@@ -111,34 +147,41 @@ export async function createRoom({
       return created;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
     }
   };
   // A named relay is used as it is. Otherwise the nearest listed relay, and once more on the
   // best of the others if that relay does not answer (a refusal is final).
   const chooser = relay === undefined || relay === null ? relays ?? sharedRelayChooser(fetchImpl) : null;
-  let base = chooser ? await chooser.choose() : new URL(relay).origin;
+  let base = chooser ? await wait(() => chooser.choose()) : new URL(relay).origin;
   let created;
   try {
     created = await open(base);
   } catch (error) {
+    checkCancelled();
     if (!chooser || !unreachable.has(error)) throw error;
     chooser.failed(base);
-    const next = await chooser.choose({ exclude: base });
+    const next = await wait(() => chooser.choose({ exclude: base }));
     if (next === base) throw error;
     created = await open(base = next);
   }
+  checkCancelled();
   const room = new RelayRoom(created, WebSocketImpl, { peer, RTCPeerConnectionImpl, localControllers, game, features, signalFilter, inputFilter });
   if (chooser) {
     // The relay is measured again only after it stopped answering; a room never moves.
     room.session.on("disconnected", () => { if (!room.closed) chooser.failed(base); });
     room.session.on("welcome", () => chooser.answered(base));
   }
+  // Close on the abort event itself, before a late welcome can activate the session.
+  const closePending = () => { try { room.close(); } catch {} };
   try {
-    await room.session.connect();
+    await wait(() => room.session.connect(), closePending);
+    checkCancelled();
   } catch (error) {
-    chooser?.failed(base);
+    if (!signal?.aborted) chooser?.failed(base);
     // Stop the half-built room's timers and listeners; the relay ends a room nobody joined soon.
-    try { room.close(); } catch {}
+    closePending();
+    checkCancelled();
     throw error;
   }
   // At most every ten minutes, time the relays in the background for the next room.

@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.41.0 (27 December 2026)
+
+**JavaScript and TypeScript** · Games can now [cancel pairing](docs/sdk-relay-host.md#cancel-pairing) with `createRoom({ game, signal })`. Closing the pairing panel can stop a pending WebSocket immediately, even after the relay has answered the room request. Cancelling an attempt leaves an already connected room alone.
+
 ## 0.40.7 (26 December 2026)
 
 **GitHub** · Game maintainers can [request phone controls](https://github.com/controller-plus/sdk/issues/new?template=game-controls.yml) and describe the controls, supported platforms and project rules. This update leaves input and pairing behavior unchanged.

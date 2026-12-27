@@ -51,6 +51,8 @@ export interface CreateRoomOptions {
   allowedOrigins?: string[];
   WebSocketImpl?: typeof WebSocket;
   fetchImpl?: typeof fetch;
+  /** Cancel pending room setup, including the socket handshake. Once opened, use room.close(). */
+  signal?: AbortSignal;
   /** Direct phone links when both sides can (default true). */
   peer?: boolean;
   RTCPeerConnectionImpl?: PeerConnectionConstructor;
@@ -86,7 +88,7 @@ export interface RelayPlayer {
 export type FeedbackStatus = "played" | "fallback" | "unavailable" | "rate_limited";
 /** Hooks may remove seats, close peers or close the room. Retirement stops only work owned by that lifetime. */
 export declare class RelayRoom {
-  constructor(created: { room: string; joinURL: string; joinCode?: string | null; qrSVG?: string; expires?: string; hostToken: string; endpoint: string }, WebSocketImpl: unknown, options?: Omit<CreateRoomOptions, "game" | "RTCPeerConnectionImpl"> & { game?: {id:string;name:string}; RTCPeerConnectionImpl?: unknown });
+  constructor(created: { room: string; joinURL: string; joinCode?: string | null; qrSVG?: string; expires?: string; hostToken: string; endpoint: string }, WebSocketImpl: unknown, options?: Omit<CreateRoomOptions, "game" | "RTCPeerConnectionImpl" | "signal"> & { game?: {id:string;name:string}; RTCPeerConnectionImpl?: unknown });
   /** The room's id on the relay. Not for players to type: show joinCode for that. */
   readonly code: string;
   /** The origin of the relay this room lives on (https://host). */

@@ -2,6 +2,7 @@
 // on the nearest listed relay (rule 3). Sockets are in-memory stand-ins keyed by host name; the
 // list and health checks answer through a fetch stand-in with set delays.
 import test from "node:test";
+import { getEventListeners } from "node:events";
 import assert from "node:assert/strict";
 import { Session } from "../src/client.mjs";
 import { createRoom } from "../src/relay-host.mjs";
@@ -379,4 +380,127 @@ test("a silent backup ends the attempt, even with a fetch implementation that ig
   t.mock.timers.tick(8000);
   await result;
   assert.deepEqual(attempts, [EU.origin, NA.origin]);
+});
+
+test("cancelling createRoom while the host waits for welcome closes the socket without failing the relay", async t => {
+  let socket;
+  const net = network({ "controller.plus": ws => { socket = ws; } });
+  const service = relayService({ health: {} });
+  const controller = new AbortController();
+  const failed = [];
+  const pending = createRoom({
+    game, signal: controller.signal, peer: false, localControllers: false,
+    relays: { choose: () => EU.origin, failed: origin => failed.push(origin), answered() {}, async check() {} },
+    fetchImpl: service.fetchImpl, WebSocketImpl: net.RelaySocket,
+  });
+  // Observe the result immediately so an early close cannot cause an unhandled rejection.
+  const result = pending.then(room => { room.close(); return "connected"; }, error => error);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.readyState, 1);
+  t.after(() => socket.drop());
+  controller.abort();
+  assert.ok(socket.readyState >= 2, "the host stops listening before a late welcome");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.readyState, 3);
+  assert.equal(await result, controller.signal.reason);
+  assert.deepEqual(failed, []);
+  assert.equal(net.opened.length, 1);
+});
+
+test("an already cancelled room does no work and a stalled relay selection can be abandoned", async () => {
+  const controller = new AbortController();
+  let choose, calls = 0;
+  const relays = { choose() { calls++; return new Promise(resolve => { choose = resolve; }); } };
+  const options = { game, signal: controller.signal, relays, fetchImpl() { calls++; throw Error("unexpected POST"); } };
+  const pending = createRoom(options);
+  const reason = new Error("Closed the pairing panel");
+  controller.abort(reason);
+  await assert.rejects(pending, error => error === reason);
+  choose(EU.origin);
+  await assert.rejects(createRoom(options), error => error === reason);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 1);
+});
+
+test("abort ends a stalled room POST or body read without retrying or accepting late results", async t => {
+  for (const phase of ["headers", "body"]) {
+    await t.test(phase, async () => {
+      const controller = new AbortController();
+      const service = relayService({ health: {} });
+      const calls = [];
+      let release, requestSignal;
+      const stalled = new Promise(resolve => { release = resolve; });
+      const relays = {
+        choose() { calls.push("choose"); return EU.origin; },
+        failed() { calls.push("failed"); }, answered() {}, async check() {},
+      };
+      const pending = createRoom({
+        game, signal: controller.signal, relays, peer: false, localControllers: false,
+        WebSocketImpl: service.net.RelaySocket,
+        fetchImpl(url, init) {
+          requestSignal = init.signal;
+          calls.push("POST");
+          if (phase === "headers") return stalled;
+          return { ok: true, json() { calls.push("body"); return stalled; } };
+        },
+      });
+      await new Promise(resolve => setImmediate(resolve));
+      controller.abort();
+      await assert.rejects(pending, err => err.name === "AbortError");
+      assert.ok(requestSignal.aborted);
+      const late = await service.fetchImpl(EU.origin + "/relay/api/rooms", { method: "POST" });
+      release(phase === "headers" ? late : await late.json());
+      await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(calls, phase === "headers" ? ["choose", "POST"] : ["choose", "POST", "body"]);
+      assert.deepEqual(service.net.opened, []);
+    });
+  }
+});
+
+test("a cancelled connection releases its listener, and a retry can use the same relay", async t => {
+  const controller = new AbortController();
+  const service = relayService({ health: {} });
+  let opening;
+  class WaitingSocket extends service.net.RelaySocket {
+    constructor(url) { super(url); opening = this; }
+    emit(type, value) { if (type !== "open") super.emit(type, value); }
+  }
+  const options = { game, relay: EU.origin, peer: false, localControllers: false, fetchImpl: service.fetchImpl };
+  const pending = createRoom({ ...options, signal: controller.signal, WebSocketImpl: WaitingSocket });
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, error => error === controller.signal.reason);
+  assert.ok(opening.readyState >= 2);
+  assert.equal(getEventListeners(controller.signal, "abort").length, 0);
+  const retry = new AbortController();
+  const room = await createRoom({ ...options, signal: retry.signal, WebSocketImpl: service.net.RelaySocket });
+  t.after(() => room.close());
+  assert.equal(getEventListeners(retry.signal, "abort").length, 0);
+  retry.abort();
+  assert.equal(room.closed, false);
+  assert.equal(room.session.ready, true);
+  assert.equal(service.net.opened.length, 2);
+});
+
+test("cancelling a connecting socket does not depend on a close event or an eight-second timer", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const service = relayService({ health: {} });
+  const controller = new AbortController();
+  let closes = 0, socket;
+  class SilentSocket extends EventTarget {
+    readyState = 0;
+    constructor() { super(); socket = this; }
+    close() { ++closes; this.readyState = 2; }
+  }
+  const pending = createRoom({
+    game, relay: EU.origin, signal: controller.signal, peer: false, localControllers: false,
+    fetchImpl: service.fetchImpl, WebSocketImpl: SilentSocket,
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.readyState, 0);
+  controller.abort();
+  await assert.rejects(pending, error => error === controller.signal.reason);
+  assert.equal(closes, 1);
+  t.mock.timers.tick(8001);
+  assert.equal(closes, 1, "the initial handshake timer should have been cleared");
 });
