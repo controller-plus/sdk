@@ -65,7 +65,9 @@ room.session.on('disconnected', () => { for (const p of players.values()) releas
 reconcile(); // the first roster may arrive before these listeners are attached
 ```
 
-A stale-input release means delivery stopped, not that the player let go. A `recovered: true` sample restores held state without counting another jump; a new press requires a real release first.
+If updates stop, the host releases held controls for safety. When a sample has `recovered: true`, update movement and the stored buttons but skip new press actions. For example, a player can hold Jump, lose the connection briefly and center the stick. When that sample arrives, Jump stays held without starting a second jump.
+
+This also works when the next consecutive sample releases one button while another stays down. If a new button goes down or a sequence number is missing, the host leaves the sample unflagged so the game can act on a new press.
 
 After the game reconnects, reconcile from `room.players`: a phone that stayed connected may not emit another `join`. Update connection flags while keeping jump counts, and delete records only when their seats are gone.
 

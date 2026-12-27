@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.41.5 (27 December 2026)
+
+**Phone controls** · A player can center a stick after a brief stall without firing a second attack. The browser and Node hosts now [flag buttons that are still held](docs/input-api.md#held-input-and-press-edges) when the next consecutive sample changes the stick. New button presses still work.
+
 ## 0.41.4 (27 December 2026)
 
 **Browser controller** · Turning off [Game sounds](docs/feedback.md) stops pending downloads. Joining or reconnecting while muted skips built-in and custom sound files. Turning sound back on restores loading without changing game rumble.

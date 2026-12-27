@@ -21,7 +21,7 @@ import {
 import { NEUTRAL } from "../src/controls.mjs";
 import { InstrumentUpdates, mergeInstruments, privateView } from "../src/instruments.mjs";
 import { validateCatalog, validateFeedback } from "../src/feedback.mjs";
-import { KIND, WireError, decodeInput, decodePing, encodePong, frameKind, seqNewer } from "../src/wire.mjs";
+import { KIND, WireError, continuesHold, decodeInput, decodePing, encodePong, frameKind, seqNewer } from "../src/wire.mjs";
 import { ConnectionUpdates, playerConnection } from "../src/player-connection.mjs";
 import { RetryQueue, SendQueue, sendBounded, priorityFrame, OUTPUT_BUFFER_BYTES } from "../src/output.mjs";
 
@@ -280,14 +280,17 @@ export class ControllerHost extends EventEmitter {
       }
       return;
     }
+    const recovered = p.neutral && p.wseq !== undefined && seq === ((p.wseq + 1) & 0xffff) &&
+      continuesHold(p.acceptedWireInput, input);
     p.wseq = seq;
     p.input = normalizeMotionInput(input, p.motionRevision);
     p.acceptedWireInput = p.input;
     const time = this.inputTime(p, at);
     p.neutral = false;
     p.hostRefreshAt = this.now();
-    this.notify("input", { playerId: p.id, input: structuredClone(p.input), time });
-    this.hostFrame({ type: "device-input", playerId: p.id, name: p.name, input: p.input, time });
+    const recovery = recovered ? { recovered: true } : {};
+    this.notify("input", { playerId: p.id, input: structuredClone(p.input), time, ...recovery });
+    this.hostFrame({ type: "device-input", playerId: p.id, name: p.name, input: p.input, time, ...recovery });
   }
   /** Tells the game (an EventEmitter event). Listeners run after the host's own work is done, and
    * one that throws cannot disconnect a phone or skip a seat change: its error goes to the
@@ -478,6 +481,7 @@ export class ControllerHost extends EventEmitter {
             p.motionRevision = motionRevision(frame.motionRevision);
             p.resume = credential();
             p.seq = -1;
+            p.acceptedJsonInput = null;
             p.wire = frame.wire === 1;
             p.features = new Set(negotiateFeatures(frame.features, [...this.features]));
             ws.features = p.features;
@@ -570,7 +574,9 @@ export class ControllerHost extends EventEmitter {
             }
             return;
           }
+          const recovered = repeat || (p.neutral && frame.seq === p.seq + 1 && continuesHold(p.acceptedJsonInput, input));
           p.input = normalizeMotionInput(input, p.motionRevision);
+          p.acceptedJsonInput = p.input;
           // A complete refresh heals a synthetic release, but its timestamp is still the
           // original touch. Report recovery at receipt without sampling that touch again.
           const time = repeat ? performance.now() : this.inputTime(p, frame.at);
@@ -582,7 +588,7 @@ export class ControllerHost extends EventEmitter {
             playerId: p.id,
             input: structuredClone(p.input),
             time,
-            ...(repeat ? { recovered: true } : {}),
+            ...(recovered ? { recovered: true } : {}),
           });
           this.hostFrame({
             type: "device-input",
@@ -590,7 +596,7 @@ export class ControllerHost extends EventEmitter {
             name: p.name,
             input: p.input,
             time,
-            ...(repeat ? { recovered: true } : {}),
+            ...(recovered ? { recovered: true } : {}),
           });
           return;
         }

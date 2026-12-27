@@ -78,6 +78,122 @@ test("binary host recovery reaches local and engine listeners without resampling
   assert.equal(f.host.clock(phone.playerId).samples, samples);
 });
 
+test("a stick release after a safety neutral does not press the held button twice", () => {
+  const track = new InputTrack();
+  const centered = held();
+  centered.axes[0] = 0;
+  track.apply(65535, held());
+  track.set(NEUTRAL());
+  assert.equal(track.apply(0, centered), true);
+  assert.equal(track.recovered, true, "the next stick sample continues the same button across wrap");
+  assert.deepEqual(track.input, centered);
+  assert.equal(track.apply(1, NEUTRAL()), true);
+  assert.equal(track.recovered, false);
+  assert.equal(track.apply(2, centered), true);
+  assert.equal(track.recovered, false, "the release made this a fresh tap");
+
+  // A gap may contain a release and a second press. Never guess that this is a hold.
+  track.set(NEUTRAL());
+  assert.equal(track.apply(4, centered), true);
+  assert.equal(track.recovered, false);
+  const mixed = held();
+  mixed.buttons[1] = 1;
+  track.set(NEUTRAL());
+  track.apply(5, mixed);
+  assert.equal(track.recovered, false, "a new button still fires");
+  track.set(NEUTRAL());
+  track.apply(6, centered);
+  assert.equal(track.recovered, true, "lifting one of two buttons keeps the other held");
+  track.set(NEUTRAL());
+  track.restart();
+  track.apply(7, held());
+  assert.equal(track.recovered, false, "a new player starts clean");
+});
+
+for (const binary of [true, false]) {
+  const format = binary ? "binary" : "JSON";
+  test(format + " direct host restores held state on the next analog sample without losing a fresh tap", t => {
+    const f = fixture(t), engine = f.connect("host"), phone = f.connect("player");
+    const frames = [];
+    f.host.on("input", frame => frames.push(frame));
+    const send = (seq, state) => {
+      const at = 10 + seq;
+      if (binary) phone.emit("message", encodeInput(state, seq, { at }), true);
+      else phone.receive({ type: "input", seq, at, ...state });
+    };
+    send(7, held());
+    const samples = f.host.clock(phone.playerId).samples;
+    f.advance(1100);
+    f.host.sweep();
+    assert.deepEqual(frames.at(-1).input, NEUTRAL());
+    send(8, { ...held(), axes: [0, 0, 0, 0] });
+    assert.equal(frames.at(-1).recovered, true);
+    assert.equal(engine.sent.at(-1).recovered, true);
+    assert.equal(frames.at(-1).input.axes[0], 0);
+    assert.equal(frames.at(-1).input.buttons[0], 1);
+    assert.equal(f.host.clock(phone.playerId).samples, samples + 1, "the new sample still updates timing");
+    send(9, NEUTRAL());
+    send(10, held());
+    assert.equal(frames.at(-1).recovered, undefined);
+    assert.equal(engine.sent.at(-1).recovered, undefined);
+    f.advance(1100);
+    f.host.sweep();
+    send(12, held());
+    assert.equal(frames.at(-1).recovered, undefined, "missing sequence could include a release");
+  });
+
+  test(format + " RelayRoom separates a continuous hold from release and re-press", t => {
+    const room = new RelayRoom({ room: "ROOM01", endpoint: "ws://127.0.0.1:49200/ws", hostToken: "t".repeat(32) }, class {}, { peer: false, localControllers: false });
+    t.after(() => room.close());
+    room.session.features.add("input-time");
+    room.session.emit("state", { room: { players: [{ id: "p1", name: "Player", connected: true }] } });
+    const frames = [];
+    room.on("input", frame => frames.push(frame));
+    const send = (seq, input) => room.session.emit("device-input", { playerId: "p1", input, seq, at: seq + 10, ...(binary ? { wire: 1 } : {}) });
+    send(7, held());
+    const samples = room.clock("p1").samples;
+    room.session.emit("device-input", { playerId: "p1", input: NEUTRAL() });
+    assert.deepEqual(frames.at(-1).input, NEUTRAL());
+    send(8, { ...held(), axes: [0, 0, 0, 0] });
+    assert.equal(frames.at(-1).recovered, true);
+    assert.equal(frames.at(-1).input.buttons[0], 1);
+    assert.equal(room.clock("p1").samples, samples + 1);
+    send(9, NEUTRAL());
+    send(10, held());
+    assert.equal(frames.at(-1).recovered, undefined);
+    room.session.emit("device-input", { playerId: "p1", input: NEUTRAL() });
+    const another = held();
+    another.buttons[1] = 1;
+    send(11, another);
+    assert.equal(frames.at(-1).recovered, undefined, "a newly pressed button is actionable");
+    room.session.emit("device-input", { playerId: "p1", input: NEUTRAL() });
+    send(13, held());
+    assert.equal(frames.at(-1).recovered, undefined, "do not infer a hold through a gap");
+  });
+}
+
+test("a recovered stick release preserves trigger pressure and leaves the next press actionable", () => {
+  const track = new InputTrack();
+  const driving = NEUTRAL();
+  driving.axes[0] = -1;
+  driving.buttons[7] = 0.8;
+  track.apply(1, driving);
+  track.set(NEUTRAL());
+  const straight = NEUTRAL();
+  straight.buttons[7] = 0.6;
+  track.apply(2, straight);
+  assert.equal(track.recovered, true);
+  assert.equal(track.input.buttons[7], 0.6);
+  track.set(NEUTRAL());
+  const coasting = NEUTRAL();
+  coasting.buttons[7] = 0.25;
+  track.apply(3, coasting);
+  assert.equal(track.recovered, false);
+  track.set(NEUTRAL());
+  track.apply(4, driving);
+  assert.equal(track.recovered, false, "crossing the trigger threshold is a new press");
+});
+
 test("binary decoding rejects reserved sticks and out-of-range motion at every component", () => {
   const input = held(); input.motion = { gyro: [100, -100, 0], accel: [-100, 0, 100], orientation: [-1, 0, 0, 1] };
   const valid = encodeInput(input, 1);
