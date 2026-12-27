@@ -111,6 +111,8 @@ Feedback validation throws before sending. Feedback is transient and is not repl
 
 ## Browser assets
 
+The controller does not fetch the public relay list when it opens on your own HTTP or HTTPS server. Scanning a link to an unfamiliar relay or following a relay move can request the [public relay list](sdk-relay-host.md#relays-module). Entering a six-character code looks it up at Controller+. A game that only needs local play can use the QR code from its own host.
+
 `serveControllerAssets(req, res, { supportEmail } = {}): Promise<boolean>` serves `/join` and `/sdk/` for GET/HEAD. Await it before your game router. Returns `true` if it handled the request (including a 400/404/405 response), `false` for other paths. It serves only SDK `web/`, `src/`, `assets/`, `vendor/`, and `examples/games/` paths; it rejects hidden/traversal paths. It does not serve your game or sound catalog assets. The optional support address enables [problem reports](status-codes.md#report-a-problem).
 
 ## Low-level adapter hooks

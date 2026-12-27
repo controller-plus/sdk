@@ -116,3 +116,80 @@ test("the browser controller follows a relay move only to a listed relay", { tim
     assert.deepEqual(refused.page.errors(), []);
   });
 });
+
+// Serve real controller assets over intercepted HTTPS. The relay list and all
+// page resources stay in this browser and the local HTTP fixture.
+test("only Controller+ pages refresh the public relay list at startup over HTTPS", { timeout: 60000 }, async t => {
+  if (!await findChrome()) return t.skip("Chrome is not installed");
+  const relay = await relayStub(t, {});
+  await withControllerTest({}, async driver => {
+    for (const [origin, hosted] of [["https://game.test", false], ["https://controller.plus.game.test", false],
+                                    ["https://controller.plus", true], ["https://eu.controller.plus", true]]) {
+      const page = await driver.openPage(relay.origin + "/blank", { width: 390, height: 844 });
+      const requests = [], failures = [], pending = new Set();
+      const fulfill = async ({ requestId, request }) => {
+        const url = new URL(request.url);
+        let type, data;
+        if (request.url === "https://controller.plus/api/relays") {
+          requests.push(request.url);
+          type = "application/json";
+          data = Buffer.from(JSON.stringify({ v: 1, relays: [EU], default: "eu-fsn", maxAgeSeconds: 21600 }));
+        } else if (url.origin === origin && (url.pathname === "/join" || url.pathname.startsWith("/sdk/"))) {
+          const response = await fetch(relay.origin + url.pathname, { redirect: "error" });
+          if (!response.ok) throw new Error("Missing test resource " + url.pathname);
+          type = response.headers.get("content-type");
+          data = Buffer.from(await response.arrayBuffer());
+        } else {
+          return page.send("Fetch.fulfillRequest", { requestId, responseCode: 204 });
+        }
+        await page.send("Fetch.fulfillRequest", {
+          requestId, responseCode: 200, body: data.toString("base64"),
+          responseHeaders: [{ name: "Content-Type", value: type }, { name: "Access-Control-Allow-Origin", value: "*" }],
+        });
+      };
+      const intercept = frame => {
+        if (frame.sessionId === page.sessionId && frame.method === "Fetch.requestPaused") {
+          const job = fulfill(frame.params).catch(async e => {
+            failures.push(e.message);
+            await page.send("Fetch.failRequest", { requestId: frame.params.requestId, errorReason: "Failed" });
+          }).finally(() => pending.delete(job));
+          pending.add(job);
+        }
+      };
+      driver.cdp.on("event", intercept);
+      try {
+        await page.send("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
+        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `
+          window.startupRequests = [];
+          const realFetch = window.fetch;
+          window.fetch = (url, ...args) => {
+            window.startupRequests.push(String(url));
+            return realFetch(url, ...args);
+          };
+        ` });
+        page.joinURL = origin + "/join?test";
+        await page.navigate();
+        await page.waitFor("typeof window.controllerPlusTest === 'object'");
+        const calls = await page.evaluate("window.startupRequests");
+        assert.deepEqual(calls.filter(u => u === "https://controller.plus/api/relays"),
+          hosted ? ["https://controller.plus/api/relays"] : [], origin);
+        if (hosted) await waitFor(() => requests.length === 1, { timeoutMs: 3000, message: origin });
+        else {
+          assert.deepEqual(requests, []);
+          await page.evaluate(pasted(link(UNLISTED, "ABCD")));
+          await waitFor(async () => await page.evaluate("window.controllerPlusTest.snapshot().status?.code === 'S2'"),
+            { timeoutMs: 6000, message: "invalid remote relay refused on " + origin });
+          assert.deepEqual(requests, ["https://controller.plus/api/relays"], "explicit remote join still checks the list");
+        }
+        await waitFor(() => pending.size === 0, { timeoutMs: 5000, message: "test requests completed" });
+        assert.deepEqual(failures, []);
+        assert.deepEqual(page.errors(), []);
+      } finally {
+        await page.send("Fetch.disable");
+        driver.cdp.off("event", intercept);
+        await Promise.all(pending);
+        await page.close();
+      }
+    }
+  });
+});
