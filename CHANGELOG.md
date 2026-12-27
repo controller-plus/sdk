@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.42.0 (28 December 2026)
+
+**Hosted rooms** · A browser game on an https page now sends the page's address when it opens a room, without the query or fragment, so we can find and try the games that use Controller+. The shipping guide lists [what we keep about a game](docs/shipping.md#who-runs-what).
+
 ## 0.41.6 (27 December 2026)
 
 **Phone controls** · Pressing Jump while holding Attack after a brief stall now fires only Jump. Browser and Node hosts [restore the continuing buttons first](docs/input-api.md#held-input-and-press-edges), then deliver the new press at the same time. The browser also keeps the recovery flag from a direct host.

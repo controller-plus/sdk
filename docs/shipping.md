@@ -27,6 +27,8 @@ Choose who runs the input host before you build your release. Keep the SDK files
 
 **What Controller+ receives from your players.** In a hosted room, phones open controller.plus's controller. It sends usage counts tied to a random ID kept in that phone's browser: the first time it opens, each join (scanned, linked or typed), minutes played, and mode and look changes. It sends no names, no input, and no IP address is stored with them; a browser with Global Privacy Control or Do Not Track sends nothing. The [privacy policy](https://controller.plus/privacy) has the details. A controller you serve yourself sends these counts to your own server's `/api/events`, which can simply answer 404.
 
+**What Controller+ keeps about your game.** For a hosted room we keep your game's ID and name, the site or engine that opened it, how many phones joined and how many minutes they played. On an https page, `createRoom` also sends the page's address without its query or fragment, so we can open your game and try it. A page that loads the SDK from controller.plus is counted by its site. A room on your own host sends us nothing.
+
 The SDK sends controller input and private phone screens. Arrange a shared display or your own screen-sharing solution when distant players need to see the game.
 
 Start with [Phaser](phaser-arena.md), [Node](quickstart.md), [Godot](godot.md), [Unity](unity.md) or [pygame](python.md). Read [engine readiness](integrations.md#engine-readiness) before choosing an export target.

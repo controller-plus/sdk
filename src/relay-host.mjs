@@ -71,6 +71,13 @@ async function cancellable(signal, start, cancel) {
   }
 }
 
+// The address of the page a browser game runs on, without its query and fragment. Local pages,
+// engines and servers send none.
+function gamePage() {
+  const at = globalThis.document?.location;
+  return at?.protocol === "https:" ? at.origin + at.pathname : null;
+}
+
 export async function createRoom({
   game,
   maxPlayers,
@@ -98,6 +105,7 @@ export async function createRoom({
   const checkCancelled = () => { if (signal?.aborted) throw cancellation(signal); };
   const wait = (start, cancel) => signal ? cancellable(signal, start, cancel) : start();
   checkCancelled();
+  const page = gamePage();
   const open = async (base) => {
     checkCancelled();
     // Bound both waiting for headers and reading the body. A custom fetch implementation
@@ -129,6 +137,7 @@ export async function createRoom({
             game: { id: game.id, name: game.name, ...(needs ? { requires: needs } : {}) },
             ...(maxPlayers ? { maxPlayers } : {}),
             ...(allowedOrigins ? { allowedOrigins } : {}),
+            ...(page ? { page } : {}),
           }),
         }), deadline]);
       } catch (error) {

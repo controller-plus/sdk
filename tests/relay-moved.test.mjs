@@ -281,6 +281,24 @@ test("a named relay is used as it is: no list, no health checks", async t => {
   assert.equal(shared.relay, EU.origin, "equal times: the default");
 });
 
+test("a browser game sends its page without the query and fragment; a local page and a server send none", async t => {
+  const service = relayService({ health: {} }), sent = [];
+  const fetchImpl = (url, init) => { sent.push(JSON.parse(init.body)); return service.fetchImpl(url, init); };
+  t.after(() => { delete globalThis.document; });
+  for (const [address, page] of [
+    [null, undefined],
+    ["https://play.example/cars/index.html?player=7#key=secret", "https://play.example/cars/index.html"],
+    ["http://localhost:5173/cars/", undefined],
+    ["file:///games/cars/index.html", undefined],
+  ]) {
+    if (address) globalThis.document = { location: new URL(address) };
+    const opening = createRoom({ game, relay: EU.origin, fetchImpl, WebSocketImpl: service.net.RelaySocket, peer: false, localControllers: false });
+    delete globalThis.document;
+    (await opening).close();
+    assert.deepEqual(sent.pop(), { game, ...(page ? { page } : {}) }, String(address));
+  }
+});
+
 test("a stalled room POST gives the next relay one chance and ignores a late response", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const service = relayService({ health: {} });
