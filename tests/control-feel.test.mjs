@@ -98,3 +98,9 @@ test("a quick trigger shot survives even when the release arrives before the gam
     link.tick(1/60);link.tick(1/60);assert.deepEqual(values,[1,0]);
   } finally {link.close()}
 });
+
+test("an unplugged pad contributes no held button or axis through fromGamepad", () => {
+  const held = { axes: [1, 0], buttons: [{ value: 1 }] };
+  assert.equal(fromGamepad(held).buttons[0], 1);
+  assert.deepEqual(fromGamepad({ ...held, connected: false }), NEUTRAL());
+});

@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.41.3 (27 December 2026)
+
+**Gamepads** · If your game keeps a reference to an unplugged gamepad, [`pollGamepads`](docs/sdk-actions.md) now releases its buttons and sticks while keeping the player’s seat. [`fromGamepad`](docs/sdk-controls.md) returns neutral input when `connected` is false. The browser controller skips that pad and reads the next connected one.
+
 ## 0.41.2 (27 December 2026)
 
 **Browser input** · If an embedded page blocks access to physical gamepads, [phone players](docs/sdk-relay-host.md) can keep playing without repeated browser errors. The [input manager](docs/sdk-actions.md#controllermanager) releases held physical buttons. Rally Court still accepts keyboard input.

@@ -47,7 +47,10 @@ const rootPad = sdk.fromGamepad({ axes: [0.5], buttons: [{ value: 1 }] });
 const handOptions: sdk.RemoteHandOptions = {hand: 'left', scale: 1};
 const hand: sdk.RemoteHandState = sdk.createRemoteHand(handOptions);
 sdk.centerRemoteHand(sdk.updateRemoteHand(hand, {input: NEUTRAL(), time: 0}));
-void [pad, rootPad];
+const unplugged: sdk.PhysicalGamepad = { index: 0, id: 'Pad', axes: [1], buttons: [{value: 1}], connected: false };
+new ControllerManager().pollGamepads([unplugged, null]);
+const unpluggedInput = sdk.fromGamepad({ axes: [1], buttons: [{ value: 1 }], connected: false });
+void [pad, rootPad, unpluggedInput];
 
 // Session and createRoom accept both browser peers and the native adapter.
 export async function nativePeerExample(binding:NodeDataChannelBinding) {

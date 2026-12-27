@@ -142,3 +142,23 @@ test("blocked gamepad access releases a physical button without affecting the ph
   globalThis.navigator.getGamepads = () => { throw new Error("unexpected device error"); };
   assert.throws(() => manager.pollGamepads(), /unexpected device error/);
 });
+
+test("a retained disconnected gamepad releases once and cannot bring its seat back", () => {
+  const manager = new ControllerManager({ now: () => 0 });
+  const held = { id: "Pad", index: 0, connected: true, axes: [1, 0], buttons: [{ value: 1 }] };
+  const stale = { ...held, connected: false };
+  const other = { ...held, id: "Other", index: 1 };
+  manager.pollGamepads([stale, null]);
+  assert.equal(manager.devices.size, 0);
+  manager.pollGamepads([held, other]);
+  manager.assign("gamepad:0", "blue");
+  assert.equal(manager.actions("blue").primary, true);
+  const events = [];
+  manager.onChange(event => events.push([event.type, event.resumed]));
+  for (const pad of [stale, stale, null, stale]) manager.pollGamepads([pad, other]);
+  assert.deepEqual(manager.state("blue"), NEUTRAL());
+  assert.equal(manager.actions("physical-1").primary, true);
+  manager.pollGamepads([held, other]);
+  assert.equal(manager.actions("blue").primary, true);
+  assert.deepEqual(events, [["disconnected", undefined], ["connected", true]]);
+});

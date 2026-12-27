@@ -38,7 +38,7 @@ Axis results clamp to −1…1. Vectors normalize diagonal length to at most 1. 
 | `disconnect(id): void` | Neutralize and mark disconnected; keep device and assignment. Unknown ID ignored. |
 | `state(player): ControlState` | Neutral if no live assigned device. Apply each profile once. The largest stick vector wins, with ties going to the first assigned device. Buttons use the largest value. No motion. |
 | `actions(player): object` | Evaluate bindings against `state(player)`. |
-| `pollGamepads(gamepads?): void` | Call each frame. Pass a list or let the manager ask the browser. A pad at index N starts as `gamepad:N` assigned to `physical-N`. Missing pads disconnect. If the browser denies access, physical inputs are released and phones keep their assignments. |
+| `pollGamepads(gamepads?): void` | Call each frame. Pass a list or let the manager ask the browser. A pad at index N starts as `gamepad:N` assigned to `physical-N`. A missing pad or one marked `connected: false` releases its inputs and keeps its seat. If the browser denies access, phones keep working. |
 | `bindSession(session): () => void` | Listen to host Session `device-input`, `device-left`, `disconnected`; autoassign phone IDs to same player keys. Return cleanup function. Not a RelayRoom event adapter. |
 | `neutralize(): void` | Zero all device input without changing connections/assignments. |
 
