@@ -8,10 +8,15 @@ export interface TrackedPlayer {
   connected: boolean;
   /** The newest input; neutral whenever the phone is away. */
   input: ControlState;
+  /** What the phone said it can do when it joined; empty where it is not known. */
+  capabilities: string[];
   network: Network;
   route: ConnectionRoute;
   reservedUntil: number | null;
 }
+/** Whether a phone gives its volume buttons to a game that asks with a view's `volumeKeys`. The Android app does;
+ * an iPhone and a browser never can. Takes a `join` event, a player of a room or a ControllerHost, or a tracked player. */
+export declare function hasVolumeKeys(player: { readonly capabilities?: readonly string[] } | null | undefined): boolean;
 export interface TrackPlayersOptions<T extends object> {
   /** The game's fields for a new seat; they stay through every return. */
   create?: (player: { id: string; name: string }) => T;

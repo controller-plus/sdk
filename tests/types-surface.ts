@@ -62,6 +62,7 @@ export function privateView(host: ControllerHost, room: RelayRoom, playerId: str
   ]) });
   host.setView(playerId, view);
   room.view(playerId, view);
+  room.view(playerId, surface({ id: 'duel', root: keys([{ id: 'jump', label: 'JUMP', event: 'jump' }, { id: 'dash', label: 'DASH', event: 'dash' }]), volumeKeys: { up: 'jump', down: 'dash' } }));
   room.feedback(playerId, 'ui.confirm');
   room.rumble(playerId, { durationMs: 80 });
   room.session.setNetwork('ethernet');

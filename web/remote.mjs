@@ -1,4 +1,4 @@
-import { paintPlastic, paintFinish, paintEffects, roundRect } from "./gamepad-paint.mjs";
+import { paintPlastic, paintFinish, paintEffects, roundRect, shade } from "./gamepad-paint.mjs";
 import { remoteLayout, remoteOutline, remoteBodyPath, remoteBacking } from "./remote-layout.mjs";
 import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody, BODY_GLOW } from "./body-glow.mjs";
 import { createMotionGlass } from "./remote-motion-glass.mjs";
@@ -109,7 +109,13 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     Object.assign(flash.style,{background:t.lcd,color:t.ink});
     for (const panel of element.querySelectorAll('.remote-deck:not(.remote-pad)')) panel.style.background=t.recess;
     element.querySelector('.remote-brand').style.color=t.print;
-    for(const [key,i]of [[a,2],[b,1]])Object.assign(key.style,{background:t.buttons[i],color:t.labels[i],borderColor:t.buttonRims?.[i]||t.dpad,textShadow:'none'});
+    // A and B have the gamepad's own colours for these letters, and its caps: lit from above. The
+    // caps of a mixed look stay plain, because its letters are chosen for the plain colour.
+    element.dataset.mixed=String(!!t.mixed);
+    for(const [key,i]of [[a,1],[b,2]]){
+      const color=t.buttons[i];
+      Object.assign(key.style,{background:t.mixed?color:`linear-gradient(${shade(color,.3)},${color} 65%,${shade(color,-.24)})`,color:t.labels[i],borderColor:t.buttonRims?.[i]||shade(color,-.35),textShadow:'none'});
+    }
     // The stick is drawn as every controller's: a well in the plastic and a ridged cap.
     stick.style.setProperty('--well',t.recess);cap.style.setProperty('--cap',t.stick);cap.style.setProperty('--cap-rim',t.stickRim||'transparent');
     paintLook();
@@ -182,14 +188,16 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
       const label = view?.buttons?.[index]?.label || fallback, shape = shapes ? SHAPE_OF[label] : null;
       if (shape) key.innerHTML = shapeSVG(shape, "52%"); else key.textContent = label;
       key.setAttribute("aria-label", spokenLabel(shape || label));
-      const size = Math.max(10, (key.textContent.length > 8 ? 14 : key.textContent.length > 4 ? 20 : key.textContent.length > 1 ? 22 : 32) * scale);
+      // One letter fills half its key, like the gamepad's; words are smaller.
+      const width = l.controls[index ? "b" : "a"]?.size || 0, length = key.textContent.length;
+      const size = Math.max(10, length > 1 ? (length > 8 ? 14 : length > 4 ? 20 : 22) * scale : width * .52);
       key.style.fontSize = size + "px";
       key.style.padding = 6 * scale + "px"; key.dataset.letter = fallback;
       // A word is never broken inside itself: on the smallest phones, where the key keeps shrinking
       // below the 10-pixel letters, the letters give way instead (to 8 pixels at the least).
-      const room = (l.controls[index ? "b" : "a"]?.size || 0) - 4 - 12 * scale;
+      const room = width - 4 - 12 * scale;
       if (!shape && room > 0) {
-        ruler.font = `700 ${size}px ${getComputedStyle(key).fontFamily}`;
+        ruler.font = `800 ${size}px ${getComputedStyle(key).fontFamily}`;
         const widest = Math.max(...label.split(/\s+/).map(word => ruler.measureText(word).width)) * 1.05;
         if (widest > room) key.style.fontSize = Math.max(8, size * room / widest) + "px";
       }
@@ -227,7 +235,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     if(hint !== noticeText){noticeText=hint;noticeStarted=performance.now();}
     // A notice uses its reserved row, paging long messages without hiding the
     // game's three LCD lines or sending the player elsewhere to read it.
-    const feedbackNotice = /^(RUMBLE|SOUND) IS OFF\nMENU > GAME /.test(hint);
+    const feedbackNotice = /^(RUMBLE|SOUND) IS OFF\n/.test(hint);
     const pages = feedbackNotice ? hint.split("\n") : hint && hint.length<=40 ? [hint] : [];
     const page = pages.length ? Math.floor((performance.now()-noticeStarted)/LCD_PAGE_MS)%pages.length : 0;
     const shortNotice = pages[page] || "";
@@ -242,7 +250,7 @@ export function createRemote({ element, read, onChange, onEvent, onMotion, onMot
     // In a room whose game is gone, the screen names the red key; with no room, the way to one.
     routeName.textContent = status.ended ? ENDED[status.ended] || "NOT CONNECTED" : leaves ? "GAME NOT RESPONDING" : noGame ? "NO GAME CONNECTED" : routeParts[0].toUpperCase();
     routePing.textContent = !noGame && ping ? " · " + ping.toUpperCase() : "";
-    notice.textContent = leaves ? "DISCONNECT TO LEAVE" : noGame ? "MENU → SCAN QR" : code ? `${code} · MENU FOR DETAILS` : shortNotice || centrePrompt || (hasNotice && status.hint ? "MENU → DETAILS" : "");
+    notice.textContent = leaves ? "DISCONNECT TO LEAVE" : noGame ? "MENU → SCAN QR" : code ? `${code} · MENU FOR DETAILS` : shortNotice || centrePrompt || (hasNotice && status.hint ? "MENU FOR DETAILS" : "");
     notice.hidden = false; notice.style.visibility = notice.textContent ? "visible" : "hidden";
     readout.hidden = !values.length || noGame;
     lamp.dataset.link = status.link || "off";

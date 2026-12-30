@@ -46,10 +46,9 @@ export async function mountShape(sdk, shape, finish = "classic", { animation = f
       if (shape === "flight") bodies.push(new Path2D(`M${L.plate.x + 34} ${L.plate.y}h${L.plate.w - 68}a34 34 0 0 1 34 34v${L.plate.h - 68}a34 34 0 0 1 -34 34h${-(L.plate.w - 68)}a34 34 0 0 1 -34 -34v${-(L.plate.h - 68)}a34 34 0 0 1 34 -34z`));
       const ignore = [];
       if (shape === "wheel") {
-        // What stands outside the wheel's ring: its paddles, and inside it the hub, the spokes,
-        // the rim's flat bar and the tilt key.
+        // What stands on the glow inside the wheel's ring: the hub, the spokes, the rim's flat bar
+        // and the tilt key.
         const { cx, cy, R, innerR, hubR, thick } = L, flat = cy + R * .8, part = build => { const p = new Path2D(); build(p); ignore.push(p); };
-        for (const i of [0, 1]) ignore.push(hardware.wheelPaddlePath(L, i));
         part(p => p.arc(cx, cy, hubR, 0, 7));
         for (const [degrees, reach] of [[166, innerR + 14], [14, innerR + 14], [90, flat - thick - cy + 14]]) part(p => {
           const a = degrees * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n = [-d[1], d[0]];

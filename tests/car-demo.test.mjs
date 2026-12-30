@@ -81,6 +81,16 @@ test('Car Demo: BRAKE stops the car, holding it backs up, and GAS ends the rever
   assert.ok(Math.abs(p.speed) < .5);
 });
 
+test('Car Demo: the BRAKE key backs up too while a Wheel\'s gas stays where the thumb left it', () => {
+  const g = tiltOn(car.create(me, 2)), p = g.public.vehicle;
+  drive(g, 3, () => input({}, {7: 1}));
+  assert.ok(p.speed > 20);
+  drive(g, 5, () => input({}, {7: 1, 1: 1}));
+  assert.ok(p.speed < -3, `backing up (${p.speed})`);
+  drive(g, 2, () => input({}, {7: 1}));
+  assert.ok(p.speed > 5, 'the gas is back when the key is let go');
+});
+
 test('Car Demo: nitro drains while BOOST is held and comes back from pads, jumps and drifts', () => {
   const g = tiltOn(car.create(me, 9)), p = g.public.vehicle;
   assert.equal(p.nitro, 1, 'a full tank to start');

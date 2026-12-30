@@ -2,6 +2,18 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.43.0 (30 December 2026)
+
+**Wheel and Flight** · The browser controller works like the new phone apps. The gas stays where the player leaves it, so the right thumb is free for the four buttons. The left thumb has a D-pad, and L and R are in the corners. Pull the throttle below zero to brake. **MENU → Controls → Gas pedal** brings back a pedal that returns to zero. Your game reads the same buttons and axes as before: [what each control sends](docs/input-api.md).
+
+**Your own controllers** · Views made with [`surface()`](docs/custom-controllers.md) have a controller body that the keys fill, larger words, and dark keys whose icon carries the color. A key lights up while it is selected. You change nothing in your game.
+
+**Volume buttons** · In the Android app, from version 1.32.0, a phone's volume buttons can press two of your buttons, for example a map and a horn. Name them in the view: [`volumeKeys: { up: 'face.north', down: 'face.west' }`](docs/input-api.md#volume-buttons). It works on gamepad, Remote and `surface()` views, in JavaScript and in Unity. `hasVolumeKeys(player)` tells you whether a phone has them.
+
+**Menu** · The browser controller's menu opens on a short page. Controls, Look, Sound and vibration, and Help and more each open their own list.
+
+**Remote** · A is red and B is yellow, as on the gamepad.
+
 ## 0.42.0 (28 December 2026)
 
 **Hosted rooms** · A browser game on an https page now sends the page's address when it opens a room, without the query or fragment, so we can find and try the games that use Controller+. The shipping guide lists [what we keep about a game](docs/shipping.md#who-runs-what).

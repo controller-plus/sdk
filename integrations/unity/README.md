@@ -16,8 +16,8 @@ Start a rally against the bot. When a friend connects a gamepad that Unity recog
 
 **Prefer to start from a finished game?** Open [the complete Puck Duel Unity project](https://github.com/controller-plus/examples/tree/main/unity/PuckDuel). The package includes it as the Puck Duel sample, along with the side picker (`ControllerPlusPicker`).
 
-1. Get `controller-plus-unity-<version>.tgz` (`https://controller.plus/downloads/controller-plus-unity-0.42.0.tgz`), or use this folder from an SDK checkout.
-2. In Unity 6000.7: **Window → Package Management → Package Manager**, open the install (**+**) menu and choose **Install package from tarball…** ([Unity's steps](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/managing-packages-window/upm-ui-actions/upm-ui-tarball)), or **Install package from disk…** and pick this folder's `package.json`. (Unity 2021.3 labels these **Window → Package Manager**, **Add package from tarball…** and **Add package from disk…**; we did not run that Editor.) Or add `"plus.controller.input": "file:../controller-plus-unity-0.42.0.tgz"` to `Packages/manifest.json`; the path is relative to the `Packages` folder, and Unity does not accept a web address there. `node scripts/unity-install.mjs --project <project> --tarball <file>` writes that one line for you, keeps the rest of the manifest and can be run again.
+1. Get `controller-plus-unity-<version>.tgz` (`https://controller.plus/downloads/controller-plus-unity-0.43.0.tgz`), or use this folder from an SDK checkout.
+2. In Unity 6000.7: **Window → Package Management → Package Manager**, open the install (**+**) menu and choose **Install package from tarball…** ([Unity's steps](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/managing-packages-window/upm-ui-actions/upm-ui-tarball)), or **Install package from disk…** and pick this folder's `package.json`. (Unity 2021.3 labels these **Window → Package Manager**, **Add package from tarball…** and **Add package from disk…**; we did not run that Editor.) Or add `"plus.controller.input": "file:../controller-plus-unity-0.43.0.tgz"` to `Packages/manifest.json`; the path is relative to the `Packages` folder, and Unity does not accept a web address there. `node scripts/unity-install.mjs --project <project> --tarball <file>` writes that one line for you, keeps the rest of the manifest and can be run again.
 3. Do not add or pin `com.unity.inputsystem`. The package asks for 1.7.0 or newer; Unity 6000.7 uses the Input System inside the Editor (6.7.0) and ignores a registry pin to 1.7.0. A local `file:` copy of Input System 1.x overrides it and does not compile there, so remove such a line. An existing compatible Input System is never downgraded.
 4. Set **Active Input Handling** to Input System Package (New) or Both (Project Settings, Player). A blank 3D project uses the old Input Manager. Nothing in this package changes it silently.
 5. In Package Manager (**Window → Package Management → Package Manager** in Unity 6000.7), open **Samples** and import **Phone Dots**. Open `PhoneDotsScene` and press Play: it opens a Controller+ room and draws a join code and QR. Nothing to wire. Import **Add phones to an existing game** for `PhoneSeats`, a component you can drop into a game you already have.
@@ -148,6 +148,9 @@ hub.SetView(id, ControllerPlusView.Gamepad("Menu", modes: new[] { "gamepad" }));
 
 // Every view can carry the player's own name and color: the edge around the phone's controller lights up in it.
 hub.SetView(id, ControllerPlusView.Gamepad("Racing", playerLabel: "P1 TEAL", playerColor: "#22c7b8"));
+
+// In the Android app, volume up presses the bottom face button too, and volume down the right one. Other phones ignore it.
+hub.SetView(id, ControllerPlusView.Gamepad("Rooftops", completeControls: true, volumeKeys: ("face.south", "face.east")));
 ```
 
 ![A phone with a stick for RUN on the left, a stick for AIM on the right, ROLL on L and FIRE on R](https://raw.githubusercontent.com/controller-plus/sdk/main/docs/images/two-sticks.webp)

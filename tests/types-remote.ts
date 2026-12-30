@@ -5,7 +5,11 @@ import {serveControllerAssets} from '@controller-plus/sdk/node-host';
 import {remotePointer as relayPointer,remoteAngles as relayAngles} from '@controller-plus/sdk/relay-host';
 import type {TestPhone} from '@controller-plus/sdk/testing';
 const v:RemoteView={kind:'remote',hand:'left',stick:true,buttons:[{id:'face.south',label:'Swing'},{id:'face.east',label:'Lob'}],notice:{code:'D1',text:'Allow keys.',level:'warning'}};
-const hints:GamepadView={kind:'gamepad',modes:['remote','gamepad'],motion:'remote',feedback:['rumble','sound']};
+const hints:GamepadView={kind:'gamepad',modes:['remote','gamepad'],motion:'remote',feedback:['rumble','sound'],volumeKeys:{up:'face.south',down:'shoulder.left'}};
+const firing:RemoteView={kind:'remote',stick:false,buttons:[{id:'face.south',label:'Fire'}],volumeKeys:{up:'face.south'}};
+// @ts-expect-error The D-pad and the sticks are not among the buttons a volume button may press.
+const wrongKey:GamepadView={kind:'gamepad',volumeKeys:{up:'dpad.up'}};
+void [firing,wrongKey];
 validateRemoteView(v);validateNotice(v.notice);
 const detector=new RemoteMotion({hand:'left'});detector.sample({t:1,orientation:[0,0,0,1],gyro:[0,0,0],accel:[0,0,0]});
 const center:RemoteEvent=detector.center(2);validateRemoteEvent('remote-center',center.payload);

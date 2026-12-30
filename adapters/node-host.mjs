@@ -245,6 +245,7 @@ export class ControllerHost extends EventEmitter {
     for (const ws of this.sockets) if (ws.role) {
       const state = this.state();
       state.room.players = state.room.players.map(({ connection, reservedUntil, ...p }) => ({ ...p,
+        ...(ws.role === "host" ? { capabilities: this.players.get(p.id).capabilities ?? [] } : {}),
         ...(ws.features?.has("connection-info") ? { connection } : {}),
         ...(ws.features?.has("seat-lifecycle") ? { reservedUntil } : {}) }));
       this.sendOwned(ws, state);
@@ -488,6 +489,7 @@ export class ControllerHost extends EventEmitter {
             p.socket = ws;
             // Which app this is: a surface view goes only to apps that draw surfaces (viewFor).
             p.app = frame.app && typeof frame.app === "object" ? { platform: String(frame.app.platform || "").slice(0, 16), version: String(frame.app.version || "").slice(0, 16) } : null;
+            p.capabilities = Array.isArray(frame.capabilities) ? frame.capabilities.filter((c) => typeof c === "string").slice(0, 32) : [];
             p.motionRevision = motionRevision(frame.motionRevision);
             p.resume = credential();
             p.seq = -1;
@@ -532,7 +534,7 @@ export class ControllerHost extends EventEmitter {
             seated = {
               playerId: p.id,
               name: p.name,
-              capabilities: Array.isArray(frame.capabilities) ? frame.capabilities.filter((c) => typeof c === "string").slice(0, 32) : [],
+              capabilities: [...p.capabilities],
               app: p.app,
               motionRevision: p.motionRevision,
               resumed,

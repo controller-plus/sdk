@@ -171,16 +171,16 @@ test('F3: A, START and Enter accept unchanged; a selected LCD choice changes by 
       await p.evaluate("[...document.querySelectorAll('#console-pad .menu-spoken button')].find(b=>/^\\d+\\. Mode,/.test(b.textContent)).click()");
       await shot(p,idOf(size)+'-menu-before-accept');const before=(await p.snapshot()).mode;
       await key(p,'Enter');await shot(p,idOf(size)+'-menu-after-accept');
-      check((await p.snapshot()).mode===before,'Enter accepts Mode without changing it');check((await selected()).startsWith('Layout'),'Enter advances to the next row');
+      check((await p.snapshot()).mode===before,'Enter accepts Mode without changing it');check((await selected()).startsWith('Controls'),'Enter advances to the next row');
       if(!beforeRoot) {
         for(const control of ['face.east','menu.start']) {
-          await key(p,'ArrowUp');await touchAt(p,await p.evaluate(`(()=>{const r=document.querySelector('#console-pad [data-control="${control}"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`));check((await p.snapshot()).mode===before,control+' accepts unchanged');check((await selected()).startsWith('Layout'),control+' advances');
+          await key(p,'ArrowUp');await touchAt(p,await p.evaluate(`(()=>{const r=document.querySelector('#console-pad [data-control="${control}"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`));check((await p.snapshot()).mode===before,control+' accepts unchanged');check((await selected()).startsWith('Controls'),control+' advances');
         }
         await key(p,'ArrowUp');await key(p,'ArrowRight');check((await p.snapshot()).mode==='wheel','right changes Mode');
         await key(p,'ArrowLeft');check((await p.snapshot()).mode==='gamepad','left changes Mode');
         // First select Mode from another row; then the two halves change it.
         await key(p,'ArrowDown');
-        const taps=await p.evaluate(`(async()=>{const {padLayout,screenFit}=await import('/sdk/web/gamepad-layout.mjs'),{consoleRows}=await import('/sdk/web/console-menu.mjs');const e=document.getElementById('console-pad'),r=e.getBoundingClientRect(),portrait=innerHeight>innerWidth,l=padLayout({console:true,screen:screenFit(e.clientWidth,e.clientHeight)}),g=consoleRows(l,Array.from({length:30},()=>({section:'PLAY'})),1),row=g.items.find(i=>i.index===0),y=(row.y+row.h/2)*l.screen.scale;return [.25,.75].map(f=>{const x=(g.g.x+g.g.w*f)*l.screen.scale;return portrait?[r.right-y,r.top+x]:[r.left+x,r.top+y]})})()`);
+        const taps=await p.evaluate(`(async()=>{const {padLayout,screenFit}=await import('/sdk/web/gamepad-layout.mjs'),{consoleRows}=await import('/sdk/web/console-menu.mjs');const e=document.getElementById('console-pad'),r=e.getBoundingClientRect(),portrait=innerHeight>innerWidth,l=padLayout({console:true,screen:screenFit(e.clientWidth,e.clientHeight)}),g=consoleRows(l,Array.from({length:7},()=>({})),3),row=g.items.find(i=>i.index===2),y=(row.y+row.h/2)*l.screen.scale;return [.25,.75].map(f=>{const x=(g.g.x+g.g.w*f)*l.screen.scale;return portrait?[r.right-y,r.top+x]:[r.left+x,r.top+y]})})()`);
         await touchAt(p,taps[1]);check((await p.snapshot()).mode===before,'first LCD tap selects Mode without changing it');check((await selected()).startsWith('Mode'),'Mode is selected');
         await touchAt(p,taps[1]);check((await p.snapshot()).mode==='wheel','right half changes the selected Mode');
         await touchAt(p,taps[0]);check((await p.snapshot()).mode==='gamepad','left half changes the selected Mode back');

@@ -70,7 +70,7 @@ Eight networked SDK players do not imply eight XInput devices: this recipe reads
 
 Bumper Circuit names the round keys with [`faceLabels`](input-api.md#gamepad-wheel-flight-and-remote).
 
-Select Wheel as the game's preferred mode and read steering plus two pedals. The built-in wheel sends ordinary input; the game chooses its throttle/brake model. This example also keeps a face-button brake for gamepad players. Physical pads can join, but do not receive phone views.
+Select Wheel as the game's preferred mode and read steering plus two pedals. The built-in wheel sends ordinary input; the game chooses its throttle/brake model. Its accelerator stays where the thumb leaves it, so the right thumb is free for the buttons, and it reads 0 while the brake is held. This example also keeps a face-button brake for gamepad players. Physical pads can join, but do not receive phone views.
 
 <!-- example: racing -->
 ```js
@@ -101,7 +101,7 @@ export function instruments(playerId, { rpm, shift, lap, laps, position, racers,
 }
 ```
 
-For tilt, use [trusted local HTTPS](../examples/local-common/README.md#motion-on-iphone), even on a LAN. Plain LAN HTTP supports pairing and touch, but browser motion needs a secure page and permission. The browser selects Wheel from this new title/mode list. For tilt, tap **TAP FOR TILT**, allow motion and move the phone gently. After the first response, tap **CENTER** in their playing position. If tilt is unavailable, turn it off in MENU and drag the wheel.
+For tilt, use [trusted local HTTPS](../examples/local-common/README.md#motion-on-iphone), even on a LAN. Plain LAN HTTP supports pairing and touch, but browser motion needs a secure page and permission. The browser selects Wheel from this new title/mode list. For tilt, tap **TAP FOR TILT**, allow motion and move the phone gently. After the first response, tap **CENTER** in their playing position. If tilt is unavailable, turn it off in **MENU → Controls** and drag the wheel.
 
 RPM is normalized from 0 to 1; shift is a boolean prompt. The patch keeps the view's hint, modes, labels and layout. Updates coalesce at 20 Hz. Each LCD line must be printable ASCII and at most 20 characters. Send `{ lcd: null }` to restore the input bars. Keep a shift indicator on the game screen too, for other modes and older clients. For a local host with a shared race screen and phone tests, use [Wheel race](../examples/wheel-race/README.md).
 
@@ -109,9 +109,9 @@ RPM is normalized from 0 to 1; shift is a boolean prompt. The patch keeps the vi
 
 ![The flight controls in Sky Slalom: a throttle on the left, a horizon in the middle and round keys that say BOOST, STEADY, BRAKE and FIRE](images/flight-controls.webp)
 
-Read roll and pitch from the left axes. Right-stick-up or right trigger provides throttle. This example uses the Sky Slalom convention, with south firing and east braking. It clears controls during connection loss and exports telemetry sending separately from input.
+Read roll and pitch from the left axes. Right-stick-up or right trigger provides throttle. The left trigger brakes: on a phone that is the throttle lever pulled below zero. This example uses the Sky Slalom convention, with south firing and east braking. It clears controls during connection loss and exports telemetry sending separately from input.
 
-The example selects Flight on a new title/mode list. Players can choose Gamepad in MENU. Touch works over LAN HTTP. For tilt, use [trusted HTTPS](../examples/local-common/README.md#motion-on-iphone), tap **TAP FOR TILT**, allow motion and wait for the first response before tapping **LEVEL** in your comfortable hold. Turn tilt off in MENU for drag control. The [local Flight starter](../examples/flight/README.md) includes the complete server and phone test.
+The example selects Flight on a new title/mode list. Players can choose Gamepad in MENU. Touch works over LAN HTTP. For tilt, use [trusted HTTPS](../examples/local-common/README.md#motion-on-iphone), tap **TAP FOR TILT**, allow motion and wait for the first response before tapping **LEVEL** in your comfortable hold. Turn tilt off in **MENU → Controls** for drag control. The [local Flight starter](../examples/flight/README.md) includes the complete server and phone test.
 
 <!-- example: flight -->
 ```js
@@ -130,7 +130,7 @@ room.on('input', ({ playerId, input }) => {
   if (!planes.has(playerId)) return;
   planes.set(playerId, { roll: input.axes[0], pitch: input.axes[1],
     throttle: Math.max(0, -input.axes[3], input.buttons[7]),
-    fire: input.buttons[0] >= 0.5, brake: input.buttons[1] >= 0.5 });
+    fire: input.buttons[0] >= 0.5, brake: Math.max(input.buttons[1], input.buttons[6]) >= 0.5 });
 });
 room.on('leave', ({ playerId }) => planes.set(playerId, neutral()));
 room.on('removed', ({ playerId }) => planes.delete(playerId));

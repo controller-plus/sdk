@@ -6,8 +6,12 @@ import fs from "node:fs/promises";
 import {
   PART_IDS, SHOULDER_IDS, SECOND_IDS, FIRST_IDS, PART_NAMES, PART_SHORT, SHOULDER_NAMES, SHOULDER_SHORT, NAMED_PARTS, PART_HELP,
   normalizeParts, sameParts, namedLayout, partsOfLayout, partsControls, partsExtras, controlName, nearestLayout, partsView, partRows, partsFromRows,
-  partsLayout, partsFit, partScaleFloor, under, pairPart, sideParts, sideChoice, withSide, knowsTwoParts, needsTwoParts,
+  partsLayout, partsFit, partScaleFloor, under, pairPart, sideParts, sideChoice, withSide, knowsTwoParts, needsTwoParts, RUBBER,
 } from "../web/gamepad-parts.mjs";
+import { rubberButtons } from "../web/gamepad-parts-paint.mjs";
+import { isLight } from "../web/gamepad-paint.mjs";
+import { FINISHES, padTheme } from "../web/finish-catalogue.mjs";
+import { mixTheme, contrast } from "../web/look-mix.mjs";
 import {
   PILL_ANGLE, PLASTIC_CLEARANCE, BODY_MARGIN, padLayout, padTargets, dpadTargets, padCaptionBoxes, hitPad, screenFit, traceBody, traceShoulder, innerTrigger, dpadDirections,
 } from "../web/gamepad-layout.mjs";
@@ -176,7 +180,12 @@ test("default targets hold their rules for every combination on both bodies", ()
     for (const c of controls) assert.equal(c.part, parts[c.side], where + ": " + c.id + " names its side's part");
     const dpads = controls.filter(c => c.kind === "dpad");
     assert.deepEqual(dpads.map(c => c.sends), dpads.length === 2 ? ["dpad", sticks.length > 1 ? "dpad" : "stick.right"] : dpads.length ? ["dpad"] : [], where);
-    for (const c of buttons) { assert.ok(Number.isInteger(c.color) && c.color >= 0 && c.color <= 3, where); assert.ok(c.name === null || /^[!-~]{1,3}$/.test(c.name), where); }
+    for (const c of buttons) {
+      // The nine and the six's C and Z are dark rubber, every other button has one of the four colours.
+      const grid = sideParts(parts, c.side).find(id => id.startsWith("buttons-")), rubber = grid === "buttons-9" || grid === "buttons-6" && c.slot % 3 === 0;
+      assert.ok(Number.isInteger(c.color) && c.color >= 0 && c.color <= RUBBER && (c.color === RUBBER) === rubber, `${where}: ${c.id} is ${c.color}`);
+      assert.ok(c.name === null || /^[!-~]{1,3}$/.test(c.name), where);
+    }
     checked++;
   }
   assert.equal(checked, 486 + stacked.length * 2);
@@ -193,12 +202,23 @@ test("names: six reads A B C over X Y Z, nine reads 1 to 9, the rest show what t
   assert.deepEqual(names({ left: "buttons-4", right: "buttons-4", shoulders: "none" }), ["L", "R", "L2", "R2", "A", "B", "X", "Y"]);
   assert.deepEqual(names({ left: "buttons-4", right: "buttons-4", shoulders: "lr-triggers" }), ["L3", "R3", "", "", "A", "B", "X", "Y"]);
   assert.deepEqual(names({ left: "none", right: "buttons-6", shoulders: "lr", names: { "part.right.3": "RB" } })[2], "RB");
-  // The six's and the nine's default colours: every colour of the finish is used.
+  // The six's A, B, X and Y have the gamepad's own colours; C, Z and the nine numbers are dark rubber.
   const colors = part => partsControls({ left: "none", right: part, shoulders: "lr" }).map(c => c.color);
-  assert.deepEqual(colors("buttons-6"), [2, 1, 3, 3, 0, 1]);
-  assert.deepEqual(colors("buttons-9"), [0, 1, 2, 1, 2, 3, 2, 3, 0]);
+  assert.deepEqual(colors("buttons-6"), [1, 2, RUBBER, 0, 3, RUBBER]);
+  assert.deepEqual(colors("buttons-9"), Array(9).fill(RUBBER));
   assert.deepEqual(colors("buttons-4"), [2, 1, 3, 0], "bottom, right, left, top take their face button's colour");
   assert.equal(partsControls({ left: "none", right: "buttons-4", shoulders: "lr", colors: { "part.right.1": 0 } })[0].color, 0);
+});
+
+test("a dark rubber button's letter can be read in every finish, also where the D-pad is light", () => {
+  for (const id of FINISHES) {
+    const own = rubberButtons(padTheme(id));
+    assert.equal(own.buttons.length, 4);
+    assert.ok(contrast(own.labels[0], own.buttons[0]) >= 3, `${id}: ${own.labels[0]} on ${own.buttons[0]}`);
+    assert.equal(own.labels[0], isLight(own.buttons[0]) ? "#26232c" : "#f3efe6", `${id}: the ink every app uses there`);
+    const mixed = rubberButtons(mixTheme({ body: "cobalt", buttons: id, screen: "night", effect: "none" }));
+    assert.ok(contrast(mixed.labels[0], mixed.buttons[0]) >= 4.5, `mixed with ${id}: ${mixed.labels[0]} on ${mixed.buttons[0]}`);
+  }
 });
 
 test("fallback: the nearest built-in layout has every default target, and views carry the old fields", () => {

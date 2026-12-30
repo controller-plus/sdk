@@ -16,9 +16,9 @@ Open [the game and QR lobby](http://127.0.0.1:49701/). There is no graphics depe
 PUBLIC_ORIGIN=http://192.168.1.20:49701 node examples/wheel-race/server.mjs
 ```
 
-Open that LAN URL on the display and scan its QR with both phones. Choose **Wheel** in MENU. Hold the right GAS pedal, use the left pedal to brake, and drag the wheel to steer. Gamepad fallback uses the left stick and right trigger or bottom face button.
+Open that LAN URL on the display and scan its QR with both phones. Choose **Wheel** in MENU. Slide the right GAS pedal up: it stays where you leave it. The left pedal brakes, and dragging the wheel steers. Gamepad fallback uses the left stick and right trigger or bottom face button.
 
-For tilt, follow the [trusted local HTTPS setup](../local-common/README.md#motion-on-iphone). On the wheel itself, tap **TAP FOR TILT**, grant permission, gently move the phone to confirm the first reading, then tap **CENTER** while holding it straight. Turn tilt off in MENU to return to dragging. HTTP and denied motion permission both leave a complete touch-driving route.
+For tilt, follow the [trusted local HTTPS setup](../local-common/README.md#motion-on-iphone). On the wheel itself, tap **TAP FOR TILT**, grant permission, gently move the phone to confirm the first reading, then tap **CENTER** while holding it straight. Turn tilt off in **MENU → Controls** to return to dragging. HTTP and denied motion permission both leave a complete touch-driving route.
 
 ```sh
 node --test examples/wheel-race/test.mjs

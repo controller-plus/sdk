@@ -44,13 +44,15 @@ test('each MENU opens the numbered list, wraps, changes by touch, and returns to
     await p.evaluate("window.savedControllerNode=document.querySelector('#drawn canvas,#remote .remote-shell,#pad canvas,#surface')");
     if(captures&&entry==='deck')await p.screenshot(`${captures}/${shape}-deck-after.png`);
     await p.tap('options');await waitFor(()=>p.evaluate("document.getElementById('options').open"));await settle(p);
-    assert.match(await selected(p),/^1[ .]/);
+    // The first page: the ways out and in, the shape the cursor starts on, and four lists.
+    assert.match(await selected(p),/^3[ .]+mode/i);
     const words=await p.evaluate("Array.from(document.querySelectorAll('.menu-spoken button,.remote-menu-row')).map(e=>e.textContent)");
-    assert.ok(words.length>=8);assert.equal(words.filter(v=>/get pro/i.test(v)).length,1);
-    await key(p,'ArrowUp');assert.match(await selected(p),new RegExp('^'+words.length+'[ .]'));
+    assert.equal(words.length,7);assert.equal(words.filter(v=>/help and more/i.test(v)).length,1);
+    for(let i=0;i<3;i++)await key(p,'ArrowUp');assert.match(await selected(p),/^7[ .]/);
     await key(p,'ArrowDown');assert.match(await selected(p),/^1[ .]/);
+    for(let i=0;i<2;i++)await key(p,'ArrowDown');assert.match(await selected(p),/^3[ .]/);
     if(shape==='small' && entry==='classic') {
-      const point=await p.evaluate(`(async()=>{const {screenFit,padLayout}=await import('/sdk/web/gamepad-layout.mjs');const {consoleRows}=await import('/sdk/web/console-menu.mjs');const e=document.getElementById('console-pad'),b=e.getBoundingClientRect(),l=padLayout({console:true,screen:screenFit(e.clientWidth,e.clientHeight)}),g=consoleRows(l,Array.from({length:24},()=>({section:'PLAY'})),0);const row=g.items.find(i=>i.index===0);return [b.x+(g.g.x+g.g.w*.8)*l.screen.scale,b.y+(row.y+row.h/2)*l.screen.scale,b.x+(g.g.x+g.g.w*.2)*l.screen.scale]})()`);
+      const point=await p.evaluate(`(async()=>{const {screenFit,padLayout}=await import('/sdk/web/gamepad-layout.mjs');const {consoleRows}=await import('/sdk/web/console-menu.mjs');const e=document.getElementById('console-pad'),b=e.getBoundingClientRect(),l=padLayout({console:true,screen:screenFit(e.clientWidth,e.clientHeight)}),g=consoleRows(l,Array.from({length:7},()=>({})),2);const row=g.items.find(i=>i.index===2);return [b.x+(g.g.x+g.g.w*.8)*l.screen.scale,b.y+(row.y+row.h/2)*l.screen.scale,b.x+(g.g.x+g.g.w*.2)*l.screen.scale]})()`);
       const tap=async x=>{await p.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:point[1],id:991}]});await p.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await settle(p);};
       await tap(point[0]);assert.equal((await p.snapshot()).mode,'wheel');
       await tap(point[2]);assert.equal((await p.snapshot()).mode,'gamepad');

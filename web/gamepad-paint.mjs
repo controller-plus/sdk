@@ -91,8 +91,8 @@ function paintKeyWells(ctx, l, t) {
 
 export { bodyPath } from "./gamepad-layout.mjs";
 export const outlinePath = l => l.kind ? bodyOutlinePath(l) : roundRect(2,2,l.width-4,l.height-4,Math.max(4,l.screen.corner));
-function dpadPath(l) {
-  const [cx, cy] = l.dpad, a = l.arm, h = a * .355, k = h * .32, p = new Path2D();
+function crossPath([cx, cy], a) {
+  const h = a * .355, k = h * .32, p = new Path2D();
   const pts = [[-h,-a],[h,-a],[h,-h],[a,-h],[a,h],[h,h],[h,a],[-h,a],[-h,h],[-a,h],[-a,-h],[-h,-h]].map(([x,y]) => [cx+x,cy+y]);
   p.moveTo((pts[11][0]+pts[0][0])/2,(pts[11][1]+pts[0][1])/2);
   pts.forEach((c, i) => p.arcTo(...c, ...pts[(i+1)%12], [2,5,8,11].includes(i) ? k*.8 : k)); p.closePath(); return p;
@@ -177,6 +177,11 @@ export function paintShell(ctx, l, t, skin, decorate = null) {
   paintShellDetails(ctx, l, t);
 }
 
+/** The groove in the dish under two neighbouring face buttons of radius `r`. */
+export function paintGroove(ctx,a,b,r,t) {
+  const c=[(a[0]+b[0])/2,(a[1]+b[1])/2],length=Math.hypot(b[0]-a[0],b[1]-a[1])+r*2.5;
+  recess(ctx,pill(c,length,r*2.5,Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),shade(t.dish,-.12),Math.min(a[1],b[1])-r,r*2+Math.abs(a[1]-b[1]),.8);
+}
 export function paintShellDetails(ctx, l, t) {
   // A parts layout paints each element through this function, one at a time (gamepad-parts-paint.mjs).
   if (l.parts) return paintPartsShell(ctx, l, t);
@@ -184,10 +189,7 @@ export function paintShellDetails(ctx, l, t) {
   if(l.hasDpad)recess(ctx,circle(...l.dpad,l.recess),t.recess,l.dpad[1]-l.recess,l.recess*2);
   recess(ctx,circle(...l.face,l.dish),t.dish,l.face[1]-l.dish,l.dish*2);
   if (l.kind === "compact") for (const c of l.faces.filter(Boolean)) recess(ctx,circle(...c,l.faceRadius+12),shade(t.dish,-.12),c[1]-l.faceRadius-12,(l.faceRadius+12)*2,.8);
-  for(const [a,b] of l.kind === "compact" ? [] : l.twoButtons?[[l.faces[2],l.faces[1]]]:[[l.faces[3],l.faces[0]],[l.faces[2],l.faces[1]]]) {
-    const c=[(a[0]+b[0])/2,(a[1]+b[1])/2],length=Math.hypot(b[0]-a[0],b[1]-a[1])+l.faceRadius*2.5;
-    recess(ctx,pill(c,length,l.faceRadius*2.5,Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI),shade(t.dish,-.12),Math.min(a[1],b[1])-l.faceRadius,l.faceRadius*2+Math.abs(a[1]-b[1]),.8);
-  }
+  for(const [a,b] of l.kind === "compact" ? [] : l.twoButtons?[[l.faces[2],l.faces[1]]]:[[l.faces[3],l.faces[0]],[l.faces[2],l.faces[1]]])paintGroove(ctx,a,b,l.faceRadius,t);
   for(const c of [l.leftStick,l.rightStick].filter(Boolean))recess(ctx,circle(...c,l.well),shade(t.recess,-.1),c[1]-l.well,l.well*2,1.2);
   }
   if (l.partOnly) return;
@@ -237,6 +239,10 @@ export function paintShoulders(ctx,l,t,buttons,backing=null) {
     text(ctx,(left?"L":"R")+(trigger?"2":""),...shoulderLabel(l,left,trigger),shoulderLabelSize(l,left,trigger),shade(t.print,-.1),{deboss:true});ctx.restore();
   }
 }
+/** Whether a key is light, so that its print must be dark. The apps use the same rule. */
+export function isLight(hex) {
+  const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return (r*299+g*587+b*114)/1000>165;
+}
 // `seated`: the key sits in a well, so it casts a short contact shadow inside it instead of floating.
 function rubber(ctx,p,t,y,h,down,seated=false) {
   const base=shade(t.rubber,down?-.2:0);
@@ -252,29 +258,32 @@ export function paintHeld(ctx,p,width=4) {
   ctx.lineWidth=width*2;ctx.strokeStyle='#171326d9';ctx.stroke(p);
   ctx.lineWidth=width;ctx.strokeStyle='#fffffff2';ctx.stroke(p);ctx.restore();
 }
+/** The D-pad's cross, also on the wheel and the flight stick. `down(i)` says whether the button with
+ *  the standard index i (12 to 15) is held. */
+export function paintDpad(ctx,center,a,t,down,light=null) {
+  ctx.save();const p=crossPath(center,a),[x,y]=center;
+  const dx=(down(15)?3.5:0)-(down(14)?3.5:0),dy=(down(13)?3.5:0)-(down(12)?3.5:0);
+  // A pressed arm tilts into the recess: its shadow deepens on that side. The cross stays put
+  // (sliding it uncovered the recess's bright rim on the far side).
+  drop(ctx,p,dx||dy?6:8,6+dy*.6);
+  linear(ctx,p,[shade(t.dpad,.9),shade(t.dpad,.2),t.dpad],x,y-a,x,y+a);
+  inner(ctx,p,2.5,0,2.5,"#ffffff47");inner(ctx,p,5,0,-3,"#0009");
+  for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i))radial(ctx,p,["#0009","#0000"],x+Math.cos(rad(angle))*a,y+Math.sin(rad(angle))*a,a*.95);
+  if(!t.mixed && (t.buttonFX ?? t.fx) === "neon"){ctx.save();ctx.strokeStyle=t.accent;ctx.lineWidth=2.5;shadow(ctx,8,0,0,t.accent);ctx.stroke(p);ctx.restore();}
+  if(t.keyMetal)keyGlint(ctx,p,x,y,a,t.keyMetal,light);
+  const dimple=circle(x,y,a*.26);radial(ctx,dimple,[shade(t.dpad,-.4),shade(t.dpad,.35)],x,y-a*.06,a*.3);inner(ctx,dimple,3,0,2,"#0009");
+  for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i)){
+    ctx.save();ctx.clip(p);const arm=new Path2D();
+    arm.addPath(roundRect(0,-a*.355,a,a*.71,a*.1),new DOMMatrix().translate(x,y).rotate(angle));
+    paintHeld(ctx,arm,a*.09);ctx.restore();
+  }
+  for(const angle of [-90,90,180,0]){const a0=rad(angle),tx=x+Math.cos(a0)*a*.8,ty=y+Math.sin(a0)*a*.8,s=a*.11,arrow=new Path2D();arrow.moveTo(tx,ty);arrow.lineTo(tx-Math.cos(a0)*s*1.6+Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6+Math.sin(a0+Math.PI/2)*s);arrow.lineTo(tx-Math.cos(a0)*s*1.6-Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6-Math.sin(a0+Math.PI/2)*s);arrow.closePath();fill(ctx,arrow,"#0009");}if(t.dpadRim){ctx.strokeStyle=t.dpadRim;ctx.lineWidth=2;ctx.stroke(p);}ctx.restore();
+}
 export function paintControls(ctx,l,t,input,labels,menuDown=false,{hostMissing=false,disconnectDown=false,light=null}={}) {
   if (l.parts) return paintPartsControls(ctx, l, t, input, labels, menuDown, { hostMissing, disconnectDown });
   const down=i=>i===8&&hostMissing?disconnectDown:input.buttons[i]>.5;
   if (!l.centreOnly) {
-  if(l.hasDpad) {
-    ctx.save();const p=dpadPath(l),[x,y]=l.dpad,a=l.arm;
-    const dx=(down(15)?3.5:0)-(down(14)?3.5:0),dy=(down(13)?3.5:0)-(down(12)?3.5:0);
-    // A pressed arm tilts into the recess: its shadow deepens on that side. The cross stays put
-    // (sliding it uncovered the recess's bright rim on the far side).
-    drop(ctx,p,dx||dy?6:8,6+dy*.6);
-    linear(ctx,p,[shade(t.dpad,.9),shade(t.dpad,.2),t.dpad],x,y-a,x,y+a);
-    inner(ctx,p,2.5,0,2.5,"#ffffff47");inner(ctx,p,5,0,-3,"#0009");
-    for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i))radial(ctx,p,["#0009","#0000"],x+Math.cos(rad(angle))*a,y+Math.sin(rad(angle))*a,a*.95);
-    if(!t.mixed && (t.buttonFX ?? t.fx) === "neon"){ctx.save();ctx.strokeStyle=t.accent;ctx.lineWidth=2.5;shadow(ctx,8,0,0,t.accent);ctx.stroke(p);ctx.restore();}
-    if(t.keyMetal)keyGlint(ctx,p,x,y,a,t.keyMetal,light);
-    const dimple=circle(x,y,a*.26);radial(ctx,dimple,[shade(t.dpad,-.4),shade(t.dpad,.35)],x,y-a*.06,a*.3);inner(ctx,dimple,3,0,2,"#0009");
-    for(const [i,angle] of [[12,-90],[13,90],[14,180],[15,0]])if(down(i)){
-      ctx.save();ctx.clip(p);const arm=new Path2D();
-      arm.addPath(roundRect(0,-a*.355,a,a*.71,a*.1),new DOMMatrix().translate(x,y).rotate(angle));
-      paintHeld(ctx,arm,a*.09);ctx.restore();
-    }
-    for(const angle of [-90,90,180,0]){const a0=rad(angle),tx=x+Math.cos(a0)*a*.8,ty=y+Math.sin(a0)*a*.8,s=a*.11,arrow=new Path2D();arrow.moveTo(tx,ty);arrow.lineTo(tx-Math.cos(a0)*s*1.6+Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6+Math.sin(a0+Math.PI/2)*s);arrow.lineTo(tx-Math.cos(a0)*s*1.6-Math.cos(a0+Math.PI/2)*s,ty-Math.sin(a0)*s*1.6-Math.sin(a0+Math.PI/2)*s);arrow.closePath();fill(ctx,arrow,"#0009");}if(t.dpadRim){ctx.strokeStyle=t.dpadRim;ctx.lineWidth=2;ctx.stroke(p);}ctx.restore();
-  }
+  if(l.hasDpad)paintDpad(ctx,l.dpad,l.arm,t,down,light);
   l.faces.forEach((c,i)=>{
     if(!c)return;ctx.save();
     // A menu key (a check or a back arrow) is green or red with white ink in every finish; the

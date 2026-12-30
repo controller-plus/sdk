@@ -15,6 +15,7 @@ Keep one full input state per player and sample it from the game loop. Phone and
 - [Named actions and physical controllers](#named-actions-and-physical-controllers)
 - [Gamepad, wheel, flight and Remote](#gamepad-wheel-flight-and-remote)
 - [Choose the sticks, buttons and shoulders](#choose-the-sticks-buttons-and-shoulders)
+- [Volume buttons](#volume-buttons)
 - [Motion and custom events](#motion-and-custom-events)
 - [Errors and reconnects](#errors-and-reconnects)
 
@@ -115,9 +116,9 @@ Any gamepad view can add `captions`, for example `{ 'stick.left': 'Move', 'stick
 
 Change names, captions and colours whenever the game needs it, such as Jump turning into Open beside a door. The stick and buttons the player holds stay held. A view with other controls (another `layout`, `move`, set of buttons or `parts`) is a new controller, and everything on the old one is let go first.
 
-In MENU, Layout **Auto** follows the game, including compact requests. Full, Classic, Stick and 2 buttons keep the player's chosen layout. Mode remains the player's choice too; a compact request does not switch a wheel or flight controller into gamepad mode.
+In **MENU → Controls**, Layout **Auto** follows the game, including compact requests. Full, Classic, Stick and 2 buttons keep the player's chosen layout. Mode remains the player's choice too; a compact request does not switch a wheel or flight controller into gamepad mode.
 
-On the first QR or link join, the browser asks for a name before connecting. Play remembers it. Skip remembers “Player”. Change the name in MENU. A returning seat sees a welcome message after reload or reconnect.
+On the first QR or link join, the browser asks for a name before connecting. Play remembers it. Skip remembers “Player”. Change it under **MENU → Help and more → Your name**. A returning seat sees a welcome message after reload or reconnect.
 
 ![Spanish name prompt with Jugar and Omitir on the browser controller](images/name-es.png)
 
@@ -126,8 +127,8 @@ A Spanish browser shows **Jugar** and **Omitir**. Connection progress, reconnect
 
 | Mode | Normal input mapping |
 | --- | --- |
-| Wheel | Steering leftX; gas button 7; brake button 6; paddle/face actions retain positional button IDs. |
-| Flight | Roll leftX, pitch leftY (positive pushes down), throttle rightY (up is more throttle) and/or right trigger; south fire, east brake in the demo convention. |
+| Wheel | Steering leftX; gas button 7; brake button 6. The gas stays where the thumb leaves it, and reads 0 while the brake is held. With **MENU → Controls → Gas pedal** on **Returns** it goes back to 0 when the thumb lifts. The D-pad, the face buttons, L and R keep their button IDs. |
+| Flight | Roll leftX, pitch leftY (positive pushes down), throttle rightY (up is more throttle) and/or right trigger. The lever pulled below zero is the left trigger, a brake. The D-pad, the face buttons, L and R keep their button IDs; south fire, east brake in the demo convention. |
 | Gamepad | Normal sticks, D-pad, triggers and buttons. |
 | Remote | A/B as buttons 0/1, optional stick as leftX/leftY, pointer as rightX/rightY; CENTER also sends `remote-center`. |
 
@@ -182,6 +183,45 @@ On the browser controller, choose **Gamepad → Layout → Auto**. Set both `lef
 In Unity, give the same three names to the view builder: `ControllerPlusView.Gamepad("Graveyard", parts: ("stick", "stick", "lr"), completeControls: true)`. The [Unity guide](../integrations/unity/README.md#guns-wheels-keypads-and-private-screens) shows that one on a phone.
 
 Supply all four `faceLabels`. Each starts with a capital letter or digit and uses up to eight characters from A to Z, digits, spaces and hyphens. A controller that ignores `parts` can use the full pad requested by `completeControls`. Keep actions on standard positions for that case. The player can override Auto in MENU.
+
+## Volume buttons
+
+In the Android app, from version 1.32.0, the phone's volume buttons can press two buttons of the controller. Name the two in the view:
+
+```js
+room.view(playerId, {
+  kind: 'gamepad', completeControls: true,
+  faceLabels: { 'face.south': 'JUMP', 'face.east': 'DASH', 'face.west': 'HORN', 'face.north': 'MAP' },
+  volumeKeys: { up: 'face.north', down: 'face.west' },
+});
+```
+
+Volume up now opens the map and volume down sounds the horn. Your game reads buttons 3 and 2, held and released, exactly as from the screen. MAP and HORN stay on the screen and move along, so everybody can play without the volume buttons. The phone tells the player once: `VOL+ MAP` and `VOL- HORN`.
+
+Android reports a volume button about 0.15 seconds after the finger. Give it something that can wait, such as a map, a horn or a gear. Keep jumps and shots on the screen.
+
+Only the Android app does this. iPhones and browsers ignore the field, so you can send the same view to every phone.
+
+| View | What `up` and `down` can name |
+| --- | --- |
+| `gamepad` (Wheel and Flight too) and `remote` | `face.south`, `face.east`, `face.west`, `face.north`, `shoulder.left`, `shoulder.right`, `trigger.left`, `trigger.right`, `menu.select`, `menu.start` |
+| `surface` | The `id` of one of its keys, as in [custom controllers](custom-controllers.md#volume-buttons) |
+
+You can leave out `up` or `down`. A name that is not in the table is ignored, and the rest of the view works as usual.
+
+The player decides last. **MENU → Controls → Volume buttons** can keep them for the volume, or make them L and L2 in every game. In the menu and outside a game they always change the volume.
+
+If your game explains its controls, ask whether a player's phone has them:
+
+```js
+import { hasVolumeKeys } from '@controller-plus/sdk/relay-host';
+
+room.on('join', player => {
+  if (hasVolumeKeys(player)) showTip(player.playerId, 'Volume up opens your map.');
+});
+```
+
+`hasVolumeKeys` takes what `join` brings, an entry of `room.players` or `host.players`, or a record of `trackPlayers`. It is false for iPhones, browsers and gamepads at the computer, and wherever the connection does not say what the phone can do. Use it only for such tips: the player may have kept the buttons for the volume.
 
 ## Remote
 

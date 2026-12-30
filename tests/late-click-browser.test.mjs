@@ -83,7 +83,8 @@ test('MENU on a custom screen opens the list and presses none of its rows', brow
       await waitFor(async () => (await p.controls()).some(c => c.id === 'left'));
       await p.evaluate(slowPhone);
       const now = await tapAndWait(p, (await p.control('options')).center);
-      if (now.dialogs.join() !== 'options' || !now.row.startsWith('1. ') || now.camera) wrong.push([label(shape, 'remote'), now]);
+      // The menu starts on Mode. A click on a row would have selected that row or changed the mode.
+      if (now.dialogs.join() !== 'options' || now.row !== '3. Mode, Remote' || now.mode !== 'remote' || now.camera) wrong.push([label(shape, 'remote'), now]);
       assert.deepEqual(p.errors(), []);
       await p.close();
     }

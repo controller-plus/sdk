@@ -22,7 +22,7 @@ This local host is for same-computer development and automated browser tests. It
 
 [Play Plane Demo](https://controller.plus/play#game=plane-demo)
 
-The phone switches to **Flight**. Tap **TAP FOR TILT** to enable motion. Tilt sideways to turn; pull the top of the phone toward you to climb, push it away to dive. The plane levels itself when you hold the phone still. Tilt all the way to one side and hold it to roll; pull all the way back and hold it to loop. The game names each loop and roll. The throttle lever sets the speed.
+The phone switches to **Flight**. Tap **TAP FOR TILT** to enable motion. Tilt sideways to turn; pull the top of the phone toward you to climb, push it away to dive. The plane levels itself when you hold the phone still. Tilt all the way to one side and hold it to roll; pull all the way back and hold it to loop. The game names each loop and roll. The throttle lever sets the speed and stays where you leave it. Pull it below zero to brake; it goes back to zero when you let go.
 
 The first ring waits in a bank of cloud straight ahead and is passed within about four seconds even with no input. After that a new ring always waits a few hundred metres on, following the river valley loosely. A ring you are already heading for draws the plane in; a missed ring gives way to a fresh one just ahead, and the TV says so. Each ring adds a burst of speed; a streak raises the chime.
 
@@ -34,7 +34,7 @@ The plane is assisted, so clumsy hands still fly well. It pulls up on its own be
 | --- | --- |
 | FIRE | Launches a firework above the nose. It bursts into sparks a second later, with a firm rumble kick at launch. |
 | BOOST | Full power and more while held. Releasing it returns to the lever setting. |
-| BRAKE | Slows the plane while held. |
+| BRAKE | Slows the plane while held, like the lever below zero. |
 | STEADY | Levels the wings and nose while held, from any attitude. |
 | Small LEVEL key beside START | Centres tilt for the way you are holding the phone. |
 | SELECT / START | Changes the camera / pauses. |
@@ -51,7 +51,7 @@ The TV keeps its words to one line at a time: the controller's state when it nee
 
 [Play Car Demo](https://controller.plus/play#game=car-demo)
 
-The phone switches to **Wheel**. Tap **TAP FOR TILT**, then tilt the phone to steer; dragging the wheel also works with motion off. Hold the phone comfortably and tap **CENTER** to make that hold straight ahead. Hold **GAS** to drive: a boost pad and then a jump ramp are straight ahead, both within the first ten seconds.
+The phone switches to **Wheel**. Tap **TAP FOR TILT**, then tilt the phone to steer; dragging the wheel also works with motion off. Hold the phone comfortably and tap **CENTER** to make that hold straight ahead. Slide **GAS** up to drive. It stays where your thumb leaves it, so slide it down to slow. A boost pad and then a jump ramp are straight ahead, both within the first ten seconds.
 
 | Phone key | What it does |
 | --- | --- |

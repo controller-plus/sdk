@@ -34,13 +34,13 @@ type RootExports=Expect<Equal<keyof typeof sdk,
  |'validateEvent'|'validateFeedback'|'validateHello'|'validateInstruments'|'validatePlayerLabel'|'validatePlayerColor'|'validatePattern'|'validateRequires'
  |'AIM_TARGETS'|'AIM_CORNERS'|'remoteAim'|'aimAxis'|'aimBarrel'|'aimMap'|'aimPoint'|'aimCentre'|'steadyAim'
  |'remoteCentre'|'RemoteMotion'|'createRemotePlayer'|'createRemoteHand'|'updateRemoteHand'|'centerRemoteHand'|'remotePointer'|'remoteAngles'|'remoteSwing'|'browserOrientation'|'browserMotion'|'multiplyQuaternion'|'rotateVector'|'validateNotice'|'validateRemoteView'|'validateRemoteEvent'
- |'webRTCTransport'|'websocketTransport'|'trackPlayers'|'FEATURES'|'negotiateFeatures'|'validateInputAt'|'validateMotionState'|'validateViewId'|'validateViewResult'|'CONNECTION_ROUTES'|'validateConnectionReport'>>;
+ |'webRTCTransport'|'websocketTransport'|'trackPlayers'|'hasVolumeKeys'|'FEATURES'|'negotiateFeatures'|'validateInputAt'|'validateMotionState'|'validateViewId'|'validateViewResult'|'CONNECTION_ROUTES'|'validateConnectionReport'>>;
 type ControlsExports=Expect<Equal<keyof typeof controls,'AXES'|'BUTTONS'|'CLASSIC_LABELS'|'NEUTRAL'|'STANDARD_LABELS'|'clamp'|'controlValue'|'deadzone'|'physicalStick'|'fromGamepad'|'movement'|'quantize'>>;
 type ProtocolExports=Expect<Equal<keyof typeof protocol,'APP_PLATFORMS'|'CONTROL_INPUT_LIMITS'|'MAX_FRAME_BYTES'|'NETWORKS'|'ProtocolError'|'SDK_VERSION'|'VERSION'|'applyInput'|'compareVersions'|'joinURL'|'manifest'|'parseFrame'|'parseJoinURL'|'parseVersion'|'playerName'|'updateNeeded'|'validateEvent'|'validateHello'|'validateInstruments'|'validatePlayerLabel'|'validatePlayerColor'|'validateRequires'|'FEATURES'|'negotiateFeatures'|'validateInputAt'|'validateMotionState'|'validateViewId'|'validateViewResult'|'validateNotice'|'validateRemoteView'|'validateRemoteEvent'|'CONNECTION_ROUTES'|'validateConnectionReport'>>;
 type ActionExports=Expect<Equal<keyof typeof actions,'ControllerManager'|'DEFAULT_BINDINGS'|'evaluateActions'|'validateBindings'>>;
 type ConnectionExports=Expect<Equal<keyof typeof connection,'TransportRegistry'|'validateConnectionManifest'|'webRTCTransport'|'websocketTransport'>>;
 type GameExports=Expect<Equal<keyof typeof games,'GAMES'|'GAME_LIST'|'createGame'|'restoreGame'>>;
-type RelayExports=Expect<Equal<keyof typeof relay,'BUTTONS'|'DEFAULT_RELAY'|'NEUTRAL'|'RelayRoom'|'createRoom'|'movement'|'trackPlayers'|'remotePointer'|'remoteAngles'|'remoteSwing'|'createRemotePlayer'>>;
+type RelayExports=Expect<Equal<keyof typeof relay,'BUTTONS'|'DEFAULT_RELAY'|'NEUTRAL'|'RelayRoom'|'createRoom'|'movement'|'trackPlayers'|'hasVolumeKeys'|'remotePointer'|'remoteAngles'|'remoteSwing'|'createRemotePlayer'>>;
 
 const pad = controls.fromGamepad({ axes: [0.5], buttons: [{ value: 1 }] });
 const rootPad = sdk.fromGamepad({ axes: [0.5], buttons: [{ value: 1 }] });

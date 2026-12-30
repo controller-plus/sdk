@@ -333,7 +333,7 @@ export function step(g, inputs, dt) {
   const fire = edge(0);
   p.boosting = buttons[3] > .5;
   p.throttle = p.boosting ? 1 : p.input.throttle;
-  p.brake = Math.max(buttons[1], pad ? buttons[6] : 0);
+  p.brake = Math.max(buttons[1], buttons[6]);
   if (p.boosting) p.tip.done.boost = true;
   p.contact = null;
   const seed = s.seed;

@@ -38,7 +38,10 @@ export function step(g, inputs, dt) {
   if (edge(8)) p.camera = (p.camera + 1) % 2;
   if (edge(3)) backOnRoad(g);
   p.shake = approach(p.shake, 0, 6, dt); p.contact = null;
-  const ctl = {x: p.input.x, gas: Math.max(buttons[7], buttons[12]), brake: Math.max(buttons[6], buttons[1], buttons[13]),
+  // A Wheel's gas stays where the thumb left it. Its brake pedal takes the gas away; so does the BRAKE key here,
+  // or the car would stop under it and never back up.
+  const brakeKey = Math.max(buttons[1], buttons[13]) > .5;
+  const ctl = {x: p.input.x, gas: brakeKey ? 0 : Math.max(buttons[7], buttons[12]), brake: Math.max(buttons[6], buttons[1], buttons[13]),
     boost: buttons[0] > .5, drift: buttons[2] > .5, gearUp: edge(5), gearDown: edge(4)};
   for (let left = dt; left > 1e-8;) {
     const h = Math.min(left, 1 / 120); left -= h;

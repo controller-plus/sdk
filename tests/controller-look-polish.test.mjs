@@ -13,6 +13,9 @@ const overlap=([a,b,c,d],[x,y,w,h])=>a<x+w-1e-6&&x<a+c-1e-6&&b<y+h-1e-6&&y<b+d-1
 const roster=[{id:'p1',name:'Ada'},{id:'p2',name:'Ben'}],drawing=ink.create(roster,7),heist=vault.create(roster,7);
 const views=[...roster.map(p=>ink.view(drawing,p.id)),vault.view(heist,'p1'),desktopSurface({title:'Your computer'}),desktopSurface({textInput:false})];
 
+// The widest and the tallest a key of each shape may be, width and height as a ratio (29 Dec 2026).
+// The one key that matters fills its tray. Every other key keeps the proportions of a real one.
+const shapeOf=(node,count)=>({round:[1,1],screen:[1.75,1.25],paddle:[3.5,2.8],tile:count===1?[Infinity,1.8]:[3.6,1]}[node.shape]||[1.9,1]);
 test('R1/R2: adaptive surface parts and key artwork fit phones, tablets and safe areas',()=>{
   for(const [w,h] of sizes)for(const insets of [{},{left:24,right:38,bottom:21}])for(const view of views){
     const fit=surfaceFit(w,h,insets),desc=normalizeSurface(view.surface),layout=layoutSurface(desc,fit),id=`${desc.id} ${w}x${h}`;
@@ -27,8 +30,8 @@ test('R1/R2: adaptive surface parts and key artwork fit phones, tablets and safe
         for(const key of grid){
           assert.ok(inside(key.rect,part.rect),id+': key in tray');
           assert.ok(Math.min(key.rect[2],key.rect[3])>=24,id+': usable key');
-          const ratio=Math.max(key.rect[2],key.rect[3])/Math.min(key.rect[2],key.rect[3]);
-          assert.ok(ratio<=2.8+1e-6,id+': physical key proportions');
+          const [widest,tallest]=shapeOf(part.node,grid.length);
+          assert.ok(key.rect[2]<=key.rect[3]*widest+1e-6&&key.rect[3]<=key.rect[2]*tallest+1e-6,`${id}: physical key proportions (${part.node.shape} ${key.rect.slice(2).map(Math.round)})`);
         }
         for(let i=0;i<grid.length;i++)for(const other of grid.slice(i+1))assert.ok(!overlap(grid[i].rect,other.rect),id+': separate keys');
       }

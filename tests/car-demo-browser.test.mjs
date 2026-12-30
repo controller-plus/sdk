@@ -97,8 +97,9 @@ test('Car Demo first play: Wheel mode turns tilt on, centres, and GAS alone brin
       await press('menu.select', 8, .1); assert.equal(p().camera, 1);
       app.advance(.5); await page.evaluate('demo.frame()'); await shot(page, 'car-5-hood-view-tv');
       await press('menu.select', 8, .1); assert.equal(p().camera, 0);
-      // Lift GAS first: a held pedal drives the car on again the moment it is back on the road.
-      await phone.release('trigger.right'); await waitFor(() => read()?.buttons[7] < .1);
+      // Slide GAS down first: it stays where the thumb leaves it, and drives the car on again the
+      // moment it is back on the road.
+      await phone.slide('trigger.right', 0); await phone.release('trigger.right'); await waitFor(() => read()?.buttons[7] < .1);
       await press('face.north', 3, .05);
       assert.ok(Math.abs(roadU(p().x, p().z)) <= ROAD.lane + 1e-6 && p().speed === 0, `RESET puts the car on the road (${JSON.stringify({u: roadU(p().x, p().z), lane: ROAD.lane, speed: p().speed, gas: read()?.buttons[7], brake: read()?.buttons[6], airborne: p().airborne})})`);
       assert.equal(p().gear, 1, 'stopped, the box is in first');

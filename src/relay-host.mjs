@@ -41,7 +41,7 @@ import { InstrumentUpdates, mergeInstruments, privateView } from "./instruments.
 import { RetryQueue } from "./output.mjs";
 // Re-exported so a game needs one import: movement(input) -> [x, y] from the stick and D-pad.
 export { movement, BUTTONS, NEUTRAL } from "./controls.mjs";
-export { trackPlayers } from "./players.mjs";
+export { trackPlayers, hasVolumeKeys } from "./players.mjs";
 export { remotePointer, remoteAngles, remoteSwing, createRemotePlayer } from "./remote.mjs";
 
 export const DEFAULT_RELAY = "https://controller.plus";
@@ -522,6 +522,8 @@ export class RelayRoom {
     const network = p.connection?.network ?? p.network ?? report.network ?? "unknown";
     const reservedUntil = p.connected ? null : Number.isSafeInteger(p.reservedUntil) ? p.reservedUntil : known?.reservedUntil ?? null;
     const next = { id: p.id, name: p.name, connected: p.connected, link: p.link, source: "phone", app: p.app ?? null, motionRevision: motionRevision(p.motionRevision), network, reservedUntil,
+      // What the phone can do, where the relay passes it on.
+      capabilities: Array.isArray(p.capabilities) ? p.capabilities.filter(c => typeof c === "string").slice(0, 32) : [],
       connection: playerConnection(p.connected, { ...report, network }),
       route: resumed ? "relay" : known?.route || "relay", roundTripMs: resumed ? null : known?.roundTripMs ?? null, features: new Set(negotiateFeatures(p.features)) };
     // Metadata updates keep the same lifetime; reconnect retires the old one.
@@ -540,7 +542,7 @@ export class RelayRoom {
     if (!this.#present(p.id, player)) return;
     this.connectionUpdates.update(p.id, player.connection, !known || resumed || p.connected !== wasConnected || oldState !== player.connection.state);
     if (!this.#present(p.id, player)) return;
-    if (p.connected && !wasConnected) this.#emit("join", { playerId: p.id, name: p.name, source: "phone", app: p.app ?? null, network: p.network ?? "unknown", resumed: !!known });
+    if (p.connected && !wasConnected) this.#emit("join", { playerId: p.id, name: p.name, source: "phone", app: p.app ?? null, capabilities: [...player.capabilities], network: p.network ?? "unknown", resumed: !!known });
     if (!this.#present(p.id, player)) return;
     if (!p.connected && wasConnected) {
       this.#dropLink(p.id, false);

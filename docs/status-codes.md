@@ -4,7 +4,7 @@ A short code identifies what happened. The controller also explains what to do. 
 
 ## Connection details
 
-Open **MENU → Connection details**, tap the Remote’s main LCD, or use the Details key beside a notice. The browser keeps the last 100 steps in memory, with UTC timestamps and elapsed milliseconds since the page opened. It records connection attempts, joining, routes, failures, notices and motion availability. Reloading clears the log. Input, join links, tokens, pairing keys, install IDs and player rosters are not logged. Addresses are omitted from exported reports.
+Open **MENU → Help and more → Connection details**, tap the Remote’s main LCD, or use the Details key beside a notice. The browser keeps the last 100 steps in memory, with UTC timestamps and elapsed milliseconds since the page opened. It records connection attempts, joining, routes, failures, notices and motion availability. Reloading clears the log. Input, join links, tokens, pairing keys, install IDs and player rosters are not logged. Addresses are omitted from exported reports.
 
 Connection history, help, the settings guide and reports appear on a framed LCD inside a gray controller shell. Physical up/down keys scroll the glass. Remote uses two LCDs: status/game and motion. Its status LCD shows short notices; MENU holds longer notices and connection details.
 
@@ -134,6 +134,6 @@ Or assign `window.controllerPlusOptions = { supportEmail: 'help@example.com' }`.
 
 The report excludes join links, room and resume tokens, pairing secrets, install IDs and other players' names known from the roster. Generated logs use safe connection steps rather than raw server errors. Additional redaction removes URLs, addresses and long identifiers from game-supplied text. No report is uploaded. A browser cannot reliably tell whether a mail app is configured, so Copy report is always offered beside the email link. If clipboard access fails, a selectable report appears for manual copying. **Save picture** optionally saves a PNG of the Remote, gamepad, wheel or flight controller. It captures only the controller, including its visible LCD text; it does not request camera or screen-recording access, capture the report or pairing page, or upload anything. Attach the saved picture in your mail app. If the browser cannot create it, take a screenshot instead. Private game surfaces do not offer this key. Nothing is captured automatically.
 
-**MENU → Contact & desktop app** opens computer setup instructions and the configured support address, when supplied. Its Downloads key opens [Downloads](https://controller.plus/downloads) in a new tab. With no support address, help and connection history still work; report and email actions stay hidden.
+**MENU → Help and more → Contact & desktop app** opens computer setup instructions and the configured support address, when supplied. Its Downloads key opens [Downloads](https://controller.plus/downloads) in a new tab. With no support address, help and connection history still work; report and email actions stay hidden.
 
 [All start pages](index.md) · [Search developer docs](search.md) · [Ship a game](shipping.md)

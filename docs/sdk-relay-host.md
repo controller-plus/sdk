@@ -93,6 +93,8 @@ Phone entries also have `features`, a Set of names agreed with the relay, and op
 
 All entries also expose read-only `lifecycle`, `connection: { state, route, network, pingMs }` and `reservedUntil`. Connection routes use the shared `local`/`peer`/`turn`/`relay`/`developer`/`unknown` names. Ping starts at `null`. An older relay may not supply an exact reservation deadline (`null`). See [Connection quality and reconnects](connection-quality.md).
 
+Phone entries have `capabilities` too: what the phone said it can do when it joined, or an empty list where the relay does not pass it on. `hasVolumeKeys(player)`, exported from here and from the package root, reads it and tells whether your game can use the phone's [volume buttons](input-api.md#volume-buttons).
+
 ### Show the QR on a canvas
 
 ![A game waiting for two players with a QR on the shared screen](images/duel-join.png)
@@ -161,6 +163,7 @@ for (const p of players.values()) { const [x, y] = movement(p.input); p.x += x; 
 | `id`, `name`, `source` | The seat, the player's name, `phone` or `gamepad`. |
 | `connected` | False when the phone is away or the host requests removal. Keep the record until `removed` confirms that the seat is gone. |
 | `input` | The newest input; neutral whenever the phone is away or the page has lost the relay. |
+| `capabilities` | What the phone said it can do when it joined, for example `input.touch`. `hasVolumeKeys(record)` tells whether your game can use its [volume buttons](input-api.md#volume-buttons). |
 | `network`, `route` | As in [connection quality](connection-quality.md): `wifi`, `cellular`…; `local`, `peer`, `turn`, `relay`. |
 | your fields | Whatever `create(player)` returned for the new seat. They stay through every return. |
 | `players.online` | False while a room's page has lost its own connection to the relay; a ControllerHost is always online. |
@@ -173,7 +176,7 @@ for (const p of players.values()) { const [x, y] = movement(p.input); p.x += x; 
 
 | Event | Exact callback payload |
 | --- | --- |
-| `join` | Phone: `{ playerId, name, source: 'phone', app, network, resumed }`. Local pad: `{ playerId, name, source: 'gamepad', resumed? }`. Fires again with `resumed: true` when a phone or local pad returns to its kept seat. |
+| `join` | Phone: `{ playerId, name, source: 'phone', app, capabilities, network, resumed }`. Local pad: `{ playerId, name, source: 'gamepad', resumed? }`. Fires again with `resumed: true` when a phone or local pad returns to its kept seat. |
 | `leave` | `{ playerId, name }`. Input ended, including removal of a connected player. Preserve progress until `removed`. |
 | `disconnect` | `{ playerId, name, reservedUntil }`. Reserved absence; pause this player. An older relay can leave the deadline null. |
 | `player-connection` | `{ playerId, connection }`. Changed per-player state, route, network and ping; seat changes are immediate. |

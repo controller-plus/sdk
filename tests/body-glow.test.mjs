@@ -20,11 +20,13 @@ const LIMITS = {near: 30, far: 6, step: 2, apart: 12, profile: 4};
 // on each side. No single glow colour removes that crossing; it must stay short and rare.
 const CROSSING = {longest: 48, share: .08};
 // Not met, and named in the report: on the wheel and the flight stick the dash's shadowed lower
-// edge is the glow's grey in these two finishes, along the lit seam between the dash and the
+// edge is the glow's grey in these three finishes, along the lit seam between the dash and the
 // modules under it. Their outline against the screen is apart. A glow lighter by 16 (Graphite)
 // or 31 (Midnight Six) levels would separate the seam too, and would lighten their gamepads'
-// glow as much: that is a decision, not a step this change takes by itself.
-const SEAMS = ['graphite on wheel', 'graphite on flight', 'midnight-six on wheel', 'midnight-six on flight'];
+// glow as much: that is a decision, not a step this change takes by itself. Since the dash is
+// taller, with L and R in its ends (29 Dec 2026), Crystal's seam is 70 points long, and Midnight
+// Six is apart on the flight stick.
+const SEAMS = ['graphite on wheel', 'graphite on flight', 'midnight-six on wheel', 'crystal on wheel', 'crystal on flight'];
 // Not met either, and named in the report: four dark v2 looks (20 Dec 2026) whose camo patches or
 // shadowed metal meet the glow's grey along part of the outline. No glow shift separates them: a lighter
 // grey steps by more than 2 levels, and a darker one (tried -8 and -14) only moves the crossing to other

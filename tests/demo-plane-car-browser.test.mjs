@@ -86,7 +86,10 @@ test('Plane and Car: real browser phones tilt, centre, drive, brake and receive 
           const speed=p.speed;await button(app,phone,'face.east',1,1);assert.ok(p.speed<speed);
         } else {
           await phone.slide('trigger.right',.9);await waitFor(()=>read(app,seat.playerId)?.buttons[7]>.8);app.advance(3);
-          assert.ok(p.speed>20&&p.yaw<start.yaw-.4);await phone.release('trigger.right');await waitFor(()=>read(app,seat.playerId)?.buttons[7]===0);
+          assert.ok(p.speed>20&&p.yaw<start.yaw-.4);
+          // The gas stays where the thumb leaves it: sliding it down slows the car.
+          await phone.release('trigger.right');await new Promise(r=>setTimeout(r,150));assert.ok(read(app,seat.playerId).buttons[7]>.8,'the gas stays');
+          await phone.slide('trigger.right',0);await phone.release('trigger.right');await waitFor(()=>read(app,seat.playerId)?.buttons[7]===0);
           await phone.slide('trigger.left',1);await waitFor(()=>read(app,seat.playerId)?.buttons[6]>.9);app.advance(1);assert.ok(p.speed<.2);
           await phone.release('trigger.left');await waitFor(()=>read(app,seat.playerId)?.buttons[6]===0);app.advance(.1);
           await button(app,phone,'shoulder.right',5);assert.equal(p.gear,3);

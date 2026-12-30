@@ -1,26 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {surfaceLayout,wheelFit,wheelPaddles,dashTargets,gamepadInstruments,wheelLights,traceDash,tracePod} from '../web/surface-layout.mjs';
+import {surfaceLayout,dashTargets,endTargets,gamepadInstruments,wheelLights,traceDash,tracePod} from '../web/surface-layout.mjs';
 
 import {samplePath,inside,edgeDistance,circlePoints,rectPoints,boundedScreens,boundedInsets,screenInsets} from './layout-geometry.mjs';
 import {fitWrappedText} from '../web/surface-layout.mjs';
 import {applySurfacePatch} from '../web/surface-patch.mjs';
+import {mapSafeArea} from '../web/safe-area.mjs';
 
-test('QA-03: gear targets follow the drawn paddle tips throughout steering and stay finger-sized',()=>{
- for(const [w,h] of boundedScreens)for(const insets of boundedInsets){
-  const L=surfaceLayout(w,h,insets,'wheel');
-  for(let steer=-1;steer<=1;steer+=.1)for(const [i,p]of wheelPaddles(L,steer).entries()){
-   assert.equal(p.id,i?'shoulder.right':'shoulder.left');assert.ok(2*p.r*L.scale>=44);
-   // Sample the actual 18-unit rounded cap from paintWheelRim, including its
-   // outermost tip, then turn that artwork by the current steering angle.
-   const angle=([196,-16][i]+steer*45)*Math.PI/180;
-   const tip=[L.cx+Math.cos(angle)*(L.R+20),L.cy+Math.sin(angle)*(L.R+20)];
-   for(let a=0;a<Math.PI*2;a+=.1){
-    const x=tip[0]+18*Math.cos(a),y=tip[1]+18*Math.sin(a);
-    assert.ok(Math.hypot(x-p.center[0],y-p.center[1])<=p.r+1e-6,'the visible cap is tappable');
-   }
+const layouts=[['wheel',{gasStays:true}],['wheel',{gasStays:false}],['flight',{}]];
+// The closed iPhone Duo, also with a browser's bar: 84 px free beside its round camera, 47 at the other side.
+const duo=[[678,466],[678,400]],duoInsets=[{left:84,right:47,bottom:21},{left:47,right:84,bottom:21}].map(insets=>mapSafeArea(insets));
+test('L and R: the whole key is tappable, reaches the corner of the screen and stays finger-sized',()=>{
+ for(const [w,h] of boundedScreens)for(const insets of boundedInsets)for(const [mode,options]of layouts){
+  const L=surfaceLayout(w,h,insets,mode,options),ends=endTargets(L),dash=Object.values(dashTargets(L));
+  assert.deepEqual(ends.map(e=>e.id),['shoulder.left','shoulder.right']);
+  for(const [i,end]of ends.entries()){
+   const key=L.ends[i];
+   assert.ok(end.w*L.scale>=44&&end.h*L.scale>=44);
+   for(const [x,y]of rectPoints(key,16))assert.ok(x>=end.x&&x<=end.x+end.w&&y>=end.y&&y<=end.y+end.h,'the visible key is tappable');
+   // The index finger comes over the corner of the phone.
+   assert.ok(end.y===0&&(i?Math.abs(end.x+end.w-L.W)<1e-9:end.x===0));
+   for(const other of dash)assert.ok(end.x+end.w<=other.x+1e-7||other.x+other.w<=end.x+1e-7,`L and R keep clear of MENU and CENTER at ${w}x${h}`);
   }
  }
+});
+
+test('the safe area turns with the page, and a camera never takes more than 70 px at a side',()=>{
+  const phone={top:59,right:0,bottom:34,left:0},closedDuo={top:84,right:0,bottom:47,left:21};
+  assert.deepEqual([0,90,-90].map(turn=>mapSafeArea(phone,turn)),[{left:0,right:0,bottom:34},{left:59,right:34,bottom:0},{left:34,right:59,bottom:0}]);
+  assert.deepEqual([90,-90].map(turn=>mapSafeArea(closedDuo,turn)),[{left:70,right:47,bottom:21},{left:47,right:70,bottom:0}]);
+  assert.deepEqual(mapSafeArea({left:84,right:47,bottom:21}),{left:70,right:47,bottom:21});
 });
 
 test('surface patches validate atomically, clear fields and retain node identity',()=>{
@@ -58,8 +67,8 @@ test('LCDs wrap long names without losing graphemes or splitting ordinary words'
   }
 });
 
-for(const [width,height]of boundedScreens)for(const insets of screenInsets([width,height]))for(const mode of ['wheel','flight'])test(`${mode} bounded modules and controls ${width}x${height}, safe ${!!insets.left}`,()=>{
-  const L=surfaceLayout(width,height,insets,mode),b=L.bounds;
+for(const [width,height]of [...boundedScreens,...duo])for(const insets of width===678?duoInsets:screenInsets([width,height]))for(const [mode,options]of layouts)test(`${mode} bounded modules and controls ${width}x${height}, safe ${!!insets.left}${options.gasStays===false?', gas springs back':''}`,()=>{
+  const L=surfaceLayout(width,height,insets,mode,options),b=L.bounds;
   assert.ok(Math.abs(L.W*L.scale-width)<1e-8&&Math.abs(L.H*L.scale-height)<1e-8);
   const dash=samplePath(p=>traceDash(L,p)),pods=L.pods.map((_,i)=>samplePath(p=>tracePod(L,i,p))),modules=[dash,...pods];
   if(mode==='flight')modules.push(rectPoints(L.plate,34));
@@ -70,30 +79,50 @@ for(const [width,height]of boundedScreens)for(const insets of screenInsets([widt
     for(const point of rectPoints({x:r.center[0]-26,y:r.center[1]+24,w:52,h:14}))assert.ok(inside(dash,point),`${name} label on dash`);
   }
   for(const [,x,y,r]of L.keys)for(const point of circlePoints([x,y],r+6))assert.ok(pods.some(p=>inside(p,point)),`key on console at ${point}`);
+  for(const r of L.ends)for(const point of rectPoints({x:r.x-4,y:r.y-4,w:r.w+8,h:r.h+8},20))assert.ok(inside(dash,point),`L and R lie on the dash at ${point}`);
   const onPod=(index,points,name,clearance=5.9)=>{for(const point of points){assert.ok(inside(pods[index],point),`${name} outside console at ${point}`);assert.ok(edgeDistance(pods[index],point)>=clearance,`${name} edge clearance at ${point}`);}};
+  const well=r=>rectPoints({x:r.x-8,y:r.y-8,w:r.w+16,h:r.h+16},25),overlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+  const field=c=>({x:c.center[0]-c.r,y:c.center[1]-c.r,w:c.r*2,h:c.r*2});
+  // Whatever is printed there, also at its full width, stays clear of the console's round corner.
+  const printed=(label,i)=>onPod(i,rectPoints({x:label.x-label.maxWidth/2,y:label.y-5,w:label.maxWidth,h:10}),'printed name',2.9);
+  assert.ok(L.cross.arm<L.cross.r,'the D-pad lies inside its dish');
   if(mode==='wheel'){
-    assert.deepEqual([L.brake.w,L.brake.h,L.gas.w,L.gas.h],[106,254,106,266]);
+    assert.deepEqual([L.brake.w,L.brake.h,L.gas.w,L.gas.h],[76,243,76,243]);
+    assert.equal(L.gasStays,options.gasStays);
+    // The gas stays: the D-pad lies under the left thumb and the four buttons under the right one,
+    // which is free. A pedal keeps that thumb busy, so the buttons lie under the left one.
+    const buttons=options.gasStays?1:0;
+    onPod(1-buttons,circlePoints(L.cross.center,L.cross.r),'D-pad dish');onPod(buttons,circlePoints([L.dish.x+L.dish.radius,L.dish.y+L.dish.radius],L.dish.radius),'button dish');
+    for(const [,x,y,r]of L.keys)assert.ok(Math.hypot(x-L.dish.x-L.dish.radius,y-L.dish.y-L.dish.radius)+r<=L.dish.radius,'the four buttons lie inside their dish');
     for(const [i,r]of [L.brake,L.gas].entries()){
-      onPod(i,rectPoints({x:r.x-12,y:r.y-12,w:r.w+24,h:r.h+24},30),'pedal recess');
+      onPod(i,well(r),'pedal recess');
       const label=L.pedalLabels[i];
-      onPod(i,rectPoints({x:label.x-(i?24:35),y:label.y-7,w:i?48:70,h:14}),'pedal label');
-      assert.ok(label.y-7-(r.y+r.h+12)>=6,'label clears the pedal recess');
+      printed(label,i);
+      assert.ok(label.y-7-(r.y+r.h+8)>=6,'label clears the pedal recess');
       assert.ok(label.spacing>=1.2,'printed labels have tracking');
-      const keys=L.keys.filter(k=>(k[1]<L.cx)===(i===0)),top=Math.min(...keys.map(k=>k[2])),bottom=Math.max(...keys.map(k=>k[2])),x=keys[0][1];
-      onPod(i,rectPoints({x:x-46,y:top-46,w:92,h:bottom-top+92},46),'key recess');
+      assert.ok(!overlap(r,i===buttons?L.dish:field(L.cross)),'a pedal never lies on the field beside it');
     }
+    assert.ok(L.gasTravel>=150&&Math.abs(L.gasTravel+L.gasPlate-L.gas.h)<1e-9,'the gas has the whole slot to slide in');
     assert.ok(L.R>0&&L.R<=182);
-    const sweptTop=Math.max(L.R,Math.sin(61*Math.PI/180)*(L.R+20)+18);
-    assert.ok(L.cy+L.R<=L.bounds.bottom+1e-6,'full steering sweep clears the bottom');
-    assert.ok(L.cy-sweptTop>=L.bezel.y+L.bezel.h+6-1e-6,'full steering sweep clears the LCD');
+    assert.ok(L.cy+L.R<=L.bounds.bottom+1e-6,'the rim clears the bottom');
+    assert.ok(L.cy-L.R>=L.bezel.y+L.bezel.h+6-1e-6,'the rim clears the LCD');
   }else{
-    assert.deepEqual([L.lever.w,L.lever.h,L.fire.r],[34,232,58]);
-    const r=L.lever;
-    onPod(0,rectPoints({x:r.x-40,y:r.y-26,w:r.w+80,h:r.h+52},30),'throttle well');
-    for(const y of [r.y,r.y+r.h])onPod(0,rectPoints({x:r.x+r.w/2-62,y:y-24,w:124,h:48},22),'throttle grip');
+    assert.deepEqual([L.well.w,L.well.h,L.lever.h,L.brakeRoom,L.fire.r],[76,243,141,46,58]);
+    const r=L.lever,zero=r.y+r.h;
+    onPod(0,well(L.well),'throttle well');
+    // The grip stays in its well from full power down to the end of the brake.
+    for(const y of [r.y,zero,zero+L.brakeRoom])assert.ok(y-22>=L.well.y&&y+22<=L.well.y+L.well.h,'throttle grip');
+    onPod(0,circlePoints(L.cross.center,L.cross.r),'D-pad dish');
+    assert.ok(!overlap(L.well,field(L.cross)),'the throttle never lies on the D-pad');
+    onPod(1,rectPoints(L.dish,L.dish.radius),'button dish');
+    assert.ok(L.fire.x-L.fire.r-16>=L.dish.x+L.dish.w,'FIRE keeps clear of the other buttons');
     onPod(1,circlePoints([L.fire.x,L.fire.y],L.fire.r+16),'fire collar');
-    const label=L.throttleLabel;onPod(0,rectPoints({x:label.x-48,y:label.y-6,w:96,h:12}),'throttle label');
-    assert.ok(L.plateSize>=200&&L.plateSize<=300);
+    const label=L.throttleLabel;printed(label,0);
+    assert.ok(label.y-6>=L.well.y+L.well.h+8,'label clears the throttle well');
+    assert.ok(L.plateSize>=160&&L.plateSize<=300);
+    if([874,915].includes(width))assert.equal(L.dial,1,'a phone with a notch keeps the whole instrument');
+    assert.ok(L.R+14*L.dial<=L.plateSize/2+.5,'the ring stays on its plate');
+    assert.ok(Math.hypot(L.screwOffset,L.screwOffset)-8*L.dial>=L.R+14*L.dial,'the ring covers no screw');
     for(const x of [-1,1])for(const y of [-1,1])for(const point of circlePoints([L.cx+x*L.screwOffset,L.cy+y*L.screwOffset],8))assert.ok(inside(modules[3],point),'screw stays on instrument plate');
   }
 });
@@ -115,20 +144,38 @@ test('shift lights use RPM or the gas pedal; shift flashes require game telemetr
   assert.equal(none.stall,false,'neutral or extreme player inputs cannot invent a stall');
 });
 
-test('the rim and rounded paddle tips fit throughout the steering sweep on phones and tablets',()=>{
-  for(const [w,h]of [...boundedScreens,[740,360],[932,430],[1024,768],[1366,1024]])for(const insets of [{},{left:59,right:59,bottom:21}])for(const lock of [10,45,67.5,90]){
-    const L=surfaceLayout(w,h,insets,'wheel');
-    const fit=wheelFit(182,306+Math.max(0,(L.H-460)/2),124,L.bounds.bottom,lock),R=fit.R;
-    assert.ok(R<=182&&R>0);
-    for(let turn=-lock;turn<=lock;turn+=.5){
-      // The swept D-rim is bounded by its full circle; each paddle tip is a real 18-unit cap.
-      assert.ok(fit.cy-R>=130-1e-6&&fit.cy+R<=L.bounds.bottom+1e-6);
-      for(const a of [196,-16]){
-        const y=fit.cy+Math.sin((a+turn)*Math.PI/180)*(R+20);
-        assert.ok(y-18>=130-1e-6,`${w}x${h} paddle at ${turn} clears LCD`);
-        assert.ok(y+18<=L.bounds.bottom+1e-6,`${w}x${h} paddle at ${turn} clears floor`);
-      }
-    }
+test('the rim stays clear of the LCD, the floor and both consoles on phones and tablets',()=>{
+  for(const [w,h]of [...boundedScreens,[740,360],[932,430],[1024,768],[1366,1024]])for(const insets of [{},{left:59,right:59,bottom:21}])for(const [mode,options]of layouts)if(mode==='wheel'){
+    const L=surfaceLayout(w,h,insets,mode,options);
+    assert.ok(L.R<=182&&L.R>=112,`${w}x${h}: the wheel stays big enough to read`);
+    assert.ok(L.cy-L.R>=L.bezel.y+L.bezel.h+6-1e-6&&L.cy+L.R<=L.bounds.bottom+1e-6);
+    // A D-shaped rim that turns is bounded by its full circle.
+    for(const pod of L.pods)assert.ok(pod.x>=L.cx?pod.x>=L.cx+L.R+1:pod.x+pod.w<=L.cx-L.R-1,`${w}x${h}: a turning rim never touches a console`);
+  }
+});
+
+/** What a thumb touches, in the design's units: every key of a mode as a list of [name, shape]. */
+function touchShapes(L,mode){
+  const circle=(x,y,r)=>({x:x-r,y:y-r,w:2*r,h:2*r,round:[x,y,r]}),dash=dashTargets(L),out=Object.entries(dash);
+  for(const end of endTargets(L))out.push([end.id,end]);
+  for(const [id,x,y,r]of L.keys)out.push([id,circle(x,y,r)]);
+  out.push(['dpad',circle(...L.cross.center,L.cross.r)]);
+  if(mode==='wheel')out.push(['brake',L.brake],['gas',L.gas],['wheel',circle(L.cx,L.cy,L.R)]);
+  else out.push(['throttle',L.well],['fire',circle(L.fire.x,L.fire.y,L.fire.r)],['instrument',L.plate]);
+  return out;
+}
+test('no key lies on another one, in both Gas layouts and in Flight',()=>{
+  const gap=(a,b)=>{
+    if(a.round&&b.round)return Math.hypot(a.round[0]-b.round[0],a.round[1]-b.round[1])-a.round[2]-b.round[2];
+    if(b.round)[a,b]=[b,a];
+    const [x,y,r]=a.round??[a.x+a.w/2,a.y+a.h/2,0];
+    if(a.round)return Math.hypot(Math.max(b.x-x,0,x-b.x-b.w),Math.max(b.y-y,0,y-b.y-b.h))-r;
+    return Math.max(b.x-a.x-a.w,a.x-b.x-b.w,b.y-a.y-a.h,a.y-b.y-b.h);
+  };
+  for(const [w,h]of [[568,320],[640,360],...duo,[844,390],[932,430]])for(const insets of [{},{left:59,right:59,bottom:21},...duoInsets])for(const [mode,options]of layouts){
+    const L=surfaceLayout(w,h,insets,mode,options),keys=touchShapes(L,mode);
+    for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++)assert.ok(gap(keys[i][1],keys[j][1])>=-1e-7,`${w}x${h} ${mode} ${options.gasStays}: ${keys[i][0]} and ${keys[j][0]} overlap by ${-gap(keys[i][1],keys[j][1])}`);
+    for(const [name,r]of keys)assert.ok(r.x>=-1e-7&&r.y>=-1e-7&&r.x+r.w<=L.W+1e-7&&r.y+r.h<=L.H+1e-7,`${name} is on the screen`);
   }
 });
 test('dash hit rectangles reach 44px without sharing space',()=>{

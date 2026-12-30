@@ -27,7 +27,7 @@ Send the view with `room.view(playerId, view)` or `host.setView(playerId, view)`
 
 ## Describe a controller
 
-`surface({ id, root, turn?, accent?, minApp? })` wraps a part tree as `{ kind: 'surface', surface: { v: 1, id, root, turn?, accent? } }`. Set `root` to a part, row or column. The optional `minApp` **does nothing yet**: it is copied onto the view and nothing checks it. Use `createRoom({ requires })` when the game truly requires an app update.
+`surface({ id, root, turn?, accent?, minApp?, volumeKeys? })` wraps a part tree as `{ kind: 'surface', surface: { v: 1, id, root, turn?, accent? } }`. Set `root` to a part, row or column. The optional `minApp` **does nothing yet**: it is copied onto the view and nothing checks it. Use `createRoom({ requires })` when the game truly requires an app update.
 
 Keep `id` stable while updating a timer, score or prompt within the same interaction. A new ID resets typed text, selected toggles and local drawing. Include the round/phase in the ID when those should reset. Part paths identify locations; avoid moving active controls around while someone is using them.
 
@@ -91,7 +91,7 @@ When full-view text exceeds a bound, ControllerHost emits an `error` warning wit
 | `label` | `''`, ≤96 | Sentence-length answer or action. Keep short enough to read at the smallest target size. |
 | `icon` | Optional recognized name | Draw one of the icons listed below. Unknown names disappear. |
 | `color` | Optional hex | Key color. |
-| `fill` | False; requires a valid color | On a screen key, fill the keycap with that color instead of only tinting its lit contents. |
+| `fill` | False; requires a valid color | Makes a screen key a dark rubber key. Its icon has the color, its name stays light, and the whole key lights up in the color while it is selected. |
 | `badge` | None; 1 to 12 characters after trimming | A short live value drawn as a pill across the top of the key, such as `LIVE 1:02:11`, `REC`, a count or a countdown. Screen readers read it as the key's value. |
 | `badgeTone` | Normal; `"alert"` or `"good"` | The badge's colour: red for alert (on air, recording), green for good, dark otherwise. |
 | `gestures` | None; a list of `"hold"` and `"double"` | Gestures the key also answers. With `hold`, a press longer than 450 ms sends the event once with `payload.gesture: "hold"` and the release sends nothing. With `double`, two taps within 280 ms send one event with `payload.gesture: "double"`; a single tap is sent after that window. Taps keep their payload unchanged. |
@@ -102,7 +102,7 @@ When full-view text exceeds a bound, ControllerHost emits an `error` warning wit
 | `value` | Optional, stringified ≤40 | Value sent by a confirm key; defaults to the selected key's ID. Tool values retain their own types. |
 | `selected` | False | Initial toggle selection, or a host-controlled visual highlight for a key without a toggle. Same-ID updates preserve local toggle choices. |
 | `send` | Optional group name ≤20 | Confirm key sends its `event` with `{ ...payload, target: selected.value ?? selected.id }`. Disabled until a selection exists. |
-| `disabled` | False | Ignore presses and draw disabled. Still validate on the game host. |
+| `disabled` | False | Ignore presses and draw the key dark, with its name still readable. Still validate on the game host. |
 | `tool` | Optional `color`, `width`, `undo`, `clear` | Control the first canvas on the surface. Color/width selection stays local; undo/clear sends an event. |
 | Tool `value` | Hex color, or width clamped 1…24 (default 4) | Ink or brush width. Use `drawingTools` for consistent tool keys. |
 | Key `size` | Optional 1…24 (default 4 if invalid) | Brush-dot visual size; does not allocate the key's layout rectangle. |
@@ -117,10 +117,12 @@ Key labels use one line when it fits and wrap onto at most two lines when needed
 | Shape | Effect |
 | --- | --- |
 | `round` | Circular rubber keys. A lone key grows into a buzzer; multiple keys pack into a cluster. |
-| `square` | Rectangular keys with a capped height, suitable for digits. |
-| `tile` | Broad labeled selection keys, useful for answers and player names. |
-| `screen` | Square display-style keys, useful for a dial's current value. |
-| `paddle` | Rectangular keys that use the available height, useful for large actions. |
+| `square` | Keycaps up to 1.9 times as wide as they are tall, suitable for digits. Keys with an icon stay square. |
+| `tile` | Wide labeled keys for answers and player names. A tile on its own fills its tray: use one for the action that matters most. |
+| `screen` | Small displays for a value, such as a dial's digit. With `fill` they become dark keys whose icons carry the color. |
+| `paddle` | Long side keys, for a large action or for the page keys beside a display. |
+
+Keys fill the controller's body. When they reach their widest shape in a row, the width they leave goes to the display, the trackpad or the lone tile beside them.
 
 
 ### Icons
@@ -128,6 +130,23 @@ Key labels use one line when it fits and wrap onto at most two lines when needed
 All accepted names: `undo`, `clear`, `check`, `cross`, `back`, `next`, `play`, `pause`, `up`, `down`, `left`, `right`, `star`, `heart`, `eye`, `lock`, `bell`, `mic`, `mic-off`, `speaker`, `speaker-off`, `volume-up`, `volume-down`, `plus`, `minus`, `skip-next`, `skip-prev`, `refresh`, `gamepad`, `tab`, `home`, `camera`, `chat`, `dot`.
 
 Icons name appearance, not an OS action. A mic icon does not request a microphone permission. Game events do not authorize mouse, keyboard or system control.
+
+### Volume buttons
+
+In the Android app, from version 1.32.0, the phone's volume buttons can press two of your keys. Give those keys an `id` and name them:
+
+```js
+surface({
+  id: 'quiz',
+  root: column([
+    lcd({ title: 'Question 3', text: 'Is a tomato a fruit?' }),
+    keys([{ id: 'yes', label: 'YES', event: 'yes' }, { id: 'no', label: 'NO', event: 'no' }], { shape: 'tile' }),
+  ]),
+  volumeKeys: { up: 'yes', down: 'no' },
+});
+```
+
+A volume button does what its key does and sends the same event. iPhones and browsers ignore `volumeKeys`, and a player can keep the buttons for the volume, so the keys stay on the screen. [More about the volume buttons](input-api.md#volume-buttons).
 
 ## Canvas
 

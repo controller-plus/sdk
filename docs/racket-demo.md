@@ -18,7 +18,7 @@ Each wall hit adds one to **RALLY**. **BEST** keeps the longest rally. A plain w
 
 Ordinary shots clear the net and reach the wall. A face held too far sideways sends the ball **Wide**; too far down sends it **Into the net**; too far up sends it **Over the wall**. A ball that passes you is **Missed**. Each ends the rally. **Feed** starts a new rally at zero while keeping your score and best.
 
-**SWING** works with motion on or off. With motion off, drag the glass or use the stick to aim, then tap **SWING**. Gamepad: left stick or D-pad aims, A swings, B feeds, X centres and START pauses. Keyboard: arrows aim, Space swings, Shift feeds, X centres and Enter pauses. Keys and sticks need a swing; they do not block automatically. **MENU** opens settings. Choose Hand → Left for left-handed play.
+**SWING** works with motion on or off. With motion off, drag the glass or use the stick to aim, then tap **SWING**. Gamepad: left stick or D-pad aims, A swings, B feeds, X centres and START pauses. Keyboard: arrows aim, Space swings, Shift feeds, X centres and Enter pauses. Keys and sticks need a swing; they do not block automatically. For left-handed play, choose **MENU → Controls → Hand → Left**.
 
 Only the racket is drawn; its grip, strings and shadow stay inside the court. The camera looks over it toward the wall. One thin meeting ring appears in the last 0.7 seconds. The lit target glows, a hit flashes, and points appear at the wall. Sound and rumble mark contact. A small centre reminder appears after a still, upright, off-centre hold lasting 2.5 seconds.
 

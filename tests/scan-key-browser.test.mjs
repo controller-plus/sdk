@@ -121,7 +121,7 @@ test('before a game the menu starts with Scan QR code and Enter code, and its ME
     assert.equal(rows.filter(r => /Scan QR code/.test(r)).length, 1, 'one way to scan in the list');
     const back = "document.querySelector('#console-pad .pad-control[data-control=\"options\"]')";
     assert.equal(await p.evaluate(back + ".getAttribute('aria-label')"), 'Back');
-    assert.equal(await p.evaluate(back + ".getAttribute('aria-description')"), 'Close the menu');
+    assert.equal(await p.evaluate(back + ".getAttribute('aria-description')"), 'Go back');
     await p.evaluate(`(()=>{${back}.click();return true})()`);
     await waitFor(async () => !(await p.evaluate("document.getElementById('options').open")), {message: 'BACK closes the menu'});
     await waitFor(() => p.evaluate("!document.querySelector('#console-pad .menu-spoken')"), {message: 'the closed menu is taken down'});

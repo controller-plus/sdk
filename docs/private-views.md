@@ -18,8 +18,8 @@ The browser draws game screens in landscape, including surfaces and the older dr
 | Kind | Use and fields |
 | --- | --- |
 | `surface` | Compose LCDs, keys, canvas, keyboard and trackpad. See [Custom controllers](custom-controllers.md). Preferred for new layouts. |
-| `gamepad` | `title`, `hint`, `playerLabel`, `playerColor`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional [`parts`](input-api.md#choose-the-sticks-buttons-and-shoulders), `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start` and `captions`. See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
-| `remote` | One or two named positional buttons, required `stick` boolean, optional `hand`, `playerLabel`, `playerColor` and `instruments.lcd`. See [Remote](remote.md). |
+| `gamepad` | `title`, `hint`, `playerLabel`, `playerColor`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional [`parts`](input-api.md#choose-the-sticks-buttons-and-shoulders), `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start`, `captions` and [`volumeKeys`](input-api.md#volume-buttons). See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
+| `remote` | One or two named positional buttons, required `stick` boolean, optional `hand`, `playerLabel`, `playerColor`, `instruments.lcd` and [`volumeKeys`](input-api.md#volume-buttons). See [Remote](remote.md). |
 | `waiting` | `title`, `text`, optional `sub`. Becomes an LCD surface on capable clients. |
 | `choices` | `title`, `text`, 1–12 `choices: [{ id, label, event?, color? }]`, `submitted`, optional `status`. Sends `payload.target`; event defaults to `choice`. |
 | `secret-role` | Existing role UI: `role`, `clue`, `title`, `text`, `choices`, `submitted`, `phase`, `alive`. Useful as a legacy fallback. |
@@ -71,7 +71,7 @@ Use `instruments.lcd` for game messages that must appear in Wheel and Flight. Ea
 
 `completeControls` requests both sticks, the D-pad, shoulders, triggers and face buttons in Gamepad. `labels` suggests face lettering (the player can choose their own): `'standard'` puts A at the bottom, `'classic'` puts B there, and `'playstation'` draws the four shapes (cross at the bottom, circle right, square left, triangle on top) on controllers that can; an older controller treats it as `'classic'`, so send `faceLabels` with it when the letters matter. `faceLabels` sets the lettering, because it says what each button sends; with shapes shown, the letters `A`, `B`, `X` and `Y` are drawn as cross, circle, square and triangle. `modes` selects the initial mode for each new title/list, then preserves the player's supported choice during that game. See [gamepad settings and input mappings](input-api.md#gamepad-wheel-flight-and-remote).
 
-For a stick plus one named action, use the [compact gamepad example](input-api.md#gamepad-wheel-flight-and-remote). New QR guests choose a name with Play or Skip; they can edit it in MENU under **Change your name**. A returning seat keeps its name and gets a welcome message on the status LCD after reload or reconnect. A top-level view `id` requests a negotiated [rendering result](protocol.md#motion-state-and-view-results), separate from game rules.
+For a stick plus one named action, use the [compact gamepad example](input-api.md#gamepad-wheel-flight-and-remote). New QR guests choose a name with Play or Skip; they can edit it under **MENU → Help and more → Your name**. A returning seat keeps its name and gets a welcome message on the status LCD after reload or reconnect. A top-level view `id` requests a negotiated [rendering result](protocol.md#motion-state-and-view-results), separate from game rules.
 
 To know which phones are showing a question, give its view an `id` and listen for `view-result` (a diagnostic only: never let it decide a score):
 

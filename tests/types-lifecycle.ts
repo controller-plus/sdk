@@ -1,7 +1,7 @@
 // Player lifecycle, feedback results and the test driver, as a strict TypeScript game sees them.
 import http from 'node:http';
 import {ControllerHost} from '@controller-plus/sdk/node-host';
-import {createRoom, trackPlayers} from '@controller-plus/sdk/relay-host';
+import {createRoom, trackPlayers, hasVolumeKeys} from '@controller-plus/sdk/relay-host';
 import {withControllerTest,type ControllerTestDriver} from '@controller-plus/sdk/testing';
 
 const host = new ControllerHost({server: http.createServer(), origin: 'http://127.0.0.1:47411'});
@@ -11,6 +11,7 @@ host.on('join', ({playerId, name, resumed, app}) => {
   const sent: boolean = host.rumble(playerId, {low: 0.4, high: 0.2, durationMs: 80, id: 'hello'});
   void [fresh, platform, sent, name];
 });
+host.on('join', (join) => { const both: boolean = hasVolumeKeys(join) && hasVolumeKeys(host.players.get(join.playerId)); void both; });
 host.on('leave', ({playerId}) => void playerId);
 host.on('removed', ({reason}) => { const r: 'removed' | 'expired' = reason; void r; });
 host.on('invitation', ({joinURL}) => void joinURL.length);
@@ -26,6 +27,10 @@ async function relayGame() {
   const room = await createRoom({game: {id: 'g', name: 'G'}, peer: false, localControllers: false, requires: {controller: '1.4.0'}});
   trackPlayers(room, {
     create: () => ({score: 0}),
+    joined(player) {
+      const buttons: boolean = hasVolumeKeys(player);
+      room.view(player.id, {kind: 'gamepad', volumeKeys: buttons ? {up: 'face.south', down: 'face.east'} : null});
+    },
     changed(all) {
       const online: boolean = all.online;
       const score: number | undefined = all.get('p1')?.score;

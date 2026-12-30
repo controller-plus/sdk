@@ -12,6 +12,7 @@ A game must distinguish a client implementation from hardware that is actually a
 | Connection details and reports | Browser status codes, 100 in-memory steps, optional host support email | No automatic report upload; native OS failures must arrive as notices |
 | QR scanning | The phone's own camera, and the browser's scanner where secure camera access is allowed | Used with phone cameras; the in-page scanner needs a secure page and camera permission |
 | Private roles, text, drawing and keypad | Built-in view renderers | Game rules and targeting have automated checks |
+| Volume buttons | In the Android app they can press two of the controller's buttons. A game names the two with [`volumeKeys`](input-api.md#volume-buttons), and the phone lists `input.volume-keys` when it joins | iPhones and browsers do not hand them to a game. The SDK's part has automated checks; the buttons themselves need an Android phone |
 | Phone haptics | Browser feedback and host output protocol | Strength and feel vary by phone; iPhone Safari cannot vibrate |
 | Camera input for games, AR, microphone and light | Planned | Not available yet |
 | Desktop pointer/keys/media | Separate companion path, outside this SDK | OS permissions and platform limits apply |

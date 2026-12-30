@@ -2,7 +2,7 @@ import { createLocal, effect, simulation, isMain, run } from '../local-common/ru
 
 export async function startGame(options = {}) {
   const app = await createLocal({ id: 'wheel-race', title: 'Wheel race', port: 49701,
-    folder: new URL('./', import.meta.url), hint: 'Choose Wheel in MENU. Hold GAS and tilt or drag to steer. Three laps; START races again.', ...options });
+    folder: new URL('./', import.meta.url), hint: 'Choose Wheel in MENU. Give gas, then tilt or drag to steer. Three laps; START races again.', ...options });
   const players = new Map(); app.players = players;
   const view = { kind: 'gamepad', title: 'Wheel race', completeControls: true, modes: ['wheel', 'gamepad'], motion: 'steering',
     hint: 'GAS: right pedal · BRAKE: left pedal · Drag or tilt to steer' };

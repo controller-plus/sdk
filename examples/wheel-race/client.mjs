@@ -5,7 +5,7 @@ await display(state => {
   ctx.lineWidth = 110; ctx.strokeStyle = '#354652'; ctx.beginPath(); ctx.ellipse(450, 280, 290, 170, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.lineWidth = 2; ctx.strokeStyle = '#d5d8a6'; ctx.setLineDash([14, 14]); ctx.beginPath(); ctx.ellipse(450, 280, 290, 170, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#111820' : '#fff'; ctx.fillRect(737, 225 + i * 18, 18, 18); }
-  label(ctx, 'THREE LAPS', 363, 265, 24); label(ctx, 'Tilt or drag · Hold GAS', 325, 302, 19, '#a8c4c1');
+  label(ctx, 'THREE LAPS', 382, 265, 24); label(ctx, 'Tilt or drag · Give gas', 358, 302, 19, '#a8c4c1');
   state.players.forEach((p, i) => {
     const a = p.distance / state.length * Math.PI * 2, lane = p.lane * 35;
     const x = 450 + Math.cos(a) * (290 + lane), y = 280 + Math.sin(a) * (170 + lane);

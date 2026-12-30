@@ -62,6 +62,8 @@ Names are stripped of control/format characters and truncated to 24 characters a
 
 `players.get(id).connection` is `{ state, route, network, pingMs }`; `reservedUntil` is the host's Unix-millisecond deadline, or `null` while connected. `player-connection` emits `{ playerId, connection }` at most once every two seconds per player, with immediate seat transitions. `disconnect` emits `{ playerId, name, reservedUntil }` only for a reserved absence. Use it to pause; use `removed` to delete. The existing `leave` and `disconnected` events remain unchanged. See [Connection quality and reconnects](connection-quality.md).
 
+`players.get(id).capabilities` is what the phone said it can do when it joined. `hasVolumeKeys(player)` from `@controller-plus/sdk` reads it and tells whether your game can use the phone's [volume buttons](input-api.md#volume-buttons).
+
 `ControllerHost` extends Node `EventEmitter`. `on(event, callback)` returns the host. Use `off(event, callback)` or `once(event, callback)` as normal.
 
 

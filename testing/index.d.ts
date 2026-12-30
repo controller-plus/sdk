@@ -171,7 +171,7 @@ export class TestPhone {
   /** Dispatch now, using at as the touch event's timestamp in the phone clock. */
   pressAt(id: string, at: number): Promise<void>;
   release(id?: string): Promise<void>;
-  /** Holds a value control. Throttle: 0–1; pedals: .35–1, or 0 to release. */
+  /** Holds a value control: the throttle and the pedals, 0 to 1. The throttle and the wheel's gas keep their value after release(). */
   slide(id: string, value: number): Promise<void>;
   /** Drag and keep holding. release(id) lifts the finger. Wheel accepts x with y = 0. */
   stick(x: number, y: number, id?: string): Promise<void>;

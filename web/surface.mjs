@@ -7,7 +7,7 @@ import { surfaceSteps } from "./surface-transition.mjs";
 import { accentKeys, liveKey, liveText } from "../src/keyboard-input.mjs";
 import { layoutFor, keyRows, applyKey, textOf } from "../src/keyboards.mjs";
 import { padTheme } from "./gamepad-paint.mjs";
-import { surfaceOutline, paintSurfaceShell, paintSurfaceLCD, paintKey, paintMenuKey, paintQuickKey, paintStrokes, paintPaperNote, paintTurnGlow, paintTrackpadTouches, paintSecretCover, lcdGeometry } from "./surface-paint.mjs";
+import { surfaceOutline, paintSurfaceShell, paintSurfaceLCD, paintKey, paintMenuKey, paintQuickKey, paintStrokes, paintPaperNote, paintTurnGlow, paintTrackpadTouches, paintSecretCover, lcdGeometry, gridLabel } from "./surface-paint.mjs";
 import { paintBodyGlow, bodyGlowColor, bodyGlowDensity, onPlayerGlow, seeThroughBody } from "./body-glow.mjs";
 import { touchRects } from "./touch-layout.mjs";
 import { watchPixelFonts } from "./pixel-font.mjs";
@@ -341,10 +341,11 @@ export function createSurfaceView({ element, skin = "classic", theme: suppliedTh
         if (part.menu) { const g = lcdGeometry(rect,true,node.quick); paintMenuKey(lctx, g.menu, g.menuRadius, theme, [...pointers.values()].some((p) => p.kind === "menu")); if(node.quick)paintQuickKey(lctx,g.quick,g.menuRadius,theme,node.quick.icon,[...pointers.values()].some(p=>p.kind==="quick")); }
         if (node.timer || turn?.you || live.entry || node.tips?.length > 1 || flash) animate = true;
       } else if (node.type === "keys") {
-        for (const { key, rect: r, hit } of keyHits(node, rect)) {
+        const grid = keyHits(node, rect), labelSize = node.shape === "screen" ? gridLabel(lctx, grid) : undefined;
+        for (const { key, rect: r } of grid) {
           const selected = key.toggle ? local.toggles.get(key.toggle) === key.id : !!key.selected;
           const look = blocked({kind:"key",key}) || key.send && !local.toggles.get(key.send) ? { ...key, disabled: true } : key;
-          paintKey(lctx, look, r, theme, { shape: node.shape, pressed: pressedIds.has(node.path + "/" + key.id), selected, accent: "#ffc94a", tool: key.tool });
+          paintKey(lctx, look, r, theme, { shape: node.shape, pressed: pressedIds.has(node.path + "/" + key.id), selected, accent: "#ffc94a", tool: key.tool, labelSize });
         }
       } else if (node.type === "canvas") {
         const strokes = suspended ? [] : local.drawing ? [...local.strokes, local.drawing] : local.strokes;

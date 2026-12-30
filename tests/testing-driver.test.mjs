@@ -87,7 +87,7 @@ test("value tracks and slide reach throttle and pedal values with other fingers 
       const seat = await phone.ready();
       for (const orientation of ["portrait", "landscape"]) {
         await phone.rotate(orientation);
-        for (const id of mode === "flight" ? ["throttle"] : ["trigger.left", "trigger.right"]) {
+        for (const id of mode === "flight" ? ["throttle", "trigger.left"] : ["trigger.left", "trigger.right"]) {
           const control = await phone.control(id);
           assert.ok(control.track, `${id} exposes its value track`);
           assert.ok([...control.track.start, ...control.track.end].every(Number.isFinite));
@@ -97,7 +97,7 @@ test("value tracks and slide reach throttle and pedal values with other fingers 
             await phone.slide(id, value);
             await waitFor(() => {
               const input = inputs.get(seat.playerId);
-              const actual = mode === "flight" ? -input?.axes[3] : input?.buttons[id === "trigger.left" ? 6 : 7];
+              const actual = id === "throttle" ? -input?.axes[3] : input?.buttons[id === "trigger.left" ? 6 : 7];
               return Math.abs(actual - value) <= .012 && input.buttons[0] === 1 && (mode !== "flight" || input.axes[0] > .5 && input.axes[1] < -.3);
             }, { timeoutMs: 1500, message: `${mode} ${turn} ${orientation} ${id} value ${value} with FIRE/stick held` });
           }
@@ -136,14 +136,14 @@ test("disconnect keeps storage and fingers, holds reconnect, and resumes the sam
         await waitFor(async () => (await phone.controls()).some(c => c.id === "gas"));
         first = "gas"; second = "right";
       } else if (mode === "flight") second = "menu.start";
-      else if (mode === "wheel") { first = "trigger.right"; second = "face.south"; }
+      else if (mode === "wheel") { first = "trigger.left"; second = "face.south"; } // the gas stays on when it is let go
       await phone.evaluate("(() => { sessionStorage.setItem('driver-check', 'session'); localStorage.setItem('driver-check', 'local'); return true; })()");
       const before = await phone.evaluate("performance.timeOrigin");
       await phone.press(first); await phone.press(second);
       if (mode === "flight") await phone.slide("throttle", .82);
       await waitFor(() => {
         const input = inputs.get(seat.playerId);
-        const indices = mode === "surface" ? [7, 15] : mode === "wheel" ? [7, 0] : mode === "flight" ? [0, 9] : [0, 15];
+        const indices = mode === "surface" ? [7, 15] : mode === "wheel" ? [6, 0] : mode === "flight" ? [0, 9] : [0, 15];
         return input && indices.every(index => input.buttons[index] > .5) && (mode !== "flight" || input.axes[3] < -.8);
       });
       const held = structuredClone(inputs.get(seat.playerId));

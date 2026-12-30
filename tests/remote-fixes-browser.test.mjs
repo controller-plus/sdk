@@ -95,14 +95,16 @@ test('Remote fixes in headless Chrome',{timeout:180000},async t=>{
    const phone=await driver.openPhone(host.credentials().joinURL,{width:390,height:844,orientation:'portrait',name:'QA'});await phone.ready();
    await phone.setSetting('button-sound','off');await phone.setSetting('mode','remote');await phone.tap('options');await settle(phone);
    const words=()=>phone.evaluate("[...document.querySelectorAll('.remote-menu-row,.menu-spoken button')].map(e=>e.textContent)");
-   assert.equal((await words()).filter(s=>/get pro/i.test(s)).length,1);await save(phone,'settings-remote-portrait');
+   // Get Pro stands in Help and more: the first press on a row chooses it, the second opens it.
+   const help=async()=>{for(let i=0;i<2;i++)await phone.evaluate("(()=>{[...document.querySelectorAll('.remote-menu-row,.menu-spoken button')].find(e=>/help and more/i.test(e.textContent)).click();return true})()");await settle(phone);return (await words()).filter(s=>/get pro/i.test(s)).length;};
+   assert.equal(await help(),1);await save(phone,'settings-remote-portrait');
    await phone.setSetting('mode','gamepad');await phone.rotate('landscape');await settle(phone);
    assert.equal(await phone.evaluate("!!document.querySelector('.menu-spoken button')"),true,'Gamepad settings rebuild their parts');
-   assert.equal((await words()).filter(s=>/get pro/i.test(s)).length,1);
+   assert.equal(await help(),1);
    await phone.evaluate("(()=>{const b=[...document.querySelectorAll('.menu-spoken button')].find(e=>/get pro/i.test(e.textContent));b.click();})()");await settle(phone);await save(phone,'settings-after-remote-to-gamepad');
    await phone.setSetting('mode','remote');await phone.rotate('portrait');await settle(phone);
    assert.equal(await phone.evaluate("!!document.querySelector('.remote-menu-row')"),true,'Remote settings rebuild their parts');
-   assert.equal((await words()).filter(s=>/get pro/i.test(s)).length,1);await save(phone,'settings-back-to-remote');
+   assert.equal(await help(),1);await save(phone,'settings-back-to-remote');
    assert.deepEqual(phone.errors(),[]);await phone.close();
   });
   assert.deepEqual(p.errors(),[]);

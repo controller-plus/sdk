@@ -21,6 +21,18 @@ export function usableInstruments(value) {
   }
   return kept;
 }
+
+const VOLUME_BUTTONS = new Set(["face.south", "face.east", "face.west", "face.north", "shoulder.left", "shoulder.right", "trigger.left", "trigger.right", "menu.select", "menu.start"]);
+const keyIds = node => node?.type === "keys" ? node.keys.map(key => key.id) : (node?.children || []).flatMap(keyIds);
+/** The usable part of a view's `volumeKeys`: the buttons that a phone's volume buttons press too. A gamepad
+ * or a Remote names buttons, a surface (here in its normalized form) the ids of its keys. A wrong name never
+ * breaks a view. It is left out, and the button keeps changing the volume. */
+export function usableVolumeKeys(volumeKeys, surface = null) {
+  if (!volumeKeys || typeof volumeKeys !== "object" || Array.isArray(volumeKeys)) return null;
+  const names = surface ? new Set(keyIds(surface.root)) : VOLUME_BUTTONS, kept = {};
+  for (const key of ["up", "down"]) if (typeof volumeKeys[key] === "string" && names.has(volumeKeys[key])) kept[key] = volumeKeys[key];
+  return kept.up || kept.down ? kept : null;
+}
 // Validate before JSON serialization, which would otherwise turn NaN into null.
 export function privateView(view, options) {
   if (!view || typeof view !== "object" || Array.isArray(view) || typeof view.kind !== "string")
@@ -36,11 +48,17 @@ export function privateView(view, options) {
     if (instruments) view.instruments = instruments;
     else delete view.instruments;
   }
+  let surface = null;
   if (view.kind === "surface") {
     // Keep the caller's description (patches use its stable IDs), but reject every part the
     // renderer would silently drop. Tolerant normalization remains available to receivers.
-    if (!normalizeSurface(view.surface, { ...options, strict: true }))
+    surface = normalizeSurface(view.surface, { ...options, strict: true });
+    if (!surface)
       throw Object.assign(new ProtocolError("invalid_view", "surface.root: Expected a drawable part."), { path: "surface.root" });
+  }
+  if (view.volumeKeys !== undefined && ["gamepad", "remote", "surface"].includes(view.kind)) {
+    const { volumeKeys, ...rest } = view, kept = usableVolumeKeys(volumeKeys, surface);
+    view = kept ? { ...rest, volumeKeys: kept } : rest;
   }
   const raw = JSON.stringify(view);
   if (new TextEncoder().encode(raw).length > 14000) throw new RangeError("Private view exceeds the message budget.");

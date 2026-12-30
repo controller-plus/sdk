@@ -33,6 +33,7 @@ namespace ControllerPlus
         public static IReadOnlyList<string> NewerIcons { get { return LaterIcons; } }
         private static readonly string[] RemoteFirst = { "remote", "gamepad" };
         private static readonly string[] Parts = { "dpad", "stick", "stick-dpad", "buttons-2", "buttons-4", "buttons-6", "buttons-9", "stick-buttons", "none", "dpad-over-stick", "buttons-2-over-stick", "buttons-2-over-dpad", "buttons-4-over-dpad", "buttons-6-over-stick", "buttons-6-over-dpad", "buttons-9-over-stick", "buttons-9-over-dpad" };
+        private static readonly string[] VolumeButtons = { "face.south", "face.east", "face.west", "face.north", "shoulder.left", "shoulder.right", "trigger.left", "trigger.right", "menu.select", "menu.start" };
         private static readonly string[] Taken = { "swing", "flick", "remote-center", "controller-mode", "feedback-result", "sdk-path-drain", "sdk-path-return" };
 
         /// <summary>A named face button of a small gamepad: id is face.south, face.east, face.west or face.north, the label at most 12 characters.</summary>
@@ -49,13 +50,15 @@ namespace ControllerPlus
         /// edge around the controller, so everybody sees whose phone is whose: send it with a `playerLabel` that names the player in words.
         /// `parts` picks what lies under each thumb and on top: ("stick", "stick", "lr") is two sticks with L and R. Left and right are stick, dpad, buttons-2,
         /// -4, -6 or -9, none, or two of them such as stick-dpad. On top: lr, lr-triggers or none. Send `completeControls` with it: a phone that does not know
-        /// parts then shows the whole gamepad, with the same captions. Players can choose another layout in their phone's menu.</summary>
+        /// parts then shows the whole gamepad, with the same captions. Players can choose another layout in their phone's menu.
+        /// `volumeKeys` lets an Android phone's volume buttons press two buttons too: ("face.south", "face.east") is the bottom and the right face button.
+        /// Each is a face button, shoulder.left, shoulder.right, trigger.left, trigger.right, menu.select or menu.start, or null.</summary>
         public static string Gamepad(string title = null, string hint = null, string layout = null, string move = null, IReadOnlyList<ControllerPlusInput.CompactButton> buttons = null, bool start = false,
             IReadOnlyDictionary<string, string> captions = null, (string south, string east, string west, string north)? faceLabels = null, string labels = null, bool completeControls = false,
             IReadOnlyList<string> modes = null, string motion = null, string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null, string playerColor = null,
-            (string left, string right, string shoulders)? parts = null)
+            (string left, string right, string shoulders)? parts = null, (string up, string down)? volumeKeys = null)
         {
-            var view = Common("gamepad", title, hint, modes, captions, labels, playerLabel, instruments, feedback, phase, viewId, playerColor);
+            var view = Common("gamepad", title, hint, modes, captions, labels, playerLabel, instruments, feedback, phase, viewId, playerColor).Raw("volumeKeys", Volume(volumeKeys, VolumeButtons));
             view.Text("layout", One(layout, "layout", "compact", "full", "classic")).Text("move", One(move, "move", "stick", "dpad")).Text("motion", One(motion, "motion", "steering", "flight", "remote")).Flag("start", start).Flag("completeControls", completeControls);
             if (buttons != null)
             {
@@ -88,13 +91,13 @@ namespace ControllerPlus
         /// screen while they line up. `stick` adds a small stick, for the "same" or the "other" hand's thumb. `autoCentre` keeps straight ahead straight ahead
         /// for a racket that rests upright, and `centre` is the prompt for that (at most 48 characters). `hand` is only a suggestion: the player's own choice
         /// wins and comes as the controller-mode event. Without `modes` a player may use the Remote or, from the phone's menu, a gamepad: its South and East
-        /// buttons are the same two, its sticks are the stick and the pointer, and `captions` and `labels` are for it.</summary>
+        /// buttons are the same two, its sticks are the stick and the pointer, and `captions` and `labels` are for it. `volumeKeys` as for Gamepad.</summary>
         public static string Remote(IReadOnlyList<string> buttons, string title = null, string hint = null, bool stick = false, string stickHand = null, string hold = null, string hand = null,
             AimSpot? aimAt = null, bool autoCentre = false, string centre = null, IReadOnlyList<string> modes = null, IReadOnlyDictionary<string, string> captions = null, string labels = null,
-            string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null, string playerColor = null)
+            string playerLabel = null, ViewInstruments instruments = null, IReadOnlyList<string> feedback = null, string phase = null, string viewId = null, string playerColor = null, (string up, string down)? volumeKeys = null)
         {
             if (buttons == null || buttons.Count < 1 || buttons.Count > 2) throw Wrong("buttons", "a Remote has one or two");
-            var view = Common("remote", title, hint, modes ?? RemoteFirst, captions, labels, playerLabel, instruments, feedback, phase, viewId, playerColor); var list = new List<string>();
+            var view = Common("remote", title, hint, modes ?? RemoteFirst, captions, labels, playerLabel, instruments, feedback, phase, viewId, playerColor).Raw("volumeKeys", Volume(volumeKeys, VolumeButtons)); var list = new List<string>();
             for (int i = 0; i < buttons.Count; i++) list.Add(new Fields().Text("id", Faces[i]).Text("label", Spoken(buttons[i], "buttons", 12)).End());
             view.Raw("buttons", List(list)).Raw("stick", stick ? "true" : "false").Text("stickHand", One(stickHand, "stickHand", "same", "other")).Text("hold", One(hold, "hold", "upright", "point")).Text("hand", One(hand, "hand", "left", "right")).Flag("autoCentre", autoCentre);
             if (aimAt.HasValue)
@@ -109,8 +112,9 @@ namespace ControllerPlus
         /// <summary>A controller of the game's own: screens, keys, paper, a keyboard, a trackpad. Everything lands in PlayerEvent under the names given here.
         /// Keep `id` the same while only words, scores or timers change, so that typing and drawing stay; change it for a new question. `turn` lights the
         /// phone whose turn it is. `accent` and every other colour is #RRGGBB or #RRGGBBAA. `legacy` is a view for apps too old to draw surfaces. `playerColor`
-        /// (#RRGGBB) lights the edge around the phone's controller, as in Gamepad: the player's own colour, on every screen of the game.</summary>
-        public static string Surface(string id, Part root, (bool you, string name, string color)? turn = null, string accent = null, string legacy = null, IReadOnlyList<string> feedback = null, string viewId = null, string playerColor = null)
+        /// (#RRGGBB) lights the edge around the phone's controller, as in Gamepad: the player's own colour, on every screen of the game. `volumeKeys` names two
+        /// of the surface's keys by their `id`: an Android phone's volume buttons press them too.</summary>
+        public static string Surface(string id, Part root, (bool you, string name, string color)? turn = null, string accent = null, string legacy = null, IReadOnlyList<string> feedback = null, string viewId = null, string playerColor = null, (string up, string down)? volumeKeys = null)
         {
             if (string.IsNullOrEmpty(id)) throw Wrong("id", "name the surface");
             if (root == null) throw Wrong("root", "give a part");
@@ -118,15 +122,19 @@ namespace ControllerPlus
             if (root.Depth > 6) throw Wrong("root", "rows and columns nest at most 6 deep");
             var surface = new Fields().Raw("v", "1").Text("id", Cut(id, 60, "surface id")).Raw("root", root.Json).Text("accent", Colour(accent, "accent"));
             if (turn.HasValue) surface.Raw("turn", new Fields().Raw("you", turn.Value.you ? "true" : "false").Text("name", Cut(turn.Value.name, 24, "turn name")).Text("color", Colour(turn.Value.color, "turn")).End());
-            var view = new Fields().Text("kind", "surface").Text("id", ViewId(viewId)).Raw("surface", surface.End()).Text("playerColor", Own(playerColor)).Raw("feedback", Feedback(feedback));
+            var view = new Fields().Text("kind", "surface").Text("id", ViewId(viewId)).Raw("surface", surface.End()).Text("playerColor", Own(playerColor)).Raw("feedback", Feedback(feedback)).Raw("volumeKeys", Volume(volumeKeys, root.Ids));
             if (legacy != null) { string problem = Problem(legacy); if (problem != null) throw Wrong("legacy", problem); view.Raw("legacy", legacy); }
             return view.End();
         }
 
         /// <summary>A piece of a surface.</summary>
-        public sealed class Part { internal readonly string Json; internal readonly int Count, Depth; internal Part(string json, int count, int depth) { Json = json; Count = count; Depth = depth; } }
+        public sealed class Part
+        {
+            internal readonly string Json; internal readonly int Count, Depth; internal readonly string[] Ids; // of its keys
+            internal Part(string json, int count, int depth, string[] ids = null) { Json = json; Count = count; Depth = depth; Ids = ids ?? new string[0]; }
+        }
         /// <summary>A key of a surface.</summary>
-        public sealed class KeyCap { internal readonly string Json; internal KeyCap(string json) { Json = json; } }
+        public sealed class KeyCap { internal readonly string Json, Id; internal KeyCap(string json, string id) { Json = json; Id = id; } }
 
         // Every part can have an `id` for PatchSurface (at most 40 characters), and either a fixed `size` along its row or column (8 to 2000, a screen is 450 tall)
         // or a `weight`: its share of the room that is left (0 to 50, 1 without it).
@@ -140,9 +148,9 @@ namespace ControllerPlus
         private static Part Group(string type, IReadOnlyList<Part> children, double? gap, string id, double? weight, double? size)
         {
             if (children == null || children.Count < 1 || children.Count > 12) throw Wrong(type, "give 1 to 12 parts");
-            int count = 1, depth = 0; var list = new List<string>();
-            foreach (Part child in children) { if (child == null) throw Wrong(type, "a part is missing"); count += child.Count; depth = Math.Max(depth, child.Depth + 1); list.Add(child.Json); }
-            return new Part(Base(type, id, weight, size).Number("gap", gap).Raw("children", List(list)).End(), count, depth);
+            int count = 1, depth = 0; List<string> list = new List<string>(), ids = new List<string>();
+            foreach (Part child in children) { if (child == null) throw Wrong(type, "a part is missing"); count += child.Count; depth = Math.Max(depth, child.Depth + 1); list.Add(child.Json); ids.AddRange(child.Ids); }
+            return new Part(Base(type, id, weight, size).Number("gap", gap).Raw("children", List(list)).End(), count, depth, ids.ToArray());
         }
         /// <summary>Empty room.</summary>
         public static Part Spacer(double? size = null, double? weight = null, string id = null) { return new Part(Base("spacer", id, weight, size).End(), 1, 0); }
@@ -193,7 +201,7 @@ namespace ControllerPlus
             if (tool == "width") { double width; if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out width)) throw Wrong("value", "a width is a number from 1 to 24"); key.Number("value", width); }
             else if (tool == "color") key.Text("value", Colour(value ?? color ?? "", "value"));
             else if (tool == null) key.Text("value", Cut(value, 40, "key value"));
-            return new KeyCap(key.End());
+            return new KeyCap(key.End(), id);
         }
         /// <summary>A tray of 1 to 32 keys. `shape` is round, square, tile, screen or paddle; `columns` 1 to 8, or as many as fit.</summary>
         public static Part Keys(params KeyCap[] keys) { return Keys(keys, null); }
@@ -201,8 +209,9 @@ namespace ControllerPlus
         {
             if (keys == null || keys.Count < 1 || keys.Count > 32) throw Wrong("keys", "give 1 to 32");
             if (columns.HasValue && (columns.Value < 1 || columns.Value > 8)) throw Wrong("columns", "give 1 to 8");
-            var list = new List<string>(); foreach (KeyCap key in keys) { if (key == null) throw Wrong("keys", "a key is missing"); list.Add(key.Json); }
-            return new Part(Base("keys", id, weight, size).Text("shape", One(shape, "shape", Shapes)).Number("columns", columns).Raw("keys", List(list)).End(), 1 + keys.Count, 0);
+            // A phone names a key without an id by its place: key-0, key-1.
+            List<string> list = new List<string>(), ids = new List<string>(); foreach (KeyCap key in keys) { if (key == null) throw Wrong("keys", "a key is missing"); ids.Add(key.Id ?? "key-" + list.Count); list.Add(key.Json); }
+            return new Part(Base("keys", id, weight, size).Text("shape", One(shape, "shape", Shapes)).Number("columns", columns).Raw("keys", List(list)).End(), 1 + keys.Count, 0, ids.ToArray());
         }
         /// <summary>Keys for a canvas: one for each ink, one for each brush width (1 to 24), undo and clear. The first ink and the middle width start picked.</summary>
         public static KeyCap[] DrawingTools(IReadOnlyList<string> colors = null, IReadOnlyList<double> widths = null, bool undo = true, bool clear = true)
@@ -322,6 +331,11 @@ namespace ControllerPlus
         {
             if (double.IsNaN(value) || double.IsInfinity(value)) throw new ArgumentException("Controller+ view: a number is not finite.");
             return value.ToString("R", CultureInfo.InvariantCulture);
+        }
+        private static string Volume((string up, string down)? keys, string[] names)
+        {
+            if (!keys.HasValue || keys.Value.up == null && keys.Value.down == null) return null;
+            return new Fields().Text("up", One(keys.Value.up, "volumeKeys", names)).Text("down", One(keys.Value.down, "volumeKeys", names)).End();
         }
         private static ArgumentException Wrong(string field, string reason) { return new ArgumentException("Controller+ view, " + field + ": " + reason + "."); }
         private static bool Contains(string[] list, string value) { return value != null && Array.IndexOf(list, value) >= 0; }

@@ -41,7 +41,7 @@ node examples/wheel-race/server.mjs
 
 Replace the paths and hostname. Keep keys outside the checkout. The server serves HTTPS and WSS on the same port. Trust is required on the phone and any native engine client; these examples do not disable certificate verification. The Godot and C starters use gamepad controls, so their normal HTTP setup needs no sensor permission.
 
-A new game's `modes` list turns on its first mode in the browser. A player can choose another supported mode in **MENU**; updates within that game keep the choice. Tap **TAP FOR TILT on the wheel or flight instrument**, allow motion access, then move the phone gently and check that the control responds. Wait for this first reading before tapping **CENTER** (Wheel) or **LEVEL** (Flight) in your comfortable hold. If permission is denied or no reading arrives, turn tilt off in MENU and drag the wheel or stick. Flight's throttle lever remains touch controlled. LEVEL also recenters the touch flight stick.
+A new game's `modes` list turns on its first mode in the browser. A player can choose another supported mode in **MENU**; updates within that game keep the choice. Tap **TAP FOR TILT on the wheel or flight instrument**, allow motion access, then move the phone gently and check that the control responds. Wait for this first reading before tapping **CENTER** (Wheel) or **LEVEL** (Flight) in your comfortable hold. If permission is denied or no reading arrives, turn tilt off in **MENU → Controls** and drag the wheel or stick. Flight's throttle lever remains touch controlled. LEVEL also recenters the touch flight stick.
 
 ## Seats, output and shutdown
 

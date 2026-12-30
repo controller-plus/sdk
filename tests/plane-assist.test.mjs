@@ -134,6 +134,15 @@ test('Plane Demo: the phone names keys as it shows them, LCD lines fit, and the 
   }
 });
 
+test('Plane Demo: the BRAKE key, a gamepad\'s L2 and a phone\'s lever below zero all slow the plane', () => {
+  for (const source of ['phone', 'gamepad']) {
+    const speed = buttons => {const g = plane.create(pilot(source), 3); return fly(g, () => input(0, 0, buttons), 3).speed;};
+    const free = speed({}), key = speed({1: 1}), trigger = speed({6: 1});
+    assert.ok(key < free * .85, `${source}: ${key} with the key, ${free} without`);
+    assert.equal(trigger, key, source);
+  }
+});
+
 test('Plane Demo: a long flight keeps a small state and a deterministic course', () => {
   const a = plane.create(pilot(), 12), b = plane.create(pilot(), 12);
   const r = random(12), control = () => input(r() * 1.6 - .8, r() * 1.2 - .6, {}, .7);

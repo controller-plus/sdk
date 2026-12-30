@@ -42,7 +42,7 @@ Builders return plain objects without validation. Options are copied into the pa
 
 | Full signature | Return |
 | --- | --- |
-| `surface({ id, root, turn = null, accent = null, minApp = null })` | `{ kind: 'surface', surface: { v: 1, id: String(id), root, turn?, accent? }, minApp? }`. Truthy optional fields are included. `minApp` **does nothing yet**: nothing checks it, `viewFor` included. Use room `requires` for app gating. |
+| `surface({ id, root, turn = null, accent = null, minApp = null, volumeKeys = null })` | `{ kind: 'surface', surface: { v: 1, id: String(id), root, turn?, accent? }, minApp?, volumeKeys? }`. Truthy optional fields are included. `volumeKeys: { up?, down? }` names keys by `id` that an Android phone's [volume buttons](input-api.md#volume-buttons) press too. `minApp` **does nothing yet**: nothing checks it, `viewFor` included. Use room `requires` for app gating. |
 | `row(children, options = {})` | `{ type: 'row', children, ...options }`, horizontal split. |
 | `column(children, options = {})` | `{ type: 'column', children, ...options }`, vertical split. |
 | `spacer(options = {})` | `{ type: 'spacer', ...options }`, empty layout space. |
@@ -64,21 +64,22 @@ The budget is 160 nodes plus keys, depth 0–6, 12 children per group and 32 key
 
 ## Layout helpers
 
-These operate on a normalized description. Rectangles are `[x, y, width, height]` in design units. The browser rotates portrait game screens before fitting them, so they use the same landscape layout and touch mapping. `surfaceFit` retains its 450-unit portrait fit for standalone callers. Landscape keeps the controller's existing design height and minimum width. Both account for safe areas. Pass `fit.scale` to `layoutSurface` so it can reserve 44 CSS pixels for keys before allocating preferred sizes; a lone action key reserves a larger 96-unit keycap. Drawing-tool columns adapt to the available height. Descriptions still need to fit their key count and screen size.
+These operate on a normalized description. Rectangles are `[x, y, width, height]` in design units. The browser rotates portrait game screens before fitting them, so they use the same landscape layout and touch mapping. `surfaceFit` retains its 450-unit portrait fit for standalone callers. Landscape keeps the controller's existing design height and minimum width. Both account for safe areas. Pass `fit.scale` to `layoutSurface` so it can reserve 44 CSS pixels for keys before allocating preferred sizes; a lone action key reserves 64. A `paddle` key, such as a page key beside a display, needs 44, and a row is never lower than one whole key. Drawing-tool columns adapt to the available height. Descriptions still need to fit their key count and screen size.
 
 
 | Full signature | Parameters and return |
 | --- | --- |
-| `surfaceFit(width, height, insets = {})` | CSS pixels and optional `{ left, right, bottom }` safe insets; returns `{ size, scale, side, bottom, corner }`. Use the same fit for layout, painting and input coordinates. |
-| `layoutSurface(desc, fit)` | `fit: { size: [W, H], side, bottom }`; returns `{ content: Rect, parts: [{ node, rect, path, menu? }] }`. Rows/columns allocate fixed sizes before weighted space. Narrow rows stack when their parts need more width. Stacked groups reserve room for their contents before sharing spare height. When a short landscape screen cannot give every part its preferred size, each part gives up its preference (a lone key's extra size, for example) down to 44 px keys before any key gets smaller. Key trays have height limits; spare height goes to LCDs, paper or trackpads. Canvas preserves aspect. `path` is child indices joined by dots. |
-| `keyGrid(part, rect)` | Keys node and tray slot; returns `[{ key, rect }]`. Auto-selects columns when absent; drawing-tool trays also adapt their columns when a narrow row becomes a wide strip. Uses 12-unit inner padding and gaps. Round keys cap at 96 units, or 190 for a lone buzzer; square keys cap at 96 and screen keys at 132. Tiles and paddles keep their proportions rather than stretching across their slot. |
+| `surfaceFit(width, height, insets = {})` | CSS pixels and optional `{ left, right, bottom }` safe insets; returns `{ size, scale, side, bottom, corner, square }`. `square` marks a nearly square phone, such as an opened foldable. Use the same fit for layout, painting and input coordinates. |
+| `surfaceBody(fit): Rect` | The controller's body, `[x, y, width, height]`: black all round it, clear of the safe areas. Every part keeps inside it. |
+| `layoutSurface(desc, fit)` | `fit: { size: [W, H], side, bottom }`; returns `{ content: Rect, parts: [{ node, rect, path, menu? }] }`. Rows/columns allocate fixed sizes before weighted space. Narrow rows stack when their parts need more width. Stacked groups reserve room for their contents before sharing spare height. When a short landscape screen cannot give every part its preferred size, each part gives up its preference (a lone key's extra size, for example) down to 44 px keys before any key gets smaller. In landscape, key trays fill the body. The width that keys at their widest shape cannot use goes to an LCD, a trackpad or a lone tile in the same row. Canvas preserves aspect. `path` is child indices joined by dots. |
+| `keyGrid(part, rect)` | Keys node and tray slot; returns `[{ key, rect }]`. Auto-selects columns when absent; drawing-tool trays also adapt their columns when a narrow row becomes a wide strip. Uses 12-unit inner padding and gaps. Round keys cap at 96 units, or 190 for a lone buzzer. Other keys are wide rather than square: at most 1.75 times their height for `screen`, 1.9 for `square` (1 with an icon), 3.6 for `tile` and 3.5 for `paddle`. A lone tile fills its slot. On a nearly square phone, screen keys may be a quarter taller than wide. |
 | `keyboardGrid(rows, rect, { direction = 'ltr' } = {})` | Keyboard rows with optional key `width` units; returns `[{ key, rect }]` for painting and hit testing. Ordinary keys stay within a 1.3:1 aspect ratio. Wider controls retain their units. `direction` can be `'ltr'` or `'rtl'`. |
 | `keyTray(part, rect): Rect` | Bounding tray around the key cluster with 12-unit padding. Empty grid returns input rect. |
 | `hitSurface(layout, point)` | Return first leaf part containing `[x, y]`, or `null`. Despite the helper's name, it does not identify an individual key; use `keyGrid` for that. |
 | `timerLeft(timer, receivedAt, now): number` | `timer.left` is seconds; timestamps are milliseconds. Subtract elapsed time, clamped at zero. |
 
 
-The content box starts at `[fit.side + 12, 14]`, with bottom keep-out `fit.bottom + 12`. Include an LCD: the topmost, rightmost LCD receives the single MENU key. Excessively large fixed sizes or gaps can produce unusable layouts; normalization is not a guarantee that arbitrary trees fit. Keep controls few and inspect target screen sizes.
+The content box is the body less an edge of 14 units at the sides and 13 above and below. Include an LCD: the topmost, rightmost LCD receives the single MENU key. Excessively large fixed sizes or gaps can produce unusable layouts; normalization is not a guarantee that arbitrary trees fit. Keep controls few and inspect target screen sizes.
 
 ## Compatibility helpers
 

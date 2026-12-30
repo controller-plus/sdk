@@ -209,8 +209,8 @@ dialog .guide dd{margin:2px 0 0}
 .entry-shell #code-message{margin:12px 0 0;min-height:3.3em}
 .entry-shell #code-message.error{width:fit-content;max-width:100%;padding:2px 6px;background:#35442a;color:#c9d7ac}
 @media(prefers-reduced-motion:reduce){.code-cells:focus-within .code-cell.cursor::after{animation:none}}
-/* JOIN lights up (red, like SCAN) only once all six characters are in. */
-.entry-scroll-keys #code-join:disabled{border-color:#35313b;background:linear-gradient(#66616b,#44404b);box-shadow:inset 0 2px #ffffff38,0 3px #2d2932,0 0 0 3px #a49d98;color:#9d969e}
+/* JOIN is pale until all six characters are in. Then it lights up. */
+.entry-scroll-keys #code-join:disabled{opacity:.45}
 
 /* SCAN QR (Kaan, 18 Dec 2026): the scan screen's own key, lime rubber with a viewfinder printed on
    it and a ring that breathes round it, the one light on the handheld to follow (steady when motion

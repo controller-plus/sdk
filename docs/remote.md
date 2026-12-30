@@ -285,7 +285,7 @@ Use the estimate for a short swing, not a location maintained across a rally. It
 
 ## Browser permission
 
-Motion requires a secure page and supported browser APIs. On iOS Safari, tap the **MOTION** key on Remote or turn Motion on in MENU. Both permission requests start inside that tap; no prompt is requested during QR join. A denied request, an insecure page, missing sensors or stopped samples shows a short code and touch instructions. A and touch aim work throughout. MENU offers Connection details. [Report a problem](status-codes.md#report-a-problem) appears only when the host supplies its support email.
+Motion requires a secure page and supported browser APIs. On iOS Safari, tap the **MOTION** key on Remote or turn on **MENU → Controls → Motion**. Both permission requests start inside that tap; no prompt is requested during QR join. A denied request, an insecure page, missing sensors or stopped samples shows a short code and touch instructions. A and touch aim work throughout. MENU offers Connection details. [Report a problem](status-codes.md#report-a-problem) appears only when the host supplies its support email.
 
 The main LCD shows player/connection information and the game readout. The second LCD holds the three motion pages. Tap the main LCD for Connection details; long messages and the settings guide use MENU's scrollable LCD. No third notice LCD sits on the controller face.
 

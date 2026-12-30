@@ -65,7 +65,8 @@ test('LCD warns at game start and on legacy cues, once per game, then restores g
     const captures=process.env.PLAYTEST_BROWSER_CAPTURE_DIR;
     if(captures){await mkdir(captures,{recursive:true});await p.screenshot(path.join(captures,'remote-rumble-off.png'));}
     assert.deepEqual(await p.evaluate("[...document.querySelectorAll('.remote-readout-line')].filter(e=>!e.hidden).map(e=>e.textContent)"),remote.instruments.lcd,'warning leaves all game rows visible');
-    await waitFor(()=>p.evaluate("document.querySelector('.remote-notice').textContent==='MENU > GAME RUMBLE'"),{timeoutMs:3500});
+    await waitFor(()=>p.evaluate("document.querySelector('.remote-notice').textContent==='MENU > SOUND AND VIBRATION'"),{timeoutMs:3500});
+    assert.deepEqual((await p.evaluate("controllerPlusTest.menuRows()")).filter(r=>['Game rumble','Game sounds'].includes(r.title)).map(r=>r.list),['Sound and vibration','Sound and vibration'],'both switches stand where the notice sends the player');
     await waitFor(()=>p.evaluate("!document.getElementById('status-text').textContent.includes('RUMBLE IS OFF')"),{timeoutMs:4500});
     host.setView(seat.playerId,{...remote,feedback:['rumble']});
     await new Promise(r=>setTimeout(r,120));
