@@ -63,7 +63,7 @@ Ink Heist and Midnight Table also accept a `modes` map keyed by player ID: `surf
 
 Rally Court also has its own host and 3D scene; use [the tennis guide](rally-court.md). The other shared-screen renderer is [render.mjs](../examples/games/render.mjs); [scene.mjs](../examples/games/scene.mjs) adds animation, interpolation and sound.
 
-While your room waits for players, `createScene` lets the chosen game play itself behind its title, without a sound. Give it the title with `scene.setLobby({ gameId, title, players })`. After a round, `scene.push(null)` goes back to it. `createScene(canvas, { attract: false })` shows a still picture instead, and so does a computer that asks for reduced motion.
+While your room waits for players, `createScene` lets the chosen game play itself behind its title, without a sound. Give it the title with `scene.setLobby({ gameId, title, players })`. `genre` and `description` add the small line above the title and up to three lines below it. For words that are not English, add their `language` (such as `tr` or `ar`): it decides the capitals and the reading direction. After a round, `scene.push(null)` goes back to it. `createScene(canvas, { attract: false })` shows a still picture instead, and so does a computer that asks for reduced motion.
 
 Each definition's `help` lists what to press and what it does, for every kind of controller: `help.wheel` of Bumper Circuit starts with `['Tilt', 'Steer']` and `['GAS', 'Drive']`. [controller.plus/play](https://controller.plus/play) prints that list beside the game.
 

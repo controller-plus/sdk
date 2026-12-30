@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.44.1 (30 December 2026)
+
+- **Demos:** the title over a waiting game stays inside the picture in Japanese, Chinese and Thai, a long description ends with a whole sentence, and capitals follow the language. In Arabic, Hebrew, Persian and Urdu the card is mirrored. `scene.setLobby()` takes the `language` of its words.
+
 ## 0.44.0 (30 December 2026)
 
 **Big buttons beside the pedals** · Name the one or two buttons your driving or flying game has besides its pedals in [`cockpit`](docs/input-api.md#big-buttons-beside-the-pedals). The player gets those, each as wide as two thumbs, in place of the arrows, the four round buttons, SELECT, L and R. Pick a look for each: a turbine, a racing tire, a red fire button or a plain one. `instruments.charge` fills the ring of lights around a button. Your game reads the same buttons as before.

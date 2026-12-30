@@ -707,13 +707,30 @@ export function renderLobbyCard(ctx, info, options = {}) {
   ctx.restore();
 }
 
+// Japanese, Chinese, Thai and their like write no space between words.
+const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+const segments = (text, granularity) => typeof Intl === "object" && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity }).segment(text)] : null;
+/** The parts a line may end after, each with the space in front of it: the words. A comma or full stop
+ *  never starts a line. */
+function lineParts(text) {
+  return String(text || "").split(/\s+/).filter(Boolean).flatMap((word, i) => {
+    const space = i ? " " : "";
+    if (!UNSPACED.test(word)) return [space + word];
+    const parts = [];
+    for (const part of segments(word, "word")?.map((s) => s.segment) || word) {
+      if (parts.length && (!/[\p{L}\p{N}]/u.test(part) || /[\p{Ps}\p{Pi}]$/u.test(parts.at(-1)))) parts[parts.length - 1] += part;
+      else parts.push(part);
+    }
+    return [space + parts[0], ...parts.slice(1)];
+  });
+}
 /** Lines of at most `max` pixels, and all about as long as each other: no last line of one word. */
 function balancedLines(ctx, text, max) {
-  const words = String(text || "").split(/\s+/).filter(Boolean);
-  const wrap = (width) => words.reduce((lines, word) => {
-    const next = lines.length ? `${lines.at(-1)} ${word}` : word;
+  const parts = lineParts(text);
+  const wrap = (width) => parts.reduce((lines, part) => {
+    const next = lines.length ? lines.at(-1) + part : part;
     if (lines.length && ctx.measureText(next).width <= width) lines[lines.length - 1] = next;
-    else lines.push(word);
+    else lines.push(part.trimStart());
     return lines;
   }, []);
   let lines = wrap(max);
@@ -724,6 +741,22 @@ function balancedLines(ctx, text, max) {
   }
   return lines;
 }
+/** A game's description in at most three lines: slightly smaller type if that is enough, otherwise without
+ *  its last sentences. It never stops inside a sentence. */
+let fitted = { key: "" };
+function describe(ctx, text, max) {
+  const font = (size) => { ctx.font = `600 ${size}px ${FONTS.ui}`; };
+  font(21);
+  const key = `${max} ${ctx.measureText(text).width} ${text}`; // the width changes once the page's font is there
+  if (fitted.key === key) return fitted;
+  const sentences = segments(text, "sentence")?.map((s) => s.segment) || text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+  for (let n = sentences.length; n > 0; n--) for (const size of [21, 20, 19]) {
+    font(size);
+    const lines = balancedLines(ctx, sentences.slice(0, n).join(""), max);
+    if (lines.length <= 3 || (n === 1 && size === 19)) return (fitted = { key, size, lines });
+  }
+  return { key, size: 21, lines: [] };
+}
 /** The largest type up to `size` that keeps a line inside `max`, and not below two thirds of it. */
 function sizeFor(ctx, text, size, max, weight, family) {
   const width = textWidth(ctx, text, size, weight, family);
@@ -732,13 +765,18 @@ function sizeFor(ctx, text, size, max, weight, family) {
 
 // The title sits in the lower third, so the game above it is seen whole: its name and one sentence on the
 // left, what to do next on the right. `info.qr` (a canvas or picture) puts the code itself on the screen,
-// and `info.words` has the few words of the card in another language. Below `floor` (a part of the height)
+// and `info.words` has the few words of the card in another language, `info.language` its tag: it decides the
+// capitals, and Arabic, Hebrew, Persian and Urdu get the card mirrored. Below `floor` (a part of the height)
 // there is no picture, so the shade is complete there.
 const LOBBY_PLAIN = { accent: "#ffc861", backdrop: null };
 const LOBBY_WORDS = { scan: "Scan to play", how: "with your phone's camera", code: "Code {0}", one: "One more player", more: "{0} more players", ready: "Get ready" };
 function lobbyCard(f, info, floor = 1) {
   const { ctx, time } = f, theme = LOBBY[info.gameId] || LOBBY_PLAIN, x = 64, right = SCREEN_W - 64;
   const words = { ...LOBBY_WORDS, ...info.words }, say = (key, value) => String(words[key]).replace("{0}", value);
+  const upper = (text) => info.language ? String(text).toLocaleUpperCase(info.language) : String(text).toUpperCase();
+  const rtl = /^(ar|fa|he|ur)\b/.test(info.language || ""), align = rtl ? "right" : "left";
+  ctx.save();
+  ctx.direction = rtl ? "rtl" : "ltr";
   const bottom = Math.max(560, SCREEN_H * floor), g = ctx.createLinearGradient(0, 330, 0, bottom);
   g.addColorStop(0, "rgba(7,9,15,0)");
   g.addColorStop(150 / (bottom - 330), "rgba(7,9,15,0.76)");
@@ -747,23 +785,23 @@ function lobbyCard(f, info, floor = 1) {
   ctx.fillRect(-2000, 330, 5280, 4000);
   // What to do next.
   const players = (info.players || []).slice(0, 8), min = info.minPlayers || 1, ready = players.length >= min;
-  const panelW = 404, panelX = right - panelW;
+  const panelW = 404, panelX = rtl ? x : right - panelW, inPanel = (d, w = 0) => rtl ? panelX + panelW - d - w : panelX + d; // d from the edge where reading starts
   if (ready && info.startHint) drawStartBadge(f, theme.accent, info.startHint, panelX + panelW / 2, 592);
   else {
     const qr = info.qr && !players.length ? info.qr : null, h = qr ? 176 : 104, y = 656 - h, pulse = 0.5 + 0.5 * Math.sin(time * 3);
     glassPanel(ctx, panelX, y, panelW, h, { fill: "rgba(14,17,26,0.9)", accent: theme.accent, r: 20 });
-    let tx = panelX + 92;
+    let from = 92;
     if (qr) {
       ctx.fillStyle = "#ffffff";
-      roundRect(ctx, panelX + 14, y + 14, 148, 148, 12);
+      roundRect(ctx, inPanel(14, 148), y + 14, 148, 148, 12);
       ctx.fill();
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(qr, panelX + 22, y + 22, 132, 132);
+      ctx.drawImage(qr, inPanel(22, 132), y + 22, 132, 132);
       ctx.imageSmoothingEnabled = true;
-      tx = panelX + 182;
+      from = 182;
     } else {
       ctx.save();
-      ctx.translate(panelX + 48, y + h / 2);
+      ctx.translate(inPanel(48), y + h / 2);
       ctx.strokeStyle = theme.accent;
       ctx.lineWidth = 3.5;
       roundRect(ctx, -16, -27, 32, 54, 7);
@@ -774,25 +812,22 @@ function lobbyCard(f, info, floor = 1) {
       ctx.restore();
     }
     const more = players.length ? min - players.length : 0, mid = y + h / 2;
-    const head = (more > 0 ? (more === 1 ? say("one") : say("more", more)) : players.length ? say("ready") : say("scan")).toUpperCase(), room = right - tx - 18;
+    const head = upper(more > 0 ? (more === 1 ? say("one") : say("more", more)) : players.length ? say("ready") : say("scan")), room = panelW - from - 18, tx = inPanel(from);
     const how = players.length && more <= 0 ? "" : say("how"); // how to join, for a player who is still missing
-    drawText(ctx, head, tx, how ? mid - 15 : mid + 1, { size: sizeFor(ctx, head, 28, room, 900, FONTS.ui), weight: 900, color: "#ffffff", maxWidth: room });
-    if (how) drawText(ctx, how, tx, mid + 18, { size: sizeFor(ctx, how, 18, room, 600, FONTS.ui), weight: 600, color: "#c9c3d2", maxWidth: room });
-    if (qr && info.room) drawText(ctx, say("code", info.room), tx, mid + 48, { size: 17, weight: 800, color: theme.accent, maxWidth: room });
+    drawText(ctx, head, tx, how ? mid - 15 : mid + 1, { size: sizeFor(ctx, head, 28, room, 900, FONTS.ui), weight: 900, color: "#ffffff", maxWidth: room, align });
+    if (how) drawText(ctx, how, tx, mid + 18, { size: sizeFor(ctx, how, 18, room, 600, FONTS.ui), weight: 600, color: "#c9c3d2", maxWidth: room, align });
+    if (qr && info.room) drawText(ctx, say("code", info.room), tx, mid + 48, { size: 17, weight: 800, color: theme.accent, maxWidth: room, align });
   }
   // The game: its kind, its name and one sentence.
-  const width = panelX - x - 56;
-  ctx.save();
-  ctx.font = `600 21px ${FONTS.ui}`;
-  const shown = balancedLines(ctx, info.description, width).slice(0, 3), top = 652 - (shown.length - 1) * 29;
-  ctx.restore();
-  shown.forEach((line, i) => drawText(ctx, line, x, top + i * 29, { size: 21, weight: 600, color: "#e6e0d3" }));
+  const width = right - x - panelW - 56, start = rtl ? right : x;
+  const { lines, size } = describe(ctx, String(info.description || ""), width), top = 652 - Math.max(0, lines.length - 1) * 29;
+  lines.forEach((line, i) => drawText(ctx, line, start, top + i * 29, { size, weight: 600, color: "#e6e0d3", align }));
   const title = info.title || "Game room";
-  bigText(ctx, title, x, top - 58, sizeFor(ctx, title, 68, width, 900, FONTS.display), "#fff6e3", { align: "left" });
-  if (info.genre) caps(ctx, String(info.genre).toUpperCase(), x + 2, top - 114, theme.accent, 17);
+  bigText(ctx, title, start, top - 58, sizeFor(ctx, title, 68, width, 900, FONTS.display), "#fff6e3", { align });
+  if (info.genre) drawText(ctx, upper(info.genre), start + (rtl ? -2 : 2), top - 114, { size: 17, weight: 800, color: theme.accent, spacing: rtl ? 0 : 2, align });
   // Who is in.
   players.forEach((p, i) => {
-    const row = Math.floor(i / 4), n = Math.min(4, players.length - row * 4), w = 150, cx = right - (n - (i % 4)) * (w + 10) + 10, cy = 420 - (ready && info.startHint ? 0 : -52) - row * 54 + (ready && info.startHint ? 34 : 0);
+    const row = Math.floor(i / 4), n = Math.min(4, players.length - row * 4), w = 150, cx = rtl ? x + (i % 4) * (w + 10) : right - (n - (i % 4)) * (w + 10) + 10, cy = 420 - (ready && info.startHint ? 0 : -52) - row * 54 + (ready && info.startHint ? 34 : 0);
     ctx.fillStyle = "rgba(14,17,26,0.9)";
     roundRect(ctx, cx, cy, w, 44, 22);
     ctx.fill();
@@ -807,6 +842,7 @@ function lobbyCard(f, info, floor = 1) {
     drawText(ctx, (p.name || "?").slice(0, 1).toUpperCase(), cx + 22, cy + 23, { size: 14, weight: 900, color: "#10131c", align: "center" });
     drawText(ctx, p.name, cx + 42, cy + 22, { size: 17, weight: 700, color: p.connected === false ? "#8e8798" : "#f2ecdf", maxWidth: w - 54 });
   });
+  ctx.restore();
 }
 
 /** What starts the round, once and large ("Press START to play"), beside a pulsing key. */
