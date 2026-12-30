@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.44.3 (30 December 2026)
+
+- **Demos:** Sky Slalom's waiting screen flies one long calm line through the rings. Before, the plane jerked up and down over the rooftops.
+
 ## 0.44.2 (30 December 2026)
 
 - **Demos:** Run and Gun's waiting screen moves like a slow camera in front of the saloon. Before, the view jumped between two targets many times a second.

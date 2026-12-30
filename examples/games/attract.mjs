@@ -47,6 +47,17 @@ const PILOTS = {
     if (time < (m.until ?? 0)) {if (m.act === 'roll' && far > 170) held[5] = 1; if (m.act === 'fire') held[0] = Math.floor(time * 3) % 2; if (m.act === 'boost') held[3] = 1;}
     return {[p.id]: pad([clamp(-side * 1.7, -.8, .8), 0, 0, 0], held)};
   }},
+  // Flies the race as one long line: it steers for a point on the way through the next two rings, high above the roofs,
+  // and moves the stick slowly, because the camera hangs behind this plane. The others fly by themselves.
+  'sky-slalom': {players: 4, bots: 3, play({public: s}, m) {
+    const p = s.pilots[0], way = s.gates.slice(p.next, p.next + 3); if (!way.length) return {[p.id]: pad([0, 0, 0, 0], {7: .3})};
+    let from = p, left = 170, to = way[0];
+    for (const ring of way) {to = ring; const d = Math.hypot(ring.x - from.x, ring.z - from.z); if (d >= left) break; left -= d; from = ring;}
+    const d = Math.hypot(to.x - from.x, to.z - from.z) || 1, k = clamp(left / d, 0, 1), x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k, z = from.z + (to.z - from.z) * k;
+    const side = wrap(Math.atan2(x - p.x, z - p.z) - p.yaw), up = Math.atan2(y - p.y, Math.hypot(x - p.x, z - p.z)), soft = (n, want) => n + (want - n) * .05;
+    m.x = soft(m.x ?? 0, clamp(side * 1.9, -.7, .7)); m.y = soft(m.y ?? 0, clamp(up / .74, -.5, .5));
+    return {[p.id]: pad([m.x, m.y, 0, 0], {7: .45})};
+  }},
   // Brings the crosshair to the nearest can or bottle and fires when it is there.
   'shooter-demo': {players: 1, options: {mode: 'gamepad'}, play({public: s}, m, time) {
     const id = s.players[0].id, shot = t => project([t.x + t.vx * .09, t.y + t.vy * .09, t.z + t.vz * .09]);
@@ -134,12 +145,13 @@ const PILOTS = {
   }},
 };
 // Games with computer players of their own: how many take part.
-const TABLES = {'bumper-circuit': 6, 'sky-slalom': 4, 'orbit-crew': 4, 'midnight-table': 6, 'ink-heist': 5, 'rally-court': 4};
+const TABLES = {'bumper-circuit': 6, 'orbit-crew': 4, 'midnight-table': 6, 'ink-heist': 5, 'rally-court': 4};
 // Where a round starts to be worth watching (skip, seconds), how long its end stays (rest, seconds; hold
-// stops on the last moment before it instead), and how far the picture moves up to clear the title (lift, of its height).
+// stops on the last moment before it instead), how far the picture moves up to clear the title (lift, of its height),
+// and how quickly the shown plane's nose follows (ease, per second), because the camera hangs on it.
 const SHOW = {
   'racket-demo': {skip: 3, lift: .1}, 'gamepad-demo': {skip: 1, lift: .1}, 'shooter-demo': {skip: 5, rest: 1.5, lift: .08}, 'plane-demo': {skip: 1.5, lift: .1},
-  'car-demo': {skip: 5, lift: .06}, 'run-and-gun-demo': {skip: 5, rest: 1.5, lift: .17}, 'bumper-circuit': {skip: 6, rest: 2}, 'sky-slalom': {skip: 6, rest: 1.5, lift: .08},
+  'car-demo': {skip: 5, lift: .06}, 'run-and-gun-demo': {skip: 5, rest: 1.5, lift: .17}, 'bumper-circuit': {skip: 6, rest: 2}, 'sky-slalom': {skip: 6, rest: 1.5, lift: .08, ease: 3},
   'orbit-crew': {skip: 16, rest: 1.5, lift: .11}, 'midnight-table': {skip: 6, rest: 5, lift: .03}, 'ink-heist': {skip: 9, hold: true, lift: .09}, 'signal-vault': {skip: 2, rest: 4}, 'rally-court': {skip: 6, rest: 1, lift: .1},
 };
 const FADE = .45;
@@ -154,12 +166,12 @@ export const canAttract = id => !!GAMES[id] && !!(PILOTS[id] || TABLES[id]);
  */
 export function createAttract(id, seed = 11) {
   if (!canAttract(id)) throw new Error('This game cannot play itself.');
-  const game = GAMES[id], pilot = PILOTS[id], count = pilot?.players || TABLES[id], {skip = 0, rest = 0, hold = false, lift = 0} = SHOW[id] || {};
-  let state, memory, random, time, rounds = 0, left = 0, since = 0, owed = 0;
+  const game = GAMES[id], pilot = PILOTS[id], count = pilot?.players || TABLES[id], {skip = 0, rest = 0, hold = false, lift = 0, ease = 0} = SHOW[id] || {};
+  let state, memory, random, time, nose, rounds = 0, left = 0, since = 0, owed = 0;
   function begin() {
-    const players = CAST.slice(0, count).map(([name, color], i) => ({id: `demo-${i + 1}`, name, color, ...(pilot ? {source: 'gamepad', controllerMode: 'gamepad'} : {bot: true})}));
+    const players = CAST.slice(0, count).map(([name, color], i) => ({id: `demo-${i + 1}`, name, color, ...(pilot && i < count - (pilot.bots || 0) ? {source: 'gamepad', controllerMode: 'gamepad'} : {bot: true})}));
     ({state} = createGame(id, players, seed + rounds * 97, pilot?.options));
-    memory = {}; random = dice(seed + rounds * 31); time = 0; left = 0; rounds++;
+    memory = {}; random = dice(seed + rounds * 31); time = 0; left = 0; nose = 0; rounds++;
     for (let t = 0; t < skip; t += STEP) tick();
     since = 0;
   }
@@ -170,6 +182,7 @@ export function createAttract(id, seed = 11) {
     const before = hold ? structuredClone(state.public) : null;
     game.step(state, pilot ? pilot.play(state, memory, time, random) : {}, STEP);
     if (state.secret?.feedback) state.secret.feedback.length = 0;
+    if (ease) nose += (state.public.pilots[0].pitch - nose) * (1 - Math.exp(-ease * STEP));
     if (ended(state.public)) {left += STEP; if (before && !ended(before)) state.public = before;}
   }
   begin();
@@ -182,6 +195,7 @@ export function createAttract(id, seed = 11) {
     },
     picture() {
       const s = structuredClone(state.public);
+      if (ease) s.pilots[0].pitch = nose;
       if (!pilot) for (const list of [s.players, s.cars, s.pilots, s.ships]) if (list?.[0]) delete list[0].bot;
       return s;
     },
