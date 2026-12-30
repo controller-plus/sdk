@@ -10,6 +10,8 @@
 // 1920 x 1080. The simulation's world has +x to the pilot's right on screen, so the renderer
 // mirrors x into Three.js's right-handed space.
 import * as T from '../../vendor/three/three.module.min.js';
+import {slalomMenu} from './flight.mjs';
+import {drawMenu, menuFoot} from './pause-menu.mjs';
 import {createKit, skyDome, puffMesh, puffTexture, glowTexture, buildPlane} from './flight-art.mjs';
 import {courseOf, block, BLOCK} from './slalom-city.mjs';
 import {eulerAttitude} from './demo-flight.mjs';
@@ -686,6 +688,15 @@ function hud(ctx, s, p, vp, view, now, reduced, count) {
     text(ctx, `${p.passed}/${s.gates.length} rings · ${p.dared || 0} red · ${p.popped} balloons`, cx, vp.y + vp.h * .36 + 62 * k, 14 * k, 800, CREAM, 'center');
   }
   if (count === 1) controller(ctx, p, vp, k, s);
+  if ((p.menu || p.connected === false) && s.phase !== 'end') {
+    // This pilot's own part of the picture waits; the others fly on.
+    ctx.fillStyle = 'rgba(40,20,10,.45)'; ctx.fillRect(vp.x, vp.y, vp.w, vp.h);
+    if (p.connected === false) board(ctx, 'Reconnect to fly on', cx, vp.y + vp.h / 2, 26 * k, CREAM, INK);
+    else {
+      const size = Math.min(k, vp.w / 520); ctx.translate(count > 1 ? cx - 216 * size : vp.x + 72 * size, vp.y + (count > 1 ? 130 : 214) * size); ctx.scale(size, size);
+      drawMenu(ctx, p, slalomMenu(s), {x: 0, y: 0, foot: menuFoot(p.mode, p.source), accent: YELLOW, ink: INK, panel: 'rgba(23,19,28,.94)', text: '#ffffff', soft: CREAM, font: FONT, radius: 14});
+    }
+  }
   ctx.restore();
 }
 
@@ -737,11 +748,6 @@ function overlay(ctx, s, width, height, now, options) {
     }
   } else if (s.phase === 'play' && s.time < .9) {
     ctx.save(); ctx.globalAlpha = 1 - s.time / .9; inked(ctx, 'GO!', 640, 330, 130 * (1 + s.time * .25), YELLOW); ctx.restore();
-  }
-  if (s.paused && s.phase !== 'end') {
-    ctx.fillStyle = 'rgba(40,20,10,.45)'; ctx.fillRect(0, 0, 1280, 720);
-    tag(ctx, 430, 314, 420, 84, CREAM, 14);
-    text(ctx, 'Paused', 640, 342, 28, 900, INK, 'center'); text(ctx, 'Press START on your phone, or reconnect, to fly on.', 640, 374, 16, 700, '#5a4a40', 'center');
   }
   if (s.phase === 'end') {
     const r = s.result || {}, people = s.pilots.filter(p => !p.bot), solo = people.length === 1, me = people[0];

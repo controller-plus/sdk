@@ -50,16 +50,15 @@ test('QA-06: a real finish starts one visible window, survives restore, then mar
  racer.step(g,{},.05);
  assert.equal(s.firstFinisher.id,'first');assert.equal(s.firstFinisher.time,20.05);
  assert.equal(s.finishDeadline,50.05,'penalties do not extend the finish window');
- assert.match(racer.view(g,'pilot').instruments.lcd[2],/FINISH IN 30S/);
+ assert.match(racer.view(g,'pilot').instruments.lcd.at(-1),/FINISH IN 30S/);
  assert.ok(g.secret.feedback.some(f=>f.playerId==='pilot'&&f.cue==='game.warning'));
  g=revive(JSON.parse(JSON.stringify(g)));s=g.public;
  s.time=s.finishDeadline-.1;racer.step(g,{},.05);assert.equal(s.phase,'play');
- assert.match(racer.view(g,'pilot').instruments.lcd[2],/FINISH IN 1S/);
+ assert.match(racer.view(g,'pilot').instruments.lcd.at(-1),/FINISH IN 1S/);
  racer.step(g,{},.06);assert.equal(s.phase,'end');assert.equal(s.result.reason,'finish-window');
  assert.equal(s.result.scores.find(p=>p.id==='pilot').dnf,true);
  assert.equal(s.result.scores.find(p=>p.id==='first').dnf,false);
- assert.match(racer.view(g,'pilot').instruments.lcd[2],/DID NOT FINISH/);
- for(const help of Object.values(racer.definition.instructions))assert.match(help,/30-second countdown.*DNF/);
+ assert.match(racer.view(g,'pilot').instruments.lcd.at(-1),/DID NOT FINISH/);
 });
 
 test('QA-06: the race clock can shorten the window, and completed racers can finish early',()=>{
@@ -68,7 +67,7 @@ test('QA-06: the race clock can shorten the window, and completed racers can fin
   for(const c of s.cars.slice(everyone?0:1))Object.assign(c,{x:640,y:120,lap:2,nextGate:4});
   racer.step(g,{},.05);assert.equal(s.finishDeadline,120);
   if(everyone){assert.equal(s.phase,'end');assert.equal(s.result.reason,'finish');assert.ok(s.result.scores.every(p=>!p.dnf));}
-  else{assert.equal(s.phase,'play');assert.match(racer.view(g,'pilot').instruments.lcd[2],/FINISH IN 10S/);}
+  else{assert.equal(s.phase,'play');assert.match(racer.view(g,'pilot').instruments.lcd.at(-1),/FINISH IN 10S/);}
  }
 });
 

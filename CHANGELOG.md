@@ -2,6 +2,18 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.44.0 (30 December 2026)
+
+**Big buttons beside the pedals** · Name the one or two buttons your driving or flying game has besides its pedals in [`cockpit`](docs/input-api.md#big-buttons-beside-the-pedals). The player gets those, each as wide as two thumbs, in place of the arrows, the four round buttons, SELECT, L and R. Pick a look for each: a turbine, a racing tire, a red fire button or a plain one. `instruments.charge` fills the ring of lights around a button. Your game reads the same buttons as before.
+
+**A menu on the phone** · While your game's menu is open, send it as [`menu`](docs/input-api.md#a-menu-on-the-phone). The wheel makes room for arrows, a green check, a red back arrow and your list on the display. [pause-menu.mjs](examples/games/pause-menu.mjs) is ready to use, also for keyboards and real gamepads.
+
+**Wheel and Flight** · In every other game the four round buttons are a third larger and further apart, and the display is wider. When a game changes its buttons, the wheel lets go of everything a thumb was holding.
+
+**Test driver** · If Chrome does not start, the test tells you why.
+
+**Demo games** · While nobody has joined, every game plays itself behind its title. Car Demo and Bumper Circuit have a DRIFT button beside the brake and a BOOST button beside the gas. Plane Demo and Sky Slalom have BOOST beside the throttle and FIRE under the right thumb. START opens a menu in all four, for example to put the car back on the road. If you use [`createScene`](examples/games/scene.mjs) in your own page, `{ attract: false }` keeps the still picture.
+
 ## 0.43.0 (30 December 2026)
 
 **Wheel and Flight** · The browser controller works like the new phone apps. The gas stays where the player leaves it, so the right thumb is free for the four buttons. The left thumb has a D-pad, and L and R are in the corners. Pull the throttle below zero to brake. **MENU → Controls → Gas pedal** brings back a pedal that returns to zero. Your game reads the same buttons and axes as before: [what each control sends](docs/input-api.md).

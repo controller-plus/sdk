@@ -14,6 +14,8 @@ Keep one full input state per player and sample it from the game loop. Phone and
 - [Held input and press edges](#held-input-and-press-edges)
 - [Named actions and physical controllers](#named-actions-and-physical-controllers)
 - [Gamepad, wheel, flight and Remote](#gamepad-wheel-flight-and-remote)
+  - [Big buttons beside the pedals](#big-buttons-beside-the-pedals)
+  - [A menu on the phone](#a-menu-on-the-phone)
 - [Choose the sticks, buttons and shoulders](#choose-the-sticks-buttons-and-shoulders)
 - [Volume buttons](#volume-buttons)
 - [Motion and custom events](#motion-and-custom-events)
@@ -88,7 +90,9 @@ RelayRoom emits physical input when it changes, not periodic refreshes. Passing 
 
 Send `kind: 'gamepad'` to allow the player's built-in controls. `completeControls: true` requests all controls including both sticks. `labels: 'classic'`, `'standard'` or `'playstation'` suggests lettering (PlayStation shapes are drawn by controllers that can; older ones show classic letters).
 
-![The wheel in Bumper Circuit, with round keys that say RESET, DRIFT, BRAKE and BOOST](images/wheel-controls.webp)
+![The regular wheel: a brake, arrows, the wheel, the four round buttons A, B, X and Y, and the gas, with L and R in the top corners](images/wheel-regular.webp)
+
+*The regular wheel, for a game that does not say which buttons it uses. If yours needs only one or two, send [`cockpit`](#big-buttons-beside-the-pedals) and they get as large as the pedals.*
 
 `faceLabels` names all four positional keys, either with letters or with what they do. Bumper Circuit sends `BOOST`, `BRAKE`, `DRIFT` and `RESET`. Each name has up to eight characters from A to Z, digits, spaces and hyphens, and starts with a letter or digit. The names are printed on the Gamepad, Wheel and Flight keys in the browser and in the iPhone and Android apps. Phone apps before 1.28.0 print names of one or two characters and otherwise keep their usual letters. The large Flight key uses the south label in the browser from SDK 0.40.3 and in the phone apps from 1.29.1. Earlier versions always print FIRE on that key. The player's own lettering can override `labels`, but not `faceLabels`: they say what each button sends (a desktop app that swaps A and B, for example).
 
@@ -127,7 +131,7 @@ A Spanish browser shows **Jugar** and **Omitir**. Connection progress, reconnect
 
 | Mode | Normal input mapping |
 | --- | --- |
-| Wheel | Steering leftX; gas button 7; brake button 6. The gas stays where the thumb leaves it, and reads 0 while the brake is held. With **MENU → Controls → Gas pedal** on **Returns** it goes back to 0 when the thumb lifts. The D-pad, the face buttons, L and R keep their button IDs. |
+| Wheel | Steering leftX; gas button 7; brake button 6. The gas stays where the thumb leaves it, and reads 0 while the brake is held. With **MENU → Controls → Gas pedal** on **Returns** it goes back to 0 when the thumb lifts. The D-pad, the face buttons, L and R keep their button IDs, and so do the buttons of a [`cockpit`](#big-buttons-beside-the-pedals). |
 | Flight | Roll leftX, pitch leftY (positive pushes down), throttle rightY (up is more throttle) and/or right trigger. The lever pulled below zero is the left trigger, a brake. The D-pad, the face buttons, L and R keep their button IDs; south fire, east brake in the demo convention. |
 | Gamepad | Normal sticks, D-pad, triggers and buttons. |
 | Remote | A/B as buttons 0/1, optional stick as leftX/leftY, pointer as rightX/rightY; CENTER also sends `remote-center`. |
@@ -141,7 +145,8 @@ Optional `instruments` on a gamepad view describes game telemetry. It does not c
 | `rpm` | A finite number from 0 to 1. Drives the wheel's RPM lights. |
 | `shift` | A boolean. Flashes the wheel's shift lights. |
 | `stall` | A boolean. Blinks the flight stall lamp. |
-| `lcd` | Up to three strings. Each allows at most 20 printable ASCII characters (space through `~`). Replaces the wheel/flight input bars or the gamepad status lines. |
+| `lcd` | Up to three strings. Each allows at most 20 printable ASCII characters (space through `~`). Replaces the wheel/flight input bars or the gamepad status lines. Beside [big buttons](#big-buttons-beside-the-pedals), one or two lines are drawn larger than three. |
+| `charge` | How full the ring round a [big button](#big-buttons-beside-the-pedals) is, from 0 to 1: `{ 'face.south': 0.65 }`. |
 | `attitude` | `{ roll, pitch }` in degrees. Roll is −180 to 180; pitch is −90 to 90. Positive roll banks right; positive pitch raises the nose. Drives the flight horizon. Both numbers must be finite. |
 
 
@@ -155,6 +160,77 @@ room.instruments(playerId, { lcd: null, attitude: null });
 Updates coalesce at most 20 times a second per player. The last value is sent even if updates stop. The saved view includes pending changes, so a reconnect gets the latest readout. These methods return `false` for unknown seats or a view other than gamepad; RelayRoom also returns `false` for a local physical gamepad. Invalid patches throw before changing the saved view.
 
 An absent or null `lcd` restores the normal display. An absent or null `attitude` restores the phone's tilt. A full `view` replaces the previous view, including its instruments. Local menus and temporary device messages still take priority on native screens. Text uses the existing pixel font and truncates to fit the glass. Older clients ignore the new fields. Keep warnings visible on the game screen too. See the [racing and flight recipes](recipes.md#racing-with-the-wheel).
+
+### Big buttons beside the pedals
+
+![The wheel in Bumper Circuit: the brake with a large DRIFT button beside it on the left, a large BOOST button beside the gas on the right](images/wheel-controls.webp)
+
+*Bumper Circuit on a phone. The blue lights around BOOST show how much is stored.*
+
+Most driving and flying games need one or two buttons besides the pedals. Name them in `cockpit`, and the player gets those, each as wide as two thumbs, in place of the arrows, the four round buttons, SELECT, L and R:
+
+```js
+room.view(playerId, {
+  kind: 'gamepad', title: 'Night race', completeControls: true,
+  modes: ['wheel', 'gamepad'], motion: 'steering',
+  cockpit: {
+    left: { button: 'face.west', label: 'DRIFT', look: 'tire' },
+    right: { button: 'face.south', label: 'BOOST', look: 'boost', needs: 0.1 },
+  },
+  faceLabels: { 'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET' },
+});
+// Whenever it changes: the boost is 65% full.
+room.instruments(playerId, { charge: { 'face.south': 0.65 } });
+```
+
+Your game reads them like any other button: DRIFT is button 2 and BOOST is button 0. In Wheel, `left` stands beside the brake and `right` beside the gas. In Flight, `left` stands beside the throttle and `right` under the right thumb.
+
+| Field | Value |
+| --- | --- |
+| `button` | `face.south`, `face.east`, `face.west`, `face.north`, `shoulder.left`, `shoulder.right` or `menu.select` |
+| `label` | The word on the button, up to 10 characters |
+| `look` | `'boost'`: a turbine with a ring of lights. `'tire'`: a racing tire that spins while it is held. `'fire'`: a red button in a striped ring. `'plain'`: a button in the player's own colors, also when you leave `look` out |
+| `needs` | For a `charge` ring: how full it has to be, from 0 to 1, before the button does something. Below that the ring is grey |
+
+For two buttons on one side, give a list: `right: [{ button: 'face.south', label: 'FIRE', look: 'fire' }, { button: 'face.west', label: 'STEADY' }]`. The first one is the main one.
+
+What a player does once in a while, such as putting the car back on the road, belongs in [a menu](#a-menu-on-the-phone) that START opens.
+
+The browser controller shows `cockpit` from SDK 0.44.0, the iPhone and Android apps from version 1.33.0. Older apps ignore it and print your `faceLabels` on four round buttons, so send both. A player who picks Gamepad gets the full gamepad with your `faceLabels`.
+
+In Unity, Godot and Unreal, send the whole view with these fields in it: `SetView` with your own JSON, `set_private_view` and `SetPrivateViewJson`. `charge` goes there too, inside `instruments`.
+
+### A menu on the phone
+
+![The phone while the game is paused: arrows on the left, the list RESUME and RESET CAR on the display, a green check and a red back arrow on the right](images/game-menu.webp)
+
+*START was pressed in Bumper Circuit. The wheel makes room for a menu pad until the player goes on.*
+
+A steering wheel has no arrows, and a list needs them. While your game's menu is open, send it as `menu`, and the phone turns into a menu pad with arrows, a green check, a red back arrow and your list on its display:
+
+```js
+const driving = { kind: 'gamepad', title: 'Night race', completeControls: true, modes: ['wheel', 'gamepad'] };
+const rows = [
+  { label: 'RESUME', help: 'Drive on.' },
+  { label: 'RESET CAR', value: '+2 SEC', help: 'Back on the track.' },
+];
+// START was pressed. `at` is the chosen row.
+room.view(playerId, { ...driving, menu: { title: 'PAUSED', rows, at: 0 } });
+// Closed again: a view without `menu` brings the wheel back.
+room.view(playerId, driving);
+```
+
+Your game keeps the list and the chosen row. The arrows are buttons 12 to 15, the check is button 0, the back arrow is button 1 and START is button 9. After an arrow, send the view again with the new `at`. A player can also tap a row on the display. Then your game receives the event `menu` with `{ row: 1 }` and does what that row says.
+
+| Field | Value |
+| --- | --- |
+| `title` | Up to 20 characters |
+| `rows` | 1 to 12 rows: a string, or `{ label, value, help }` with up to 28, 14 and 90 characters. `help` is the sentence under the list while its row is chosen |
+| `at` | The number of the chosen row, starting at 0 |
+
+The menu pad appears in Gamepad, Wheel and Flight. When it opens and when it closes, every button and pedal is let go, so a gas that was standing at full goes to 0. Ignore a button that is still down from choosing a row, or RESUME fires a boost.
+
+Older apps ignore `menu`. Name their four buttons with `faceLabels` (`OK`, `BACK`, `UP`, `DOWN`) and put the chosen row in `instruments.lcd` while the menu is open. [pause-menu.mjs](../examples/games/pause-menu.mjs) does all of this in about 100 lines. The four driving and flying games use it, also for a keyboard and a real gamepad on the shared screen.
 
 ### Choose the sticks, buttons and shoulders
 

@@ -18,7 +18,7 @@ The browser draws game screens in landscape, including surfaces and the older dr
 | Kind | Use and fields |
 | --- | --- |
 | `surface` | Compose LCDs, keys, canvas, keyboard and trackpad. See [Custom controllers](custom-controllers.md). Preferred for new layouts. |
-| `gamepad` | `title`, `hint`, `playerLabel`, `playerColor`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional [`parts`](input-api.md#choose-the-sticks-buttons-and-shoulders), `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start`, `captions` and [`volumeKeys`](input-api.md#volume-buttons). See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
+| `gamepad` | `title`, `hint`, `playerLabel`, `playerColor`, `labels: 'classic'`, `'standard'` or `'playstation'`, `completeControls`, optional [`parts`](input-api.md#choose-the-sticks-buttons-and-shoulders), `faceLabels`, `modes`, `motion`, `instruments`, `layout`, `move`, `buttons`, `start`, `captions`, [`volumeKeys`](input-api.md#volume-buttons), [`cockpit`](input-api.md#big-buttons-beside-the-pedals) and [`menu`](input-api.md#a-menu-on-the-phone). See [gamepad settings](input-api.md#gamepad-wheel-flight-and-remote). |
 | `remote` | One or two named positional buttons, required `stick` boolean, optional `hand`, `playerLabel`, `playerColor`, `instruments.lcd` and [`volumeKeys`](input-api.md#volume-buttons). See [Remote](remote.md). |
 | `waiting` | `title`, `text`, optional `sub`. Becomes an LCD surface on capable clients. |
 | `choices` | `title`, `text`, 1–12 `choices: [{ id, label, event?, color? }]`, `submitted`, optional `status`. Sends `payload.target`; event defaults to `choice`. |
@@ -45,6 +45,8 @@ Gamepad, Wheel and Flight use `kind: 'gamepad'`. Remote can use a dedicated `kin
 | `playerLabel` | The LCD's big line, in place of the name the player typed; the route and ping stay under it | The LCD's top line, in place of the name | The LCD's top line, in place of the name |
 | `playerColor` | The edge around the controller glows in it | The edge around the parts glows in it | The edge around the parts glows in it |
 | `instruments.lcd` | Up to three game lines in place of status lines, after a temporary message clears | Replaces input bars | Replaces input bars |
+| [`cockpit`](input-api.md#big-buttons-beside-the-pedals), `instruments.charge` | Not drawn | Your one or two big buttons beside each pedal and their rings, in place of the arrows and the small buttons | The same, beside the throttle and under the right thumb |
+| [`menu`](input-api.md#a-menu-on-the-phone) | A menu pad with your list | A menu pad with your list | A menu pad with your list |
 | `instruments.rpm`, `shift` | Not drawn | RPM and shift lights | Not drawn |
 | `instruments.stall` | Not drawn | Not drawn | STALL lamp |
 | `instruments.attitude` | Not drawn | Not drawn | Aircraft horizon; otherwise shows control deflection |

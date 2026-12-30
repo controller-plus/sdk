@@ -10,9 +10,15 @@ export const definition = {
   id: 'racket-demo', name: 'Racket Demo', genre: 'Motion test',
   description: 'Hold your phone like a racket handle. Turn it to aim at the wall targets, swing for power, and keep the rally going.',
   players: '1', minPlayers: 1, maxPlayers: 1, duration: 0,
-  modes: ['remote', 'gamepad'], motion: 'remote', privateView: 'remote',
+  modes: ['remote', 'gamepad'], motion: 'remote', privateView: 'remote', renderer: 'racket-3d',
   features: ['tilt', 'rumble', 'lcd', 'sound'],
   controls: {primary: 'Swing', secondary: 'Feed', aim: 'Tilt and twist, drag or left stick', center: 'CENTER'},
+  // The same in a few words, for a list beside the game: what to press, and what it does.
+  help: {
+    remote: [['Hold', 'Like a racket handle'], ['Move', 'To the ball’s side'], ['Turn', 'Aim at the lit target'], ['Swing', 'Hit harder'], ['CENTER', 'Straighten the racket'], ['FEED', 'A new ball']],
+    gamepad: [['Left stick', 'Aim'], ['A', 'Swing'], ['B', 'A new ball'], ['X', 'Straighten the racket'], ['START', 'Pause']],
+    keyboard: [['Arrow keys', 'Aim'], ['Space', 'Swing'], ['Shift', 'A new ball'], ['X', 'Straighten the racket'], ['Enter', 'Pause']]
+  },
   instructions: {
     remote: `${HOLD_HINT} Tap MOTION and allow motion access. Move the racket to the ball’s side and it meets the ball for you. Turn the phone left or right to pick a target on the wall, tip it back to lob, and swing for power. Hitting the lit target scores most. Feed sends a new ball. You can also drag the aim glass or use the stick, then tap SWING. MENU opens settings.`,
     gamepad: 'Aim at a wall target with the left stick or D-pad. A swings. B feeds a ball. X centres the racket. START pauses the ball machine.',
@@ -424,7 +430,9 @@ export function connect(host, game, options = {}) {
 }
 
 const renderers = new WeakMap();
+// Hosts that run createScene already have the complete frame and pass it through the fx hook.
 export function render(ctx, state, options = {}) {
+  if (options.fx?.draw) {options.fx.draw('top', ctx); return;}
   let renderer = renderers.get(ctx.canvas);
   if (!renderer) {renderer = createRacketRenderer(); renderers.set(ctx.canvas, renderer);}
   renderer.render(ctx, state.public || state, options);

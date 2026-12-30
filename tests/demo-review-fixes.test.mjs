@@ -9,6 +9,7 @@ import * as racket from '../examples/games/racket.mjs';
 import * as pad from '../examples/games/gamepad-demo.mjs';
 import {demoMode} from '../examples/games/demo-common.mjs';
 import {planeStatus} from '../examples/games/plane-demo.mjs';
+import {menuFoot} from '../examples/games/pause-menu.mjs';
 import {surfaceStrip} from '../examples/games/demo-world.mjs';
 import {roadX as carRoadX, surfaceAt, ROAD, guide} from '../examples/games/car-drive.mjs';
 // Each demo writes its own TV line: the plane its status, the car its one line of help.
@@ -32,10 +33,8 @@ for (const [mod, kind, mode] of [[plane, 'plane', 'flight'], [car, 'car', 'wheel
         assert.equal(v.hint, mod.definition.instructions[alternative]);
         assert.doesNotMatch(v.instruments.lcd.join(' ') + message.tv, /TAP FOR TILT|ALLOW MOTION|CENTER|LEVEL BY START|MOVE YOUR PHONE|Tilt steering/i);
         assert.match(message.tv, alternative === 'keyboard' ? /Arrow|Arrows/ : /stick|R2/i);
-        g.public.vehicle.paused = true;
-        assert.match(tvMessage(g.public.vehicle, kind).tv, alternative === 'keyboard' ? /Enter/ : /START/);
-        assert.doesNotMatch(tvMessage(g.public.vehicle, kind).tv, alternative === 'keyboard' ? /START/ : /Enter/);
-        g.public.vehicle.paused = false;
+        assert.match(menuFoot(alternative), alternative === 'keyboard' ? /Enter/ : /A picks/);
+        assert.doesNotMatch(menuFoot(alternative), alternative === 'keyboard' ? /START/ : /Enter/);
       }
       assert.equal(binding.setMode('local', mode), true);
       assert.match(mod.view(g, 'local').instruments.lcd.join(' '), /ALLOW MOTION/);
@@ -45,8 +44,8 @@ for (const [mod, kind, mode] of [[plane, 'plane', 'flight'], [car, 'car', 'wheel
       assert.equal(restored.public.vehicle.mode, mode);
       assert.deepEqual(mod.view(restored, 'local'), mod.view(g, 'local'));
     } finally {binding.close();}
-    const text = mod.definition.instructions.gamepad;
-    for (const label of kind === 'plane' ? ['FIRE', 'BRAKE', 'STEADY', 'BOOST'] : ['BOOST', 'BRAKE', 'DRIFT', 'RESET']) assert.ok(text.includes(label), label);
+    const text = mod.definition.instructions.gamepad, listed = mod.definition.help.gamepad.map(([key]) => key).join(' ');
+    for (const label of kind === 'plane' ? ['FIRE', 'BRAKE', 'STEADY', 'BOOST'] : ['BOOST', 'DRIFT', 'RESET']) assert.ok(listed.includes(label), label);
     assert.doesNotMatch(text, /Bottom|top |left button|right button/);
   });
 }

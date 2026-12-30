@@ -4,8 +4,9 @@
 // and every GPU allocation has a fixed upper bound.
 import * as T from '../../vendor/three/three.module.min.js';
 import {CHUNK, RADIUS, ROWS, ROW, ROAD, FEATURES, columns, groundAt, roadX, roadY, roadU, surfaceAt, feature, rampHeight,
-  chunkObjects, rockShape, cactusShape, guide, moment, KEYS} from './car-drive.mjs';
+  chunkObjects, rockShape, cactusShape, guide, moment, KEYS, carMenu} from './car-drive.mjs';
 import {demoMode, usesMotion} from './demo-common.mjs';
+import {drawMenu, menuFoot} from './pause-menu.mjs';
 import {GATES, gatesNear, nextGate, gateWords, gateAhead} from './car-gates.mjs';
 import {hash} from './demo-world.mjs';
 import {createVehicleSound} from './demo-sound.mjs';
@@ -587,7 +588,7 @@ function text(ctx, value, x, y, size, weight, color, align = 'left', spacing = 0
   if ('letterSpacing' in ctx && spacing) ctx.letterSpacing = '0px';
 }
 const TONES = {warn: '#ffc35a', go: '#8fe3a0'};
-const CHIPS = [['BOOST', 0], ['DRIFT', 2], ['RESET', 3]];
+const CHIPS = [['BOOST', 0], ['DRIFT', 2]];
 const MOMENT_COLORS = {air: '#8fd8ff', pad: '#ffb347', drift: '#ff8ad8', drifting: '#ff8ad8', smash: '#9be37f', reset: '#fff4d6', flying: '#8fd8ff', gate: '#ffd04a', miss: '#fff4d6'};
 // The gates panel, top left: the chain and points, and the next gate's lane and distance.
 function gatesPanel(ctx, p, now) {
@@ -648,9 +649,9 @@ function hud(ctx, s, w, h, now) {
   pedal(146, keys.gas, p.gas, '#7fe08f'); pedal(186, keys.brake, p.brake, '#ff7a64');
   const held = p.input?.keys || [];
   CHIPS.forEach(([name, index], i) => {
-    const on = held.includes(index), label = mode === 'keyboard' ? [keys.boost, keys.drift, keys.reset][i] : name;
-    panel(ctx, 226, 588 + i * 22, 60, 19, 6, on ? '#ffb347' : 'rgba(255,255,255,.12)');
-    text(ctx, label, 256, 598 + i * 22, 9.5, 800, on ? '#2b1d0c' : '#f4ead2', 'center', .6);
+    const on = held.includes(index), label = mode === 'keyboard' ? [keys.boost, keys.drift][i] : name;
+    panel(ctx, 226, 588 + i * 34, 60, 30, 8, on ? '#ffb347' : 'rgba(255,255,255,.12)');
+    text(ctx, label, 256, 604 + i * 34, 11, 800, on ? '#2b1d0c' : '#f4ead2', 'center', .6);
   });
   // One line of help, at most.
   const help = guide(p, mode);
@@ -671,10 +672,10 @@ function hud(ctx, s, w, h, now) {
     ctx.fillStyle = MOMENT_COLORS[pop.kind] || '#fff'; ctx.fillText(pop.text, 0, 0);
     ctx.restore();
   }
-  if (p.paused || !p.connected) {
-    ctx.fillStyle = 'rgba(20,16,10,.35)'; ctx.fillRect(0, 0, 1280, 720);
+  if (p.paused || !p.connected) {ctx.fillStyle = 'rgba(20,16,10,.35)'; ctx.fillRect(-2000, -2000, 5280, 4720);}
+  if (!p.connected) {
     panel(ctx, 454, 270, 372, 108, 20, 'rgba(26,30,28,.9)');
-    text(ctx, p.connected ? 'Paused' : 'Phone disconnected', 640, 306, 28, 800, '#fff8e8', 'center');
-    text(ctx, p.connected ? `Press ${keys.pause} to drive on.` : 'Reconnect to keep driving.', 640, 344, 17, 600, '#e9dcc0', 'center');
-  }
+    text(ctx, 'Phone disconnected', 640, 306, 28, 800, '#fff8e8', 'center');
+    text(ctx, 'Reconnect to keep driving.', 640, 344, 17, 600, '#e9dcc0', 'center');
+  } else if (p.menu) drawMenu(ctx, p, carMenu(p), {foot: menuFoot(mode, s.players?.[0]?.source), accent: '#ffc35a', font: FONT});
 }

@@ -133,6 +133,25 @@ test("Gas pedal, Returns: it is a pedal again and the buttons lie under the left
   });
 });
 
+test("a game that changes its buttons lets go of every touch, and only a gas that stays keeps its level", browser, async (t) => {
+  await fixture(t, async ({ host, open }) => {
+    const { phone, playerId, game } = await open();
+    const DRIVE = { kind: "gamepad", modes: ["wheel"], cockpit: { left: [{ button: "face.west", label: "DRIFT", tone: "blue" }], right: [{ button: "face.south", label: "BOOST", tone: "orange" }] } };
+    const FULL = { kind: "gamepad", modes: ["wheel"] };
+    const show = async (view) => { host.setView(playerId, view); await phone.viewsSettled(); await settle(); };
+    // The gas stays: its level is the player's, the button under the thumb is not.
+    await show(DRIVE); await phone.slide("trigger.right", .7); await phone.release("trigger.right");
+    await phone.press("face.south"); await game({ [GAS]: .7, 0: 1 }, "gas and BOOST");
+    await show(FULL); await game({ [GAS]: .7, 0: 0 }, "other buttons, the same level"); await phone.release();
+    // A gas that springs back is let go with everything else. It must not stay on without a thumb.
+    await phone.setSetting("gas", "springs"); await show(DRIVE);
+    await phone.slide("trigger.right", .8); await phone.stick(-.5, 0, "wheel"); await game({ [GAS]: .8 }, "the pedal held");
+    await show(FULL); await game({ [GAS]: 0, axes: { 0: 0 } }, "the pedal and the wheel are let go");
+    await phone.release(); await settle(); await game({ [GAS]: 0, axes: { 0: 0 } }, "lifting the thumbs changes nothing");
+    assert.deepEqual(phone.errors(), []);
+  });
+});
+
 test("Flight: the throttle stays, and pulled below zero it brakes until it is let go", browser, async (t) => {
   await fixture(t, async ({ open }) => {
     const { phone, now, game } = await open();

@@ -190,7 +190,7 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
   const SOUND = {count: 'beep', go: 'go', loaded: 'click', toss: 'whoosh', row: 'swish', star: 'chime', plate: 'flip', pause: 'click', lineup: 'click', dry: 'empty'};
   const played = {};
   const play = (name, arg, gap = .03) => {played[name] = (played[name] || 0) + 1; sound?.play(name, arg, gap);};
-  let lastWidth = 0, lastHeight = 0, lastEffect = 0, lastGame = null, lastSim = null, stateAt = 0, previousTime = null, steady = null, lastStage = null, stageAt = 0;
+  let lastWidth = 0, lastHeight = 0, lastEffect = 0, effectsAt = 0, lastGame = null, lastSim = null, stateAt = 0, previousTime = null, steady = null, lastStage = null, stageAt = 0;
   let field = {x: 0, y: 0, w: 1280, h: 720}, cross = [640, 360], sight = null;
   const target = new T.Vector3(), muzzle = new T.Vector3(), turn = new T.Quaternion(), axis = new T.Vector3();
   const onField = (u, v) => [field.x + u * field.w, field.y + v * field.h];
@@ -256,7 +256,8 @@ export function createRenderer({sound = null, maxPixels = 1920 * 1080} = {}) {
     for (const type of ['can', 'bottle']) for (let i = used[type]; i < pool[type].length; i++) pool[type][i].visible = false;
 
     // New effects: sound and pieces. Old ones from a state that was already running stay silent.
-    const fresh = lastGame === s.round + ':' + s.id;
+    // A game that starts again, or takes over from one that played itself in the lobby, counts them from 1.
+    const fresh = lastGame === s.round + ':' + s.id && s.time >= effectsAt; effectsAt = s.time;
     let latestShot = null;
     for (const e of s.effects || []) {
       if (e.type === 'shot') latestShot = e;

@@ -15,6 +15,7 @@
 // balloons under their old name, `drones`, so saved games and hosts keep working.
 import {base,countdown,end,inputFor,movement,press,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
 import {courseOf,roofAt,block,BLOCK} from './slalom-city.mjs';
+import {playerMenu,tapMenu,afterMenu,menuFields,menuLines} from './pause-menu.mjs';
 import {renderSlalom} from './slalom-scene.mjs';
 export const definition={
  bots:true,id:'sky-slalom',name:'Sky Slalom',genre:'Flying race',
@@ -22,13 +23,24 @@ export const definition={
  players:'1–4',minPlayers:1,maxPlayers:4,privateView:'gamepad',duration:150,renderer:'slalom-3d',
  modes:['flight','gamepad'],features:['tilt','rumble','lcd','sound','attitude'],
  controls:{roll:'stick.left.x',pitch:'stick.left.y',throttle:['stick.right.y','trigger.right'],fire:'face.south',brake:['face.east','trigger.left'],
-  level:'face.west',boost:'face.north',recover:'menu.select',pause:'menu.start'},
+  level:'face.west',boost:'face.north',recover:'menu.select',menu:'menu.start'},
  instructions:{
-  flight:'Tilt to fly through the rings: tilt sideways to turn, pull the top of the phone toward you to climb, push it away to dive. The lever sets your speed. FIRE shoots balloons; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST gives full speed, BRAKE slows, STEADY levels the wings. Tap the small LEVEL key to centre tilt. SELECT puts you before the next ring for 3 seconds. START pauses.',
-  gamepad:'Left stick flies through the rings: up dives, down climbs. Right stick up or R2 sets your speed. FIRE shoots balloons; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. BOOST or R gives full speed, BRAKE, L or L2 slows, STEADY levels the wings. SELECT puts you before the next ring for 3 seconds. START pauses.',
-  keyboard:'Arrow keys fly through the rings: up dives, down climbs. Hold E to speed up and Y to boost. Space shoots balloons; each one popped takes a second off. Some rings have a small red ring beside them: fly through the red one for 2 seconds off, but miss both and it costs 3. Shift slows, X levels the wings. R puts you before the next ring for 3 seconds. Enter pauses.'
+  flight:'Tilt to fly through the rings: pull the top of the phone toward you to climb, push it away to dive. The lever sets your speed. FIRE pops balloons, a second off for each. The small red rings take two seconds off, but miss both rings and it costs three. START opens the menu.',
+  gamepad:'Left stick flies through the rings: up dives, down climbs. R2 sets your speed. FIRE pops balloons, a second off for each. The small red rings take two seconds off, but miss both rings and it costs three. START opens the menu.',
+  keyboard:'Arrow keys fly through the rings: up dives, down climbs. E sets your speed. Space pops balloons, a second off for each. The small red rings take two seconds off, but miss both rings and it costs three. Enter opens the menu.'
+ },
+ // The same, one control to a line.
+ help:{
+  flight:[['Tilt','Turn, climb and dive'],['Lever','Speed'],['BOOST','Full speed'],['FIRE','Pop balloons: −1 second'],['STEADY','Level the wings'],['Red rings','Fly through: −2 seconds'],['START','Menu']],
+  gamepad:[['Left stick','Turn, climb and dive'],['R2','Speed'],['L2 or BRAKE','Slow down'],['BOOST','Full speed'],['FIRE','Pop balloons: −1 second'],['STEADY','Level the wings'],['Red rings','Fly through: −2 seconds'],['START','Menu']],
+  keyboard:[['Arrow keys','Turn, climb and dive'],['E','Speed'],['Y','Full speed'],['Shift','Slow down'],['Space','Pop balloons: −1 second'],['X','Level the wings'],['Red rings','Fly through: −2 seconds'],['Enter','Menu']]
  }
 };
+// The Flight controller this game asks for: BOOST by the throttle, FIRE and STEADY under the other thumb.
+const COCKPIT=Object.freeze({left:{button:'face.north',label:'BOOST',look:'boost'},right:[{button:'face.south',label:'FIRE',look:'fire'},{button:'face.west',label:'STEADY'}]});
+/** A pilot's START menu. The others race on while it is open. */
+export const slalomMenu=s=>[{id:'resume',label:'RESUME',help:'Fly on.'},
+ ...(s.phase==='play'?[{id:'ring',label:'TO THE NEXT RING',value:'+3 SEC',help:'Puts you right in front of it.'}]:[])];
 
 export const GATES=24;
 const SPACING=176,FIRST=280,MIN_SPEED=80,MAX_SPEED=190,BOOST=1.12,MAX_ROLL=1.05,MAX_PITCH=.74,CEILING=240,MISS_PENALTY=3,SCRAPE_PENALTY=1.5,POP_BONUS=1;
@@ -63,7 +75,7 @@ export function create(players,seed,options={}){
  s.support={modes:definition.modes,features:definition.features,instructions:definition.instructions};s.paused=false;
  // Par is a clean run at about 85% of top speed; medals are a little slower than that.
  const par=Math.round(length/(MAX_SPEED*.85));s.medals={gold:par+4,silver:par+10,bronze:par+18};
- s.pilots=s.players.map((p,i)=>({...p,x:r1((i-(n-1)/2)*26),y:48+(i%2)*10,z:-60-Math.floor(i/2)*34,yaw:0,pitch:0,roll:0,speed:110,throttle:0,touched:false,next:0,passed:0,missed:0,popped:0,dared:0,penalty:0,finished:null,total:null,cooldown:0,scrape:0,prevD:null,lastGate:null,connected:true,paused:false,retired:false,recovery:0,notice:null,assist:0,catchUp:0,input:{x:0,y:0,throttle:0,keys:[]},skill:p.bot?r3(.8+g.rng()*.1):1}));
+ s.pilots=s.players.map((p,i)=>({...p,mode:p.source==='keyboard'||p.id==='keyboard'?'keyboard':p.source==='gamepad'||p.controllerMode==='gamepad'?'gamepad':'flight',x:r1((i-(n-1)/2)*26),y:48+(i%2)*10,z:-60-Math.floor(i/2)*34,yaw:0,pitch:0,roll:0,speed:110,throttle:0,touched:false,next:0,passed:0,missed:0,popped:0,dared:0,penalty:0,finished:null,total:null,cooldown:0,scrape:0,prevD:null,lastGate:null,connected:true,paused:false,retired:false,recovery:0,notice:null,assist:0,catchUp:0,input:{x:0,y:0,throttle:0,keys:[]},skill:p.bot?r3(.8+g.rng()*.1):1}));
  g.nextShot=1;return g;
 }
 
@@ -225,8 +237,8 @@ export function step(g,inputs,dt){
   if(p.bot||p.connected===false||p.retired||p.finished!==null)continue;
   const input=inputFor(inputs,p.id),edge=buttonEdges(g,p.id,input),[x,y]=movement(input);
   p.input={x:r3(x),y:r3(y),throttle:r3(clamp(Math.max(-(input.axes?.[3]||0),input.buttons?.[7]||0),0,1)),keys:(input.buttons||[]).map((v,i)=>v>.5?i:-1).filter(i=>i>=0&&i<4)};
-  if(edge(9)){p.paused=!p.paused;g.revision++;notice(p,s,p.paused?'FLIGHT PAUSED':'FLIGHT RESUMED');feedback(g,p,'ui.confirm',.15,.1,60);}
-  if(edge(8)&&!p.paused&&s.phase==='play')recover(g,p);
+  if(playerMenu(g,p,input,edge,slalomMenu(s),p.mode,row=>{if(row==='ring')recover(g,p);}))continue;
+  if(edge(8)&&s.phase==='play')recover(g,p);
  }
  const humans=s.pilots.filter(p=>!p.bot),active=humans.filter(p=>!p.retired);
  if(humans.length&&!active.length){finish(g,'left');return;}
@@ -251,7 +263,7 @@ export function step(g,inputs,dt){
   p.recovery=Math.max(0,(p.recovery||0)-dt);
   const ahead=progress(p,s),catchUp=p.bot?(leadPerson>=0&&ahead-leadPerson>.6?.88:1):1+clamp((lead-ahead)*.07,0,.15);
   p.catchUp=r3(catchUp-1);
-  const c=controls(p,p.bot?botInput(p,s):inputFor(inputs,p.id));
+  const c=controls(p,p.bot?botInput(p,s):afterMenu(p,inputFor(inputs,p.id)));
   const from={x:p.x,y:p.y,z:p.z},hit=fly(p,c,dt,s,course,catchUp);
   if(hit){p.penalty+=SCRAPE_PENALTY;s.effects.push({kind:'scrape',id:p.id,x:r1(p.x),y:r1(p.y),z:r1(p.z),life:.6});notice(p,s,hit==='roof'?'HIT A ROCK +1.5S':'GROUND HIT +1.5S');feedback(g,p,'game.hit',.7,.4,180);}
   const r=gateCheck(p,s,from);if(r==='pass'||r==='dare')p.speed=Math.min(240,p.speed+RING_SLING);if(r){const gate=s.gates[p.lastGate.i],at=r==='dare'?gate.dare:gate;s.effects.push({kind:r,id:p.id,gate:gate.i,x:at.x,y:at.y,z:at.z,life:.8});notice(p,s,r==='pass'?'THROUGH!':r==='dare'?'RED RING -2S!':'MISSED +3S');feedback(g,p,r==='pass'?'game.pickup':r==='dare'?'game.unlock':'game.warning',r==='pass'?.24:r==='dare'?.4:.45,.16,r==='pass'?85:r==='dare'?160:150);}
@@ -278,29 +290,30 @@ export function event(g,id,event,payload={}){
  const p=g.public.pilots.find(p=>p.id===id);if(!p||p.bot)return false;
  if(event==='connection'&&typeof payload.connected==='boolean'&&!p.retired){p.connected=payload.connected;g.revision++;return true;}
  if(event==='retire'&&!p.retired){p.retired=true;p.connected=false;g.revision++;return true;}
+ if(event==='menu')return tapMenu(p,payload);
  if(event==='motion-state'&&payload&&typeof payload.tilt==='string'){p.motion={tilt:payload.tilt,receiving:!!payload.receiving};return true;}
  return false;
 }
 const clock=(t)=>{const m=Math.floor(t/60),s=t-m*60;return `${m}:${s<10?'0':''}${s.toFixed(1)}`;};
 export function view(g,id,options={}){
  const s=g.public,p=s.pilots.find(p=>p.id===id),alt=Math.round(p?.y||0),speed=Math.round((p?.speed||0)*1.8);
- const mode=options.mode||p?.controllerMode||'flight';
+ const mode=p?.mode||options.mode||'flight';
  const tilt=mode==='flight'&&p?.motion&&!(p.motion.tilt==='on'&&p.motion.receiving)?(p.motion.tilt==='denied'?'ALLOW MOTION':p.motion.tilt==='on'?'MOVE YOUR PHONE':p.motion.tilt==='unavailable'?'DRAG TO FLY':'TAP FOR TILT'):null;
  const fork=s.gates[p?.next??0]?.dare&&Math.hypot(s.gates[p.next].x-p.x,s.gates[p.next].z-p.z)<500;
  // A coming fork outranks the routine THROUGH! of the ring before it (at speed it would last the
  // whole approach); misses, drones and bumps still show first.
  const notice=p?.notice?.until>s.time&&!(fork&&p.notice.text==='THROUGH!')?p.notice.text:null;
- let message=notice||tilt||(p?.lifting>.6?'PULLING UP':fork?'RED RING = -2S':'FLY THROUGH THE RINGS');
+ let message=notice||tilt||(p?.lifting>.6?'PULLING UP':fork?'RED RING = -2S':'FLY THROUGH THE RING');
  if(p?.connected===false)message='RECONNECT TO FLY';
- else if(p?.paused)message='START TO RESUME';
  else if(p?.finished!==null&&p?.finished!==undefined)message=`FINISH ${p.total.toFixed(1)}S`;
  else if(s.phase==='countdown')message=`READY ${Math.max(1,Math.ceil(s.countdown))}`;
  else if(s.phase==='end')message='OUT OF TIME';
  const time=p?Math.max(0,(s.time||0)+(p.penalty||0)-(p.popped||0)-(p.dared||0)*DARE.bonus):0;
- const lcd=[`RING ${Math.min((p?.next||0)+1,s.gates.length)}/${s.gates.length}  ${clock(p?.total??time)}`,`${speed} KM/H  ${alt} M`,message].map(line=>line.slice(0,20));
+ const lcd=p?.menu?menuLines(p,slalomMenu(s)):[`RING ${Math.min((p?.next||0)+1,s.gates.length)}/${s.gates.length}  ${clock(p?.total??time)}`,`${speed} KM/H  ${alt} M`,message].map(line=>line.slice(0,20));
  return {...gamepadView(g,id,definition.instructions[mode]||definition.instructions.flight),title:definition.name,completeControls:true,motion:'flight',modes:definition.modes,
   faceLabels:{'face.south':'FIRE','face.east':'BRAKE','face.west':'STEADY','face.north':'BOOST'},
-  captions:{'stick.left':'Fly','stick.right':'Speed','trigger.right':'Speed','trigger.left':'Brake','shoulder.left':'Brake','shoulder.right':'Boost','face.south':'Fire','face.east':'Brake','face.west':'Steady','face.north':'Boost','menu.select':'Back +3s','menu.start':'Pause'},
+  captions:{'stick.left':'Fly','stick.right':'Speed','trigger.right':'Speed','trigger.left':'Brake','shoulder.left':'Brake','shoulder.right':'Boost','face.south':'Fire','face.east':'Brake','face.west':'Steady','face.north':'Boost','menu.select':'Next ring +3s','menu.start':'Menu'},
+  ...(mode==='flight'?{cockpit:COCKPIT}:{}),...menuFields(p,slalomMenu(s)),
   instruments:{lcd,attitude:{roll:r1((p?.roll||0)*180/Math.PI),pitch:r1((p?.pitch||0)*180/Math.PI)},stall:false}};
 }
 // Hosts report a phone's tilt as a status event or on the seat itself; read both, as the
@@ -308,7 +321,9 @@ export function view(g,id,options={}){
 export function connect(host,game,options){
  const refresh=()=>{for(const p of game.public.pilots){if(p.bot)continue;const seat=host.players?.get?.(p.id);if(seat?.motion)p.motion={tilt:seat.motion.tilt,receiving:!!seat.motion.receiving};}};
  refresh();
- return connectGame(host,game,{definition,step(g,inputs,dt){refresh();step(g,inputs,dt);},event,view},options);
+ const binding=connectGame(host,game,{definition,step(g,inputs,dt){refresh();step(g,inputs,dt);},event,view},options);
+ // The phone reports a MENU mode change; the display and the menu follow it.
+ return {...binding,setMode(id,mode){const p=game.public.pilots.find(p=>p.id===id);if(!p||p.bot||!['flight','gamepad','keyboard'].includes(mode))return false;p.mode=mode;binding.sync(true);return true;}};
 }
 // A host that composes the scene's own frame (it passes fx.draw, as controller.plus/play does)
 // gets that frame drawn, not a second WebGL render of the same moment, as in Rally Court.

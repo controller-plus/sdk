@@ -13,7 +13,7 @@ The SDK includes games and controller playgrounds. Each works with one player; g
 | `gamepad-demo` | 1–4 | [A 3D island toy](gamepad-demo.md): each player's controller drawing lights up control by control, with a beach ball and goals. |
 | `shooter-demo` | 1 | The phone is a light gun, held like a gun: three shots line it up with the screen, then shoot cans off a fence and keep them in the air. Motion, the aim glass, keys or a stick. |
 | `plane-demo` | 1 | Flight or gamepad, tilt, throttle, live attitude. An endless trail of rings, named loops and rolls, fireworks; assisted, no timer or game over. |
-| `car-demo` | 1 | Wheel or gamepad: tilt to steer a little car down an endless desert road, with boost pads, jump ramps, drifts and nitro. Optional lane gates build a points chain; no timer, finish or result. |
+| `car-demo` | 1 | Wheel or gamepad: tilt to steer a little car down an endless desert road, with big DRIFT and BOOST buttons, boost pads, jump ramps and nitro. Optional lane gates build a points chain; no timer, finish or result. |
 | `run-and-gun-demo` | 1 | [A first-person shooter in a western town](run-and-gun-demo.md): held like a gun, the phone aims and fires while a stick under the other thumb walks; the crosshair stays in the middle and the view follows the phone. Outlaw boards flip up all round and fire if you are slow; stars to grab, tumbleweeds to shoot or step away from, more help with every shot. |
 | `bumper-circuit` | 1–8 | Wheel or gamepad bumper-car race round a funfair circuit at night: rocket starts, drift boosts, apex streaks, slipstream, boost pads, CPU racers that follow a racing line and overtake, and catch-up. |
 | `sky-slalom` | 1–4 | Flight or gamepad, throttle, attitude display. An air race through 24 striped rings down a red-rock canyon at noon, with small red dare rings for time off, against CPU pilots or split screen. |
@@ -63,6 +63,10 @@ Ink Heist and Midnight Table also accept a `modes` map keyed by player ID: `surf
 
 Rally Court also has its own host and 3D scene; use [the tennis guide](rally-court.md). The other shared-screen renderer is [render.mjs](../examples/games/render.mjs); [scene.mjs](../examples/games/scene.mjs) adds animation, interpolation and sound.
 
+While your room waits for players, `createScene` lets the chosen game play itself behind its title, without a sound. Give it the title with `scene.setLobby({ gameId, title, players })`. After a round, `scene.push(null)` goes back to it. `createScene(canvas, { attract: false })` shows a still picture instead, and so does a computer that asks for reduced motion.
+
+Each definition's `help` lists what to press and what it does, for every kind of controller: `help.wheel` of Bumper Circuit starts with `['Tilt', 'Steer']` and `['GAS', 'Drive']`. [controller.plus/play](https://controller.plus/play) prints that list beside the game.
+
 `JSON.stringify(state)` omits the random function but retains its state in `rngBox`. Pass the parsed state to `restoreGame(id, savedState)` to rebuild that function. Save the whole state privately; only `state.public` belongs in broadcasts. Persistence and room credentials remain your host's responsibility.
 
 ## Let the game select its controller
@@ -72,7 +76,7 @@ Rally Court also has its own host and 3D scene; use [the tennis guide](rally-cou
 | ![A drawing of a key](images/ink-heist.webp) | ![A combination lock](images/signal-vault.webp) | ![Four players around a table](images/midnight-table.webp) |
 | ![The artist’s canvas](assets/surfaces/artist-720.webp) | ![The player’s dials and code entry](assets/surfaces/vault.webp) | ![Private role and voting controls](assets/surfaces/vampire.webp) |
 
-Car Demo and Bumper Circuit send `modes: ['wheel', 'gamepad']`; Plane Demo and Sky Slalom send `['flight', 'gamepad']`. Orbit Crew sends `['gamepad']`, and Rally Court sends `['remote', 'gamepad']`. On a new title/mode list, the browser selects its first supported mode. A player's MENU choice then stays selected while it remains supported by that same title/list. Keep both stable during readout updates.
+Car Demo and Bumper Circuit send `modes: ['wheel', 'gamepad']`; Plane Demo and Sky Slalom send `['flight', 'gamepad']`. Orbit Crew sends `['gamepad']`, and Rally Court sends `['remote', 'gamepad']`. Their wheel and flight controls have [big buttons](input-api.md#big-buttons-beside-the-pedals) for what the game uses, and START opens [a menu on the phone](input-api.md#a-menu-on-the-phone). On a new title/mode list, the browser selects its first supported mode. A player's MENU choice then stays selected while it remains supported by that same title/list. Keep both stable during readout updates.
 
 Changing mode does not grant motion permission. Touch steering, aiming and buttons remain available when motion is off or denied. See [input mappings](input-api.md#gamepad-wheel-flight-and-remote) and [Remote](remote.md).
 

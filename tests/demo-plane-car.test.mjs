@@ -20,10 +20,10 @@ for(const id of ['plane-demo','car-demo']) {
     run(m,g,controls,4);run(m,saved,controls,4);assert.deepEqual(g.public,saved.public);assert.deepEqual(g.secret,saved.secret);
     for(const motion of [{tilt:'off',receiving:false},{tilt:'needs-permission',receiving:false},{tilt:'on',receiving:false},{tilt:'on',receiving:true},{tilt:'denied',receiving:false},{tilt:'unavailable',receiving:false}]) {
       g.public.vehicle.motion=motion;const v=m.view(g,'me');validateInstruments(v.instruments);
-      assert.deepEqual(v.modes,m.definition.modes);assert.ok(v.instruments.lcd.length<=3);assert.ok(v.hint.includes(id==='plane-demo'?'LEVEL':'CENTER'));
+      assert.deepEqual(v.modes,m.definition.modes);assert.ok(v.instruments.lcd.length<=3);assert.match(v.hint,/START opens the menu/);
       assert.match(v.instruments.lcd[0],/KM\/H/);
-      if(motion.tilt==='off')assert.match(v.instruments.lcd.join(' '),/TILT OFF.*TAP FOR TILT/);
-      if(motion.tilt==='on'&&motion.receiving)assert.match(v.instruments.lcd.join(' '),/TILT ON/);
+      if(motion.tilt==='off')assert.match(v.instruments.lcd.join(' '),/TAP FOR TILT/);
+      if(motion.tilt==='on'&&motion.receiving)assert.doesNotMatch(v.instruments.lcd.join(' '),/TILT OFF|TAP FOR TILT|MOVE YOUR PHONE/);
     }
     assert.throws(()=>createGame(id,[...players,{id:'two',name:'Two'}],1));
   });

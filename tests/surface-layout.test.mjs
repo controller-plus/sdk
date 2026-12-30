@@ -92,8 +92,9 @@ for(const [width,height]of [...boundedScreens,...duo])for(const insets of width=
     // The gas stays: the D-pad lies under the left thumb and the four buttons under the right one,
     // which is free. A pedal keeps that thumb busy, so the buttons lie under the left one.
     const buttons=options.gasStays?1:0;
-    onPod(1-buttons,circlePoints(L.cross.center,L.cross.r),'D-pad dish');onPod(buttons,circlePoints([L.dish.x+L.dish.radius,L.dish.y+L.dish.radius],L.dish.radius),'button dish');
-    for(const [,x,y,r]of L.keys)assert.ok(Math.hypot(x-L.dish.x-L.dish.radius,y-L.dish.y-L.dish.radius)+r<=L.dish.radius,'the four buttons lie inside their dish');
+    onPod(1-buttons,circlePoints(L.cross.center,L.cross.r),'D-pad dish');onPod(buttons,rectPoints(L.dish,L.dish.radius),'button dish');
+    // The dish is a tall capsule: straight sides, and half a circle at each end.
+    for(const [,x,y,r]of L.keys)assert.ok(Math.hypot(x-L.dish.x-L.dish.radius,y-Math.min(Math.max(y,L.dish.y+L.dish.radius),L.dish.y+L.dish.h-L.dish.radius))+r<=L.dish.radius+1e-6,'the four buttons lie inside their dish');
     for(const [i,r]of [L.brake,L.gas].entries()){
       onPod(i,well(r),'pedal recess');
       const label=L.pedalLabels[i];
@@ -127,9 +128,10 @@ for(const [width,height]of [...boundedScreens,...duo])for(const insets of width=
   }
 });
 test('instrument values are accepted only from a gamepad view with strict types',()=>{
-  for(const v of [null,{}, {kind:'surface',instruments:{rpm:1,shift:true,stall:true}}, {kind:'gamepad',instruments:{rpm:true,shift:1,stall:'true'}}])assert.deepEqual(gamepadInstruments(v),{rpm:null,shift:false,stall:false,lcd:null,attitude:null});
+  for(const v of [null,{}, {kind:'surface',instruments:{rpm:1,shift:true,stall:true}}, {kind:'gamepad',instruments:{rpm:true,shift:1,stall:'true',charge:{'trigger.right':1}}}])assert.deepEqual(gamepadInstruments(v),{rpm:null,shift:false,stall:false,lcd:null,attitude:null,charge:null});
   for(const rpm of [NaN,Infinity,-.1,1.1,'0.5'])assert.equal(gamepadInstruments({kind:'gamepad',instruments:{rpm}}).rpm,null);
-  assert.deepEqual(gamepadInstruments({kind:'gamepad',instruments:{rpm:.7,shift:true,stall:true}}),{rpm:.7,shift:true,stall:true,lcd:null,attitude:null});
+  assert.deepEqual(gamepadInstruments({kind:'gamepad',instruments:{rpm:.7,shift:true,stall:true}}),{rpm:.7,shift:true,stall:true,lcd:null,attitude:null,charge:null});
+  assert.deepEqual(gamepadInstruments({kind:'gamepad',instruments:{charge:{'face.south':.4}}}).charge,{'face.south':.4});
 });
 test('shift lights use RPM or the gas pedal; shift flashes require game telemetry',()=>{
   const none=gamepadInstruments(null),i=gamepadInstruments({kind:'gamepad',instruments:{rpm:.3}});

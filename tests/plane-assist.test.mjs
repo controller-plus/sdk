@@ -129,7 +129,9 @@ test('Plane Demo: the phone names keys as it shows them, LCD lines fit, and the 
       assert.equal(v.instruments.attitude.roll, Math.round(p.roll * 1800 / Math.PI) / 10);
       if (source === 'phone' && motion.tilt === 'off') assert.match(v.instruments.lcd.join(' '), /TILT OFF.*TAP FOR TILT/);
       if (source !== 'phone') assert.doesNotMatch(v.instruments.lcd.join(' '), /TILT/);
-      assert.match(v.hint, source === 'keyboard' ? /Space/ : /FIRE.*BOOST.*BRAKE.*STEADY/);
+      assert.match(v.hint, source === 'keyboard' ? /E sets your speed.*Enter opens the menu/ : source === 'gamepad' ? /R2 sets your speed.*START opens the menu/ : /lever sets your speed.*START opens the menu/);
+      // The Flight controller names its three buttons itself, and the lever brakes.
+      assert.deepEqual(v.cockpit && [v.cockpit.left, ...v.cockpit.right].map(b => b.label), source === 'phone' ? ['BOOST', 'FIRE', 'STEADY'] : undefined);
     }
   }
 });

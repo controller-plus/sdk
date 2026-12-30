@@ -27,7 +27,7 @@ test('Bumper Circuit: an apex taken on the inside at speed starts a streak and s
   r.run(.2, () => ({gas: 1}));
   assert.equal(c.apex, 1); assert.equal(c.apexHits, 1);
   assert.ok(c.charge > before + .09, 'the first apex stores a tenth of a boost');
-  assert.equal(lcdOf(r, 'h1')[2], 'APEX! +BOOST');
+  assert.equal(lcdOf(r, 'h1').at(-1), 'APEX! +BOOST');
   assert.ok(r.public.effects.some(e => e.kind === 'apex' && e.id === 'h1' && e.streak === 1), 'the TV gets an apex burst');
 });
 
@@ -36,11 +36,11 @@ test('Bumper Circuit: running wide or lifting through the apex misses it and bre
   wide.c.apex = 2;
   wide.r.run(.2, () => ({gas: 1}));
   assert.equal(wide.c.apex, 0); assert.equal(wide.c.apexMiss.why, 'wide'); assert.equal(wide.c.apexMiss.lost, 2);
-  assert.equal(lcdOf(wide.r, 'h1')[2], 'STREAK x2 LOST');
+  assert.equal(lcdOf(wide.r, 'h1').at(-1), 'STREAK x2 LOST');
   const slow = atApex(1, {inside: .8, speed: 90});
   slow.r.run(.2, () => ({gas: 0}));
   assert.equal(slow.c.apexHits, 0); assert.equal(slow.c.apexMiss.why, 'slow');
-  assert.equal(lcdOf(slow.r, 'h1')[2], 'APEX: KEEP SPEED', 'the first lap says why');
+  assert.equal(lcdOf(slow.r, 'h1').at(-1), 'APEX: KEEP SPEED', 'the first lap says why');
   // Cutting past the apex onto the grass is not an apex either.
   const grass = atApex(1, {inside: 1.25, speed: 240});
   grass.r.run(.2, () => ({gas: 1}));

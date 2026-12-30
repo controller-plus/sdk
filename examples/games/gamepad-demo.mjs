@@ -12,6 +12,11 @@ export const definition = {
     jets: ['trigger.left', 'trigger.right'], home: 'menu.select', pause: 'menu.start',
     squish: 'stick.left.press', wave: 'stick.right.press',
   },
+  // The same in a few words, for a list beside the game: what to press, and what it does.
+  help: {
+    gamepad: [['Left stick', 'Run'], ['B', 'Jump, twice for higher'], ['A', 'Dash and kick'], ['Y', 'New colour'], ['X', 'Confetti'], ['L and R', 'Spin, bubbles'], ['L2 and R2', 'Jets'], ['SELECT', 'Back home']],
+    keyboard: [['Arrow keys', 'Run'], ['Space', 'Jump, twice for higher'], ['Shift', 'Dash and kick'], ['X', 'New colour'], ['Y', 'Confetti'], ['Q and E', 'Jets'], ['R', 'Back home'], ['Enter', 'Pause']]
+  },
   instructions: {
     gamepad: 'Left stick or D-pad: run. B: jump, twice for a double jump. A: dash and kick. Y: new colour. X: confetti where the right stick points. L: spin. R: bubbles. L2 and R2: jets; press both to float, harder to float higher. Press a stick: squish or wave. SELECT: back home. START: pause. On a phone, tap the centre of a stick to press it, or hold the centre to keep it pressed.',
     keyboard: 'Arrows or WASD: run. Space: jump, twice for a double jump. Shift: dash and kick. X: new colour. Y: confetti. Q and E: jets; hold both to float. R: back home. Enter: pause. A phone or gamepad adds both sticks and the shoulder buttons.',

@@ -38,14 +38,15 @@ test('Car Demo first play: Wheel mode turns tilt on, centres, and GAS alone brin
       const seat = await phone.ready(), read = () => app.binding.inputs[seat.playerId], p = () => app.game.public.vehicle;
       await waitFor(async () => (await phone.snapshot()).mode === 'wheel');
       const first = (await phone.snapshot()).view;
-      assert.match(first.instruments.lcd.join(' '), /TILT OFF.*TAP FOR TILT/);
+      assert.match(first.instruments.lcd.join(' '), /KM\/H TAP FOR TILT/);
+      assert.deepEqual((await phone.controls()).map(c => c.id).filter(id => /^(face|dpad|shoulder|menu)/.test(id)).sort(), ['face.south', 'face.west', 'menu.start'], 'BOOST, DRIFT and START: no arrows, nothing twice');
       assert.deepEqual(first.faceLabels, {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'});
       await page.evaluate('demo.frame()'); await shot(page, 'car-1-tilt-off-tv'); await shot(phone, 'car-1-tilt-off-phone');
       await phone.tap('tilt'); await sensors(phone, 0);
       await waitFor(() => p().motion.tilt === 'on' && p().motion.receiving);
       await phone.tap('calibrate'); await sensors(phone, 0);
       await waitFor(() => Math.abs(read()?.axes[0] || 0) < .02);
-      await waitFor(async () => /TILT ON.*HOLD GAS/.test((await phone.snapshot()).view.instruments.lcd.join(' ')), {message: 'The LCD says tilt is on and what to hold'});
+      await waitFor(async () => /HOLD GAS/.test((await phone.snapshot()).view.instruments.lcd.join(' ')), {message: 'The LCD says what to hold'});
       // Tilt shows at once: the game's wheel turns with the phone.
       await sensors(phone, 22); await waitFor(() => read()?.axes[0] > .3); app.advance(.3);
       assert.ok(p().steer > .25 && p().input.x > .3);
@@ -94,18 +95,25 @@ test('Car Demo first play: Wheel mode turns tilt on, centres, and GAS alone brin
       const drifting = await press('face.west', 2, .7);
       assert.ok(Math.abs(drifting.drift) > .14, 'DRIFT slides the car');
       await sensors(phone, 0);
-      await press('menu.select', 8, .1); assert.equal(p().camera, 1);
+      // START opens the game's menu: the phone gets arrows, a check, a back key and the list.
+      const open = async (row, label) => {
+        await press('menu.start', 9, .05); assert.ok(p().paused && p().menu);
+        await waitFor(async () => (await phone.snapshot()).view.menu && (await phone.controls()).some(c => c.id === 'dpad.down'));
+        for (let i = 0; i < row; i++) await press('dpad.down', 13, .05);
+        await waitFor(async () => {const menu = (await phone.snapshot()).view.menu; return menu.rows[menu.at].label === label;}, {message: `the phone stands on ${label}`});
+      };
+      await open(2, 'CHANGE VIEW'); await shot(phone, 'car-5-menu-phone');
+      assert.equal(read().buttons[7], 0, 'the menu lets go of the gas');
+      await press('face.south', 0, .05); assert.equal(p().camera, 1); assert.ok(p().menu, 'the menu stays for another look');
+      await press('face.east', 1, .05); assert.equal(p().menu, null);
       app.advance(.5); await page.evaluate('demo.frame()'); await shot(page, 'car-5-hood-view-tv');
-      await press('menu.select', 8, .1); assert.equal(p().camera, 0);
-      // Slide GAS down first: it stays where the thumb leaves it, and drives the car on again the
-      // moment it is back on the road.
-      await phone.slide('trigger.right', 0); await phone.release('trigger.right'); await waitFor(() => read()?.buttons[7] < .1);
-      await press('face.north', 3, .05);
+      await open(2, 'CHANGE VIEW'); await press('face.south', 0, .05); assert.equal(p().camera, 0); await press('face.east', 1, .05);
+      await open(1, 'RESET CAR'); await press('face.south', 0, .05); assert.equal(p().menu, null);
       assert.ok(Math.abs(roadU(p().x, p().z)) <= ROAD.lane + 1e-6 && p().speed === 0, `RESET puts the car on the road (${JSON.stringify({u: roadU(p().x, p().z), lane: ROAD.lane, speed: p().speed, gas: read()?.buttons[7], brake: read()?.buttons[6], airborne: p().airborne})})`);
       assert.equal(p().gear, 1, 'stopped, the box is in first');
-      await press('shoulder.right', 5, .05); assert.equal(p().gear, 2); assert.ok(p().manual > 2, '+ shifts up by hand');
       await press('menu.start', 9, .05); assert.equal(p().paused, true);
       await waitFor(async () => /PAUSED/.test((await phone.snapshot()).view.instruments.lcd.join(' ')));
+      // Back on the wheel, a tap on the list's first row does the same as START.
       await press('menu.start', 9, .05); assert.equal(p().paused, false);
       // After a long jump in position (a restored trip, a host moving the car), the camera finds the car.
       Object.assign(p(), {x: p().x + 400, z: p().z + 900}); app.advance(.05);
@@ -118,6 +126,7 @@ test('Car Demo first play: Wheel mode turns tilt on, centres, and GAS alone brin
       assert.doesNotMatch((await phone.snapshot()).view.instruments.lcd.join(' '), /TILT|CENTER/);
       await phone.stick(-.6, 0); await waitFor(() => read()?.axes[0] < -.4); app.advance(.3); await phone.release();
       assert.ok(p().steer < -.2);
+      const gear = p().gear; await press('shoulder.right', 5, .05); assert.equal(p().gear, gear + 1); assert.ok(p().manual > 2, 'R shifts up by hand on a gamepad');
       await page.evaluate('demo.frame()'); await shot(page, 'car-6-gamepad-tv'); await shot(phone, 'car-6-gamepad-phone');
       assert.deepEqual(phone.errors(), []); assert.deepEqual(page.errors(), []); assert.deepEqual(app.errors, []);
       proof.state = app.game.public; proof.stats = stats;

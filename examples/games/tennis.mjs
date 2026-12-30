@@ -21,6 +21,12 @@ export const definition = {
   renderer: 'tennis-3d', privateView: 'remote', duration: 180,
   features: ['tilt', 'rumble', 'lcd', 'sound'],
   controls: {primary: 'swing', secondary: 'lob', serve: 'face.south', aim: ['motion', 'stick.left'], motion: 'remote'},
+  // The same in a few words, for a list beside the game: what to press, and what it does.
+  help: {
+    remote: [['Turn', 'Aim'], ['Swing', 'Hit as the ball arrives'], ['Tip back', 'Lob'], ['Gold ring', 'A star, then a fireball'], ['CENTER', 'Straighten the racket']],
+    gamepad: [['A', 'Serve and hit'], ['B', 'Lob'], ['Left stick', 'Aim'], ['Gold ring', 'A star, then a fireball'], ['START', 'Play again']],
+    keyboard: [['Space', 'Serve and hit'], ['Shift', 'Lob'], ['← →', 'Aim'], ['Gold ring', 'A star, then a fireball'], ['Enter', 'Play again']]
+  },
   instructions: {
     remote: 'Tap MOTION and allow access, then hold the phone like a racket handle: top up, screen facing you. Your racket follows the phone. Turn it to aim, swing it as the ball reaches you. Your player runs for you. Tip the phone back to lob. Turn toward the gold ring on the far court: a shot that lands in it earns a star and makes your next shot a fireball. With motion off, drag the glass to aim and tap Swing. CENTER sets straight ahead.',
     gamepad: 'Press A to serve. Press A as the ball comes to hit it; B lobs. The left stick or D-pad aims: aim at the gold ring on the far court for a star and a fireball next shot. Your player runs for you. A or START plays again.',

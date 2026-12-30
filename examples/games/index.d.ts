@@ -5,7 +5,9 @@ import type {LegacyView,SurfaceView} from '../../src/surface.js';
 export interface Player {id:string;name:string;bot?:boolean;color?:string;score?:number;source?:'phone'|'keyboard'|'gamepad';controllerMode?:string;connection?:PlayerConnection;reservedUntil?:number|null;}
 export interface GameViewOptions {mode?:string;source?:Player['source'];motion?:MotionState;}
 export interface GameConnectOptions {autoStart?:boolean;intervalMs?:number;modes?:Record<string,string>;}
-export interface GameDefinition {id:string;name:string;genre:string;description:string;players:string;minPlayers:number;maxPlayers:number;controls:Record<string,unknown>;privateView:string;duration:number;bots?:boolean;modes?:string[];motion?:string;renderer?:string;types?:string[];features?:string[];instructions?:Record<string,string>;}
+export interface GameDefinition {id:string;name:string;genre:string;description:string;players:string;minPlayers:number;maxPlayers:number;controls:Record<string,unknown>;privateView:string;duration:number;bots?:boolean;modes?:string[];motion?:string;renderer?:string;types?:string[];features?:string[];instructions?:Record<string,string>;
+  /** For each kind of controller, what to press and what it does: `[['GAS', 'Drive'], …]`. */
+  help?:Record<string,Array<[string,string]>>;}
 export interface SavedGameState {public:{id:string;phase:string;time:number;countdown:number;players:Player[];result:Record<string,unknown>|null;[key:string]:unknown};secret:Record<string,unknown>;revision:number;rngBox:{s:number};[key:string]:unknown;}
 export interface GameRandom {():number;box:{s:number};}
 export interface GameState extends SavedGameState {rng:GameRandom;}

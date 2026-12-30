@@ -9,6 +9,7 @@
 import {clamp, phoneCue} from './common.mjs';
 import {hash} from './demo-world.mjs';
 import {approach, wrap} from './demo-common.mjs';
+import {closeMenu} from './pause-menu.mjs';
 
 export const CHUNK = 240, RADIUS = 3, ROWS = 20, ROW = CHUNK / ROWS;
 export const ROAD = Object.freeze({half: 6.2, shoulder: 7.6, lane: 2.9});
@@ -160,7 +161,9 @@ function solidHit(point, radius, part) {
 // ---------------------------------------------------------------------------------------------
 // The car.
 export const PHYSICS = Object.freeze({gravity: 20, top: 56, nitroTop: 68, padTop: 76, sandTop: 32, reverseTop: 9,
-  accel: 15, brake: 32, grip: 24, sandGrip: 15, padTime: 1.4, nitroSeconds: 2.6, gears: [0, 11, 20, 30, 41, 53]});
+  accel: 15, brake: 32, grip: 24, sandGrip: 15, padTime: 1.4, nitroSeconds: 2.6, nitroNeeds: .1, gears: [0, 11, 20, 30, 41, 53]});
+/** Held against a rock or a cactus this long, the car goes back on the road by itself. */
+const STUCK = 3;
 export function initialCar(seed) {
   const z = 0, x = roadX(z) - ROAD.lane;
   return {x, z, y: driveHeight(x, z, seed), vy: 0, yaw: roadHeading(z), drift: 0, pitch: 0, roll: 0, speed: 0, steer: 0, gas: 0, brake: 0,
@@ -205,7 +208,8 @@ export function drive(g, ctl, h) {
   p.gas = ctl.gas; p.brake = ctl.brake;
   if (ctl.gas > .1) p.started = true;
   p.padTime = Math.max(0, p.padTime - h);
-  p.boosting = ctl.boost && p.nitro > 0 && p.speed >= 0 && ctl.brake < .1;
+  // The nitro starts from a tenth of a tank, the mark on the phone's BOOST key, and then burns to the end.
+  p.boosting = ctl.boost && (p.boosting ? p.nitro > 0 : p.nitro >= P.nitroNeeds) && p.speed >= 0 && ctl.brake < .1;
   if (p.boosting) {p.nitro = Math.max(0, p.nitro - h / P.nitroSeconds); p.nitroIdle = 0;}
   else {p.nitro = Math.min(1, p.nitro + h * .03); p.nitroIdle += p.nitro >= 1 ? h : 0;}
   p.boost = p.boosting || p.padTime > 0;
@@ -370,23 +374,40 @@ export function drive(g, ctl, h) {
   // Hints need to know how the drive is going.
   if (p.started && v > 1) p.driven += h;
   p.stuck = ctl.gas > .5 && v < 2 && !p.airborne ? p.stuck + h : 0;
+  if (p.stuck > STUCK) {backOnRoad(g); p.stuck = 0;}
   p.offFor = offroad ? p.offFor + h : 0;
   p.offCentre = Math.abs(ctl.x) > .3 && v < 2 ? p.offCentre + h : 0;
 }
 
 // ---------------------------------------------------------------------------------------------
+// The START menu: what is not needed while driving.
+export const carMenu = p => [
+  {id: 'resume', label: 'RESUME', help: 'Drive on.'},
+  {id: 'reset', label: 'RESET CAR', help: 'Back on the road.'},
+  {id: 'view', label: 'CHANGE VIEW', value: p.camera === 1 ? 'DRIVER' : 'BEHIND', help: 'Sit in the car, or look from behind.'},
+];
+export function chooseInCar(g, row, input) {
+  const p = g.public.vehicle;
+  if (row === 'view') {p.camera = (p.camera + 1) % 2; return;}
+  closeMenu(p, input);
+  if (row === 'reset') backOnRoad(g);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Words. Every key is named the way the player's own controller shows it.
 export const KEYS = {
-  wheel: {gas: 'GAS', brake: 'BRAKE', boost: 'BOOST', drift: 'DRIFT', reset: 'RESET', pause: 'START', view: 'SELECT'},
+  wheel: {gas: 'GAS', brake: 'BRAKE', boost: 'BOOST', drift: 'DRIFT', pause: 'START'},
   gamepad: {gas: 'R2', brake: 'L2', boost: 'BOOST', drift: 'DRIFT', reset: 'RESET', pause: 'START', view: 'SELECT'},
   keyboard: {gas: '↑', brake: '↓', boost: 'Space', drift: 'X', reset: 'Y', pause: 'Enter', view: 'R'},
 };
+/** Where RESET is: a key of its own on a gamepad and a keyboard, a row of the START menu on a wheel. */
+const resetWords = k => k.reset ? {tv: `press ${k.reset}`, lcd: `${k.reset.toUpperCase()} = BACK TO ROAD`} : {tv: `press ${k.pause}, then RESET CAR`, lcd: 'START: RESET CAR'};
 /** The one line of help the TV shows, and its LCD form. Empty when the player needs none. */
 export function guide(p, mode) {
   const k = KEYS[mode] || KEYS.wheel, lcd = text => text.slice(0, 20);
   if (!p.connected) return {tv: 'Reconnect your phone to keep driving.', lcd: 'RECONNECT TO DRIVE', tone: 'warn'};
-  if (p.paused) return {tv: `Paused. Press ${k.pause} to drive on.`, lcd: lcd(`PAUSED - ${k.pause.toUpperCase()}`), tone: 'warn'};
-  // Tilt help leads until the player has driven a while by dragging; the LCD keeps saying TILT OFF.
+  if (p.paused) return null; // the menu says it all
+  // Tilt help leads until the player has driven a while by dragging; the wheel itself keeps its TAP FOR TILT button.
   if (mode === 'wheel' && !(p.motion.tilt === 'on' && p.motion.receiving) && p.driven < 12) {
     const tilt = p.motion.tilt;
     if (tilt === 'denied') return {tv: 'Motion is blocked: allow it in your browser, or drag the wheel to steer.', lcd: 'ALLOW MOTION', tone: 'warn'};
@@ -395,11 +416,11 @@ export function guide(p, mode) {
     return {tv: 'Tap TAP FOR TILT on your phone, or drag the wheel to steer.', lcd: 'TAP FOR TILT', tone: 'warn'};
   }
   if (!p.started) return {tv: mode === 'keyboard' ? 'Arrow keys drive: hold ↑ to go, ← → to steer.' : `Hold ${k.gas} to drive.`, lcd: lcd(`HOLD ${mode === 'keyboard' ? 'UP' : k.gas}`), tone: 'go'};
-  if (p.stuck > 1.5) return {tv: `Stuck? Hold ${k.brake} to back up, or press ${k.reset}.`, lcd: lcd(`${mode === 'keyboard' ? 'DOWN' : k.brake} BACKS UP`)};
+  if (p.stuck > 1.2) return {tv: `Stuck? Hold ${k.brake} to back up.`, lcd: lcd(`${mode === 'keyboard' ? 'DOWN' : k.brake} BACKS UP`)};
   if (mode === 'wheel' && p.offCentre > 2.5) return {tv: 'Wheel not straight? Hold the phone comfortably and tap CENTER.', lcd: 'TAP CENTER'};
   if (mode === 'wheel' && p.driven < 7) return {tv: 'Tilt the phone to steer. Tap CENTER if the wheel is not straight.', lcd: 'TILT TO STEER'};
   if (mode !== 'wheel' && p.driven < 5) return {tv: mode === 'keyboard' ? 'Arrow keys steer. Space fires the nitro.' : 'Left stick steers. BOOST fires the nitro.', lcd: mode === 'keyboard' ? 'ARROWS STEER' : 'STICK STEERS'};
-  if (p.offFor > 4 && p.offFor < 10) return {tv: `Sand slows you down. ${k.reset} puts you back on the road.`, lcd: lcd(`${k.reset.toUpperCase()} = BACK TO ROAD`)};
+  if (p.offFor > 4 && p.offFor < 10) return {tv: `Sand slows you down. To get back on the road, ${resetWords(k).tv}.`, lcd: lcd(resetWords(k).lcd)};
   if (p.nitroIdle > 10 && p.nitroIdle < 16 && p.speed > 25) return {tv: `Nitro is full. Hold ${k.boost}.`, lcd: lcd(`HOLD ${k.boost.toUpperCase()}`), tone: 'go'};
   return null;
 }

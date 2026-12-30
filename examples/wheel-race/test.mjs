@@ -17,6 +17,12 @@ test('Wheel: two touch drivers, steering, laps, real RPM, feedback and resume', 
       throw new Error(error.message + ': ' + JSON.stringify({ speed: p.speed, input: app.inputs.get(a.playerId), view: (await first.snapshot()).view }));
     });
     if (dir) await first.screenshot(dir + '/phone-rpm.png');
+    // BOOST beside the gas: faster than full gas alone, and its ring empties and fills again.
+    assert.deepEqual((await first.controls()).map(c => c.id).filter(id => /^(face|dpad|shoulder|menu)/.test(id)), ['menu.start', 'face.south'], 'one big button, no arrows and no small ones');
+    await first.press('face.south');
+    await waitFor(() => p.speed > 260 && p.boost < .8); assert.equal(q.boosting, false);
+    await waitFor(async () => (await first.snapshot()).view.instruments.charge['face.south'] < .8);
+    await first.release('face.south'); await waitFor(() => !p.boosting && p.speed < 250);
     await second.press('trigger.right'); await second.stick(-.7, 0);
     await waitFor(() => q.distance > 25 && q.lane < 0); await second.release();
     await feedbackReceived(app, second, b.playerId);

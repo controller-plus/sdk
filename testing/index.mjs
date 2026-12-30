@@ -102,7 +102,11 @@ function killChrome(child) {
   try {
     if (process.platform === "win32") child.kill("SIGKILL");
     else process.kill(-child.pid, "SIGKILL");
-  } catch (error) { if (error.code !== "ESRCH") throw error; }
+  } catch (error) {
+    // Already gone. macOS answers EPERM for a group whose last process just ended, for example a Chrome that
+    // did not start: the reason for that is the error to report, not this one.
+    if (error.code !== "ESRCH" && error.code !== "EPERM") throw error;
+  }
   killedChildren.add(child);
 }
 

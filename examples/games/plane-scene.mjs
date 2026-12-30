@@ -12,7 +12,8 @@ import {flightAttitude, rotate} from './demo-flight.mjs';
 import {createKit, skyDome, puffMesh, puffTexture, glowTexture, buildPlane} from './flight-art.mjs';
 import {createPlaneSound} from './plane-sound.mjs';
 import {renderGame} from './render.mjs';
-import {planeStatus, currentTip, LINE, linePoints} from './plane-demo.mjs';
+import {planeStatus, currentTip, LINE, linePoints, planeMenu} from './plane-demo.mjs';
+import {drawMenu, menuFoot} from './pause-menu.mjs';
 queueMicrotask(() => import('./scene.mjs').then(({registerSceneRenderer}) =>
   registerSceneRenderer('plane-3d', () => import('./plane-scene.mjs'))));
 
@@ -609,12 +610,12 @@ function hud(ctx, s, w, h, now, {eventShown, camera, originX, originZ, reduced})
     text(ctx, line, 640, 678, 19, 700, needsHelp ? INK : '#ffffff', 'center');
   }
   controller(ctx, p, status, now);
-  if (p.paused || !p.connected) {
-    ctx.fillStyle = 'rgba(8,24,30,.45)'; ctx.fillRect(0, 0, 1280, 720);
+  if (p.paused || !p.connected) {ctx.fillStyle = 'rgba(8,24,30,.4)'; ctx.fillRect(-2000, -2000, 5280, 4720);}
+  if (!p.connected) {
     pill(ctx, 440, 318, 400, 84, 'rgba(255,252,240,.96)');
-    text(ctx, p.connected ? 'Paused' : 'Controller disconnected', 640, 346, 26, 800, INK, 'center');
+    text(ctx, 'Controller disconnected', 640, 346, 26, 800, INK, 'center');
     text(ctx, status.tv, 640, 378, 15, 600, '#40626a', 'center');
-  }
+  } else if (p.menu) drawMenu(ctx, p, planeMenu(p), {y: 214, foot: menuFoot(mode, s.players?.[0]?.source), accent: GOLD, ink: INK, panel: 'rgba(10,32,42,.92)', text: '#ffffff', soft: 'rgba(255,255,255,.75)', font: FONT});
 }
 
 // The clean line, under the rings: points, the chain, and what the next clean ring is worth.

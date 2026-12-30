@@ -1,6 +1,6 @@
 # Flight
 
-A small two-phone flight game drawn on a 2D canvas. Raise the throttle, steer into the central ring with roll and pitch, and earn a point each time you pass through it. The STALL light comes from the game's throttle threshold and keeps that state when a phone resumes. The bottom face button sends a signal cue and rumble.
+A small two-phone flight game drawn on a 2D canvas. Raise the throttle, steer into the central ring with roll and pitch, and earn a point each time you pass through it. The STALL light comes from the game's throttle threshold and keeps that state when a phone resumes. SIGNAL, the large button under the right thumb, sends a cue and rumble. The view names it in [`cockpit`](../../docs/input-api.md#big-buttons-beside-the-pedals); on a gamepad it is the bottom face button.
 
 ![Two phone-controlled planes approaching the center ring.](../../docs/images/flight.png)
 

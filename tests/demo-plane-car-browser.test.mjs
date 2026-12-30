@@ -83,7 +83,8 @@ test('Plane and Car: real browser phones tilt, centre, drive, brake and receive 
           await button(app,phone,'face.south',0);assert.equal(p.flareId,1);
           const level=await button(app,phone,'face.west',2,.7);assert.ok(Math.abs(level.roll)<.03,'STEADY levels wings despite tilted phone');
           await button(app,phone,'face.north',3);assert.ok(Math.abs(p.throttle-.82)<.01,'lever resumes after POWER release');
-          const speed=p.speed;await button(app,phone,'face.east',1,1);assert.ok(p.speed<speed);
+          const speed=p.speed;await phone.slide('trigger.left',1);await waitFor(()=>read(app,seat.playerId)?.buttons[6]>.5);app.advance(1);assert.ok(p.speed<speed,'the lever below zero brakes');await phone.release('trigger.left');await waitFor(()=>read(app,seat.playerId)?.buttons[6]===0);
+          assert.deepEqual((await phone.controls()).map(c=>c.id).filter(id=>/^(face|dpad|shoulder)/.test(id)).sort(),['face.north','face.south','face.west'],'BOOST, FIRE and STEADY: no arrows, no second brake');
         } else {
           await phone.slide('trigger.right',.9);await waitFor(()=>read(app,seat.playerId)?.buttons[7]>.8);app.advance(3);
           assert.ok(p.speed>20&&p.yaw<start.yaw-.4);
@@ -104,7 +105,10 @@ test('Plane and Car: real browser phones tilt, centre, drive, brake and receive 
         await waitFor(()=>Math.abs(read(app,seat.playerId)?.axes[0]||0)<.02);
         if(plane)assert.ok(Math.abs(read(app,seat.playerId).axes[1])<.02);
         await sensors(phone,5,plane?-70:-90);await waitFor(()=>read(app,seat.playerId)?.axes[0]<-.3);app.advance(.5);
-        await button(app,phone,'menu.select',8);assert.equal(p.camera,1);await button(app,phone,'menu.select',8);assert.equal(p.camera,0);
+        // CHANGE VIEW is in the menu that START opens.
+        await button(app,phone,'menu.start',9);await waitFor(async()=>(await phone.controls()).some(c=>c.id==='dpad.down'));await button(app,phone,'dpad.down',13);
+        await button(app,phone,'face.south',0);assert.equal(p.camera,1);await button(app,phone,'face.south',0);assert.equal(p.camera,0);await button(app,phone,'face.east',1);assert.equal(p.paused,false);
+        await waitFor(async()=>!(await phone.controls()).some(c=>c.id==='dpad.down'));
         await button(app,phone,'menu.start',9);assert.equal(p.paused,true);const before=p.z;app.advance(1);assert.equal(p.z,before);await button(app,phone,'menu.start',9);assert.equal(p.paused,false);
 
         // Touch fallback and Gamepad mode remain usable with tilt off.

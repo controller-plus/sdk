@@ -33,13 +33,12 @@ The plane is assisted, so clumsy hands still fly well. It pulls up on its own be
 | Phone key | What it does |
 | --- | --- |
 | FIRE | Launches a firework above the nose. It bursts into sparks a second later, with a firm rumble kick at launch. |
-| BOOST | Full power and more while held. Releasing it returns to the lever setting. |
-| BRAKE | Slows the plane while held, like the lever below zero. |
+| BOOST, beside the throttle | Full power and more while held. Releasing it returns to the lever setting. |
 | STEADY | Levels the wings and nose while held, from any attitude. |
-| Small LEVEL key beside START | Centres tilt for the way you are holding the phone. |
-| SELECT / START | Changes the camera / pauses. |
+| Small LEVEL key beside MENU | Centres tilt for the way you are holding the phone. |
+| START | Pauses and opens [the menu](input-api.md#a-menu-on-the-phone): RESUME and CHANGE VIEW. |
 
-With motion off, drag the attitude instrument to fly. In Gamepad mode the left stick flies; pull it all the way back to loop, and L or R rolls. The right stick up or R2 sets the speed, L2 brakes, pressing the left stick levels the wings and pressing the right stick changes the view. On a keyboard the arrows fly at a steady bank; tap an arrow twice to roll, or the down arrow twice to loop. Space launches a firework, E gives full power, Y boosts, Shift brakes and X levels the wings. Enter pauses; R changes the camera.
+With motion off, drag the attitude instrument to fly. In Gamepad mode the left stick flies; pull it all the way back to loop, and L or R rolls. The right stick up or R2 sets the speed, L2 brakes, pressing the left stick levels the wings and pressing the right stick changes the view. On a keyboard the arrows fly at a steady bank; tap an arrow twice to roll, or the down arrow twice to loop. Space launches a firework, E gives full power, Y boosts, Shift brakes and X levels the wings. Enter opens the menu; R changes the camera.
 
 The phone LCD shows the speed and the ring count, then the tilt state, the streak and where the next ring is (RING LEFT, RING AHEAD and so on), or the moment's news (RING 3!, LOOP!, PULLING UP). The attitude instrument shows the plane's actual bank and pitch, including upside down.
 
@@ -51,25 +50,27 @@ The TV keeps its words to one line at a time: the controller's state when it nee
 
 [Play Car Demo](https://controller.plus/play#game=car-demo)
 
+![The phone in Car Demo: the brake and a large DRIFT tire on the left, the turned wheel in the middle, a large BOOST turbine with a ring of blue lights and the gas on the right](images/car-demo-wheel.webp)
+
+*The phone at the same time. The ring of lights around BOOST is the nitro tank.*
+
 The phone switches to **Wheel**. Tap **TAP FOR TILT**, then tilt the phone to steer; dragging the wheel also works with motion off. Hold the phone comfortably and tap **CENTER** to make that hold straight ahead. Slide **GAS** up to drive. It stays where your thumb leaves it, so slide it down to slow. A boost pad and then a jump ramp are straight ahead, both within the first ten seconds.
 
 | Phone key | What it does |
 | --- | --- |
 | GAS | Drives. Gears change by themselves. |
-| BRAKE (pedal or key) | Slows down. Held at a stop, it backs up. It always wins over GAS and the nitro. |
-| BOOST | Fires the nitro while held. Boost pads, jumps and drifts refill it, and it slowly refills by itself. |
-| DRIFT | Held in a bend, the car slides; sliding refills the nitro. Steering hard at speed slides too. |
-| RESET | Puts the car back on the road, facing along it. |
-| − / + | Shift down / up by hand. The gearbox takes over again after a moment. |
-| SELECT / START | Switches between the chase and hood views / pauses. |
+| BRAKE | Slows down. Held at a stop, it backs up. It always wins over GAS and the nitro. |
+| BOOST, beside the gas | Fires the nitro while held. Boost pads, jumps and drifts refill it, and it slowly refills by itself. |
+| DRIFT, beside the brake | Held in a bend, the car slides; sliding refills the nitro. Steering hard at speed slides too. |
+| START | Pauses and opens [the menu](input-api.md#a-menu-on-the-phone): RESUME, RESET CAR (back on the road, facing along it) and CHANGE VIEW (behind the car or from its hood). |
 
 Every 400 m the road has a boost pad and, 120 m later, a jump ramp; the pads alternate lanes. While the wheel is near the centre, the car follows the bends, steers a jump toward the road and comes back to the road from up to 30 m away. The help fades as you steer and is gone once you steer firmly, so you can always leave the road. Cacti break when hit fast; rocks are solid.
 
 **Lane gates (optional).** Between each ramp and the next pad stand two pairs of orange cones, one pair in each lane, so getting through both means a lane change, usually in a bend. A gold arch marks the next gate. The road help keeps the lane you are in and never steers you into a gate. Gates in a row build a chain: 100, 200 and so on up to 500 points a gate, doubled when you drift through. A gate passed by on the road ends the chain, and the TV says so. Driving backwards through a gate, or crossing its line out in the sand with no chain going, never counts. The **Lane gates** panel at the top left shows the points, the chain, and the next gate's lane, distance and worth. The phone LCD names it too (GATE LEFT 80M).
 
-Gamepad mode uses the left stick to steer, R2 to drive and L2 or BRAKE to slow down; the face keys keep their labels, and L / R shift gears. On a keyboard, the arrow keys drive: up drives, down slows down and backs up, left and right steer. E also drives, Q or Shift brakes, Space fires the nitro, X drifts and Y resets. R changes the view; Enter pauses.
+Gamepad mode uses the left stick to steer, R2 to drive and L2 or BRAKE to slow down. Its face keys say BOOST, BRAKE, DRIFT and RESET. L and R shift gears by hand; the gearbox takes over again after a moment. On a keyboard, the arrow keys drive: up drives, down slows down and backs up, left and right steer. E also drives, Q or Shift brakes, Space fires the nitro, X drifts and Y resets. R changes the view; Enter opens the menu.
 
-The TV shows speed, gear and the nitro tank at the top right, the wheel and pedals as the game receives them at the bottom left, at most one line of help, and short pop-ups for boost pads, jumps, drifts and smashed cacti. The phone LCD shows speed, gear, whether tilt reaches the game, the nitro tank and one message. Pads, landings, crashes, drifts and sand send rumble. Whether a browser can vibrate depends on the device and its vibration settings.
+The TV shows speed, gear and the nitro tank at the top right, the wheel and pedals as the game receives them at the bottom left, at most one line of help, and short pop-ups for boost pads, jumps, drifts and smashed cacti. The wheel's display shows the speed and one message. In Gamepad mode the LCD adds the gear and the nitro tank. Pads, landings, crashes, drifts and sand send rumble. Whether a browser can vibrate depends on the device and its vibration settings.
 
 ## TV sound
 

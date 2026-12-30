@@ -20,6 +20,12 @@ export const definition = {
   modes: ['remote', 'gamepad'], motion: 'remote', privateView: 'remote', renderer: 'shooter-3d',
   features: ['tilt', 'rumble', 'lcd', 'sound'],
   controls: {primary: 'Fire', secondary: 'Calibrate', aim: 'Aim the phone, drag or left stick', center: 'CENTER'},
+  // The same in a few words, for a list beside the game: what to press, and what it does.
+  help: {
+    remote: [['Point', 'Aim with the phone'], ['FIRE', 'Shoot'], ['Flick up', 'Reload'], ['CALIBRATE', 'Line the gun up again']],
+    gamepad: [['Left stick', 'Aim'], ['A or R2', 'Shoot'], ['X', 'Crosshair to the middle'], ['START', 'Pause']],
+    keyboard: [['Arrow keys', 'Aim'], ['Space', 'Shoot'], ['X', 'Crosshair to the middle'], ['Enter', 'Pause']]
+  },
   instructions: {
     remote: `${HOLD_HINT} Tap MOTION and allow motion access. Three targets appear one after the other: in the middle, at the top left, at the bottom right. Aim at each and press FIRE. After that the crosshair is where your phone points. Turn the phone to aim; moving your hand sideways does nothing. Shoot a can off the fence, then hit it again in the air for more. Six shots, then it reloads by itself; a quick flick of the phone upward reloads at once. CALIBRATE starts the three targets again. Without motion, drag the aim glass and press FIRE.`,
     gamepad: 'Move the crosshair with the left stick or D-pad. A or R2 fires. X puts the crosshair back in the middle. START pauses. Six shots, then it reloads by itself.',
@@ -50,6 +56,12 @@ export const runDefinition = {
   modes: ['remote', 'gamepad'], motion: 'remote', privateView: 'remote', renderer: 'run-and-gun-3d',
   features: ['tilt', 'rumble', 'lcd', 'sound'],
   controls: {primary: 'Fire', secondary: 'Calibrate', move: 'Stick, left stick or arrow keys', aim: 'Aim the phone, or right stick', turn: 'Crosshair at a side of the screen, right stick or arrow keys', center: 'CENTER'},
+  // The same in a few words, for a list beside the game: what to press, and what it does.
+  help: {
+    remote: [['Stick', 'Walk'], ['Point', 'Aim with the phone'], ['Past the edge', 'Turn around'], ['FIRE', 'Shoot'], ['Stars', 'Walk over them for points'], ['CENTER', 'Line the gun up again']],
+    gamepad: [['Left stick', 'Walk'], ['Right stick', 'Look around'], ['A or R2', 'Shoot'], ['Stars', 'Walk over them for points'], ['START', 'Pause']],
+    keyboard: [['↑ ↓', 'Walk'], ['← →', 'Turn'], ['Space', 'Shoot, it aims for you'], ['Stars', 'Walk over them for points'], ['Enter', 'Pause']]
+  },
   instructions: {
     remote: `${RUN_HINT} Tap MOTION and allow motion access, then shoot the five targets to line the gun up: the middle of the screen and its four corners. Outlaw boards flip up all round you: shoot each one before it fires. The crosshair stays in the middle and the view follows your phone; to turn round, point past the left or right side of the screen. Shot boards and cans drop stars to walk over. A tumbleweed that reaches you costs 5 points: shoot it or step aside. CENTER lines the gun up again. Without motion, drag a finger on the aim glass to look about.`,
     gamepad: 'The left stick walks, the right stick looks about, A or R2 fires. START pauses.',

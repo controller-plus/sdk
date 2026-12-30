@@ -16,3 +16,16 @@ host.instruments('p1', { lcd: [123] });
 // @ts-expect-error Flags are booleans.
 host.instruments('p1', { shift: 1 });
 void direct; void relay;
+
+// A game's own wheel, its charge ring and its menu on the phone.
+import type { Cockpit, CockpitButton, GamepadView, PhoneMenu } from '@controller-plus/sdk';
+const boost: CockpitButton = { button: 'face.south', label: 'BOOST', look: 'boost', needs: 0.1 };
+const cockpit: Cockpit = { left: { button: 'face.west', label: 'DRIFT', look: 'tire' }, right: [boost, { button: 'shoulder.right', label: 'HORN' }] };
+const phoneMenu: PhoneMenu = { title: 'PAUSED', rows: ['RESUME', { label: 'RESET CAR', value: '+2 SEC', help: 'Back on the track.' }], at: 1 };
+const racing: GamepadView = { kind: 'gamepad', modes: ['wheel', 'gamepad'], cockpit, instruments: { charge: { 'face.south': 0.65 } } };
+const paused: GamepadView = { ...racing, menu: phoneMenu };
+void paused;
+// @ts-expect-error a pedal has its own place
+const pedal: CockpitButton = { button: 'trigger.right', label: 'GAS' }; void pedal;
+// @ts-expect-error unknown look
+const gold: CockpitButton = { button: 'face.south', label: 'GOLD', look: 'gold' }; void gold;

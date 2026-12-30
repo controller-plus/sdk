@@ -76,7 +76,7 @@ test('Bumper Circuit first race: a phone tilts on, gets a rocket start, drift-bo
       const me = () => g.public.cars[0], lcd = async () => (await phone.snapshot()).view?.instruments?.lcd || [];
       page = await driver.openPage(app.origin + '/tv', {width: 1920, height: 1080});
       await waitFor(async () => (await phone.snapshot()).mode === 'wheel');
-      await waitFor(async () => (await lcd())[2] === 'TAP FOR TILT', {message: 'The LCD asks for tilt'});
+      await waitFor(async () => (await lcd()).at(-1) === 'TAP FOR TILT', {message: 'The LCD asks for tilt'});
       const opening = await page.evaluate('tv.frame()');
       assert.ok(opening.includes('TAP FOR TILT'), 'the TV marks the player whose tilt is off');
       assert.ok(opening.some(t => /Hold GAS as the lights turn green/.test(t)), 'one line of help names the wheel’s key');
@@ -88,7 +88,7 @@ test('Bumper Circuit first race: a phone tilts on, gets a rocket start, drift-bo
       await waitFor(() => Math.abs(read()?.axes[0] || 0) < .02);
       // This host is ticked by hand: send the phone the view that tilt has just changed.
       app.binding.sync();
-      await waitFor(async () => /HOLD GAS AT GREEN/.test((await lcd())[2]));
+      await waitFor(async () => /HOLD GAS AT GREEN/.test((await lcd()).at(-1)));
       // How far one degree of tilt turns the wheel, for the steering loop below.
       await tilt(phone, 20); await waitFor(() => read()?.axes[0] > .2);
       const gain = read().axes[0] / 20;
@@ -98,7 +98,7 @@ test('Bumper Circuit first race: a phone tilts on, gets a rocket start, drift-bo
       app.advance(1.6);
       assert.equal(g.public.phase, 'play');
       assert.ok(me().boost > .5, 'GAS held through green: a rocket start');
-      await waitFor(async () => (await lcd())[2] === 'ROCKET START!');
+      await waitFor(async () => (await lcd()).at(-1) === 'ROCKET START!');
       await page.evaluate('tv.frame()'); await shot(page, 'race-3-rocket-start-tv'); await shot(phone, 'race-3-rocket-start-phone');
       // Steer by tilting the real phone, a tenth of a second at a time, for a whole lap.
       const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));

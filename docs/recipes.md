@@ -66,9 +66,9 @@ Eight networked SDK players do not imply eight XInput devices: this recipe reads
 
 ## Racing with the wheel
 
-![The wheel in Bumper Circuit: a brake on the left, an accelerator on the right and round keys that say RESET, DRIFT, BRAKE and BOOST](images/wheel-controls.webp)
+![The wheel in Bumper Circuit: the brake with a large DRIFT button beside it on the left, a large BOOST button beside the gas on the right](images/wheel-controls.webp)
 
-Bumper Circuit names the round keys with [`faceLabels`](input-api.md#gamepad-wheel-flight-and-remote).
+Bumper Circuit puts two big buttons beside the pedals with [`cockpit`](input-api.md#big-buttons-beside-the-pedals). The example below does the same with a horn.
 
 Select Wheel as the game's preferred mode and read steering plus two pedals. The built-in wheel sends ordinary input; the game chooses its throttle/brake model. Its accelerator stays where the thumb leaves it, so the right thumb is free for the buttons, and it reads 0 while the brake is held. This example also keeps a face-button brake for gamepad players. Physical pads can join, but do not receive phone views.
 
@@ -82,7 +82,8 @@ room.on('join', ({ playerId, source }) => {
   Object.assign(car, { steering: 0, gas: 0, brake: 0, input: NEUTRAL() });
   cars.set(playerId, car);
   if (source === 'phone') room.view(playerId, { kind: 'gamepad', title: 'Wheel racer', completeControls: true,
-    modes: ['wheel', 'gamepad'], motion: 'steering', hint: 'Turn to steer. Right pedal accelerates; left pedal brakes.' });
+    modes: ['wheel', 'gamepad'], motion: 'steering', hint: 'Turn to steer. Right pedal accelerates; left pedal brakes.',
+    cockpit: { left: { button: 'face.west', label: 'HORN' } } }); // read it as input.buttons[2]
 });
 room.on('input', ({ playerId, input }) => {
   const car = cars.get(playerId); if (!car) return;
@@ -107,7 +108,7 @@ RPM is normalized from 0 to 1; shift is a boolean prompt. The patch keeps the vi
 
 ## Flight with instruments
 
-![The flight controls in Sky Slalom: a throttle on the left, a horizon in the middle and round keys that say BOOST, STEADY, BRAKE and FIRE](images/flight-controls.webp)
+![The flight controls in Sky Slalom: the throttle with a large BOOST button beside it, a horizon in the middle, and FIRE and STEADY under the right thumb](images/flight-controls.webp)
 
 Read roll and pitch from the left axes. Right-stick-up or right trigger provides throttle. The left trigger brakes: on a phone that is the throttle lever pulled below zero. This example uses the Sky Slalom convention, with south firing and east braking. It clears controls during connection loss and exports telemetry sending separately from input.
 
@@ -123,6 +124,7 @@ function show(id) {
   if (room.players.get(id)?.source !== 'phone') return;
   room.view(id, { kind: 'gamepad', title: 'Flight controls', completeControls: true,
     modes: ['flight', 'gamepad'], motion: 'flight',
+    cockpit: { right: { button: 'face.south', label: 'FIRE', look: 'fire' } },
     hint: 'Bank to turn. Pull back to climb. LEVEL centers the phone.' });
 }
 room.on('join', ({ playerId }) => { planes.set(playerId, neutral()); show(playerId); });

@@ -1,5 +1,6 @@
 import {base,countdown,end,inputFor,movement,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
 import {renderGame,racerTrack,racerApexes,APEX_INSIDE,racingLine,RACER_CIRCUIT} from './render.mjs';
+import {playerMenu,tapMenu,afterMenu,menuFields,menuLines} from './pause-menu.mjs';
 import {bindConnections} from './connections.mjs';
 // The seamless-network recipe: an away car waits in place (see connections.mjs).
 export function connections(g,room,inputs){return bindConnections(g,room,inputs,'cars');}
@@ -11,13 +12,26 @@ export const definition={
  players:'1–8',minPlayers:1,maxPlayers:8,privateView:'gamepad',duration:120,
  modes:['wheel','gamepad'],features:['tilt','rumble','lcd','sound','rpm','shift lights'],
  controls:{move:['stick.left','dpad'],gas:['trigger.right','dpad.up'],brake:['trigger.left','face.east','dpad.down'],primary:'boost',boost:'face.south',
-  drift:'face.west',reset:['face.north','menu.select'],gearDown:'shoulder.left',gearUp:'shoulder.right',pause:'menu.start'},
+  drift:'face.west',reset:['face.north','menu.select'],gearDown:'shoulder.left',gearUp:'shoulder.right',menu:'menu.start'},
  instructions:{
-  wheel:'Tap “TAP FOR TILT”, then tilt the phone to steer, or drag the wheel. GAS drives; BRAKE slows down. Hold GAS as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a car fills it. RESET puts you back on the track and adds 2 seconds. Gears change by themselves; − and + shift by hand. Tap CENTER to straighten the wheel. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
-  gamepad:'Left stick steers. R2 drives; L2 or BRAKE slows down. Hold R2 as the lights turn green for a rocket start. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. BOOST fires your stored boost; slipstreaming behind a car fills it. RESET or SELECT puts you back on the track and adds 2 seconds. L and R shift gears by hand; START pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).',
-  keyboard:'Arrow keys: left and right steer, up drives, down slows down. Hold up as the lights turn green for a rocket start. Hold X through a bend, then let go for a boost. Cut across the yellow apex on the inside of each bend without slowing down: apexes in a row fill your boost, and three in a row fire it. Space fires your stored boost; slipstreaming behind a car fills it. Y or R puts you back on the track and adds 2 seconds. Enter pauses your car. The first finisher starts a 30-second countdown; anyone still racing is marked did not finish (DNF).'
+  wheel:'Tilt to steer. GAS drives and stays where you leave it; BRAKE slows down. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex of each bend at speed to fill your boost, and BOOST fires it. START opens the menu.',
+  gamepad:'Left stick steers. R2 drives; L2 slows down. Hold DRIFT through a bend, then let go for a boost. Cut across the yellow apex of each bend at speed to fill your boost, and BOOST fires it. START opens the menu.',
+  keyboard:'Arrow keys drive and steer. Hold X through a bend, then let go for a boost. Cut across the yellow apex of each bend at speed to fill your boost, and Space fires it. Enter opens the menu.'
+ },
+ // The same, one control to a line.
+ help:{
+  wheel:[['Tilt','Steer'],['GAS','Drive'],['BRAKE','Slow down'],['DRIFT','Slide for a boost'],['BOOST','Fire your stored boost'],['START','Menu']],
+  gamepad:[['Left stick','Steer'],['R2','Drive'],['L2','Slow down'],['DRIFT','Slide for a boost'],['BOOST','Fire your stored boost'],['RESET','Back on track: +2 seconds'],['START','Menu']],
+  keyboard:[['← →','Steer'],['↑','Drive'],['↓','Slow down'],['X','Slide for a boost'],['Space','Fire your stored boost'],['Y','Back on track: +2 seconds'],['Enter','Menu']]
  }
 };
+/** From this much stored boost on, BOOST fires; then it burns to the end. */
+const BOOST_NEEDS=.05;
+// The wheel this game asks for: DRIFT by the brake, BOOST by the gas, its ring the stored boost.
+const COCKPIT=Object.freeze({left:{button:'face.west',label:'DRIFT',look:'tire'},right:{button:'face.south',label:'BOOST',look:'boost',needs:BOOST_NEEDS}});
+/** A driver's START menu. The others race on while it is open. */
+export const raceMenu=s=>[{id:'resume',label:'RESUME',help:'Drive on.'},
+ ...(s.phase==='play'?[{id:'reset',label:'RESET CAR',value:'+2 SEC',help:'Back on the track.'}]:[])];
 /** Key names as each player's own controller shows them. */
 export const RACE_KEYS={
  wheel:{gas:'GAS',brake:'BRAKE',boost:'BOOST',drift:'DRIFT',reset:'RESET',pause:'START'},
@@ -194,9 +208,8 @@ export function step(g,inputs,dt){
  // Pause, gears and recovery are presses, not actions repeated at frame rate.
  for(const c of s.cars){
   if(c.bot||away(c)||c.retired||c.finished!==null)continue;
-  const edge=buttonEdges(g,c.id,inputFor(inputs,c.id));
-  if(edge(9)){c.paused=!c.paused;g.revision++;notice(c,s,c.paused?'CAR PAUSED':'CAR RESUMED');feedback(g,c,'ui.confirm',.15,.1,60);}
-  if(c.paused)continue;
+  const raw=inputFor(inputs,c.id),edge=buttonEdges(g,c.id,raw);
+  if(playerMenu(g,c,raw,edge,raceMenu(s),c.mode,row=>{if(row==='reset')recover(g,c);}))continue;
   const gear=c.gear;
   if(edge(4)&&c.gear>1&&c.speed<GEARS[c.gear-1]*1.04){c.gear--;c.manual=2.5;}
   if(edge(5)&&c.gear<3){c.gear++;c.manual=2.5;}
@@ -210,7 +223,7 @@ export function step(g,inputs,dt){
  if(s.paused)return;
  if(s.phase==='countdown'){
   // Rocket start: GAS held through the last moment of the countdown. Earlier is never punished.
-  for(const c of humans){const {gas}=pedalsOf(inputFor(inputs,c.id));c.gas=round(gas);if(gas<.3)c.startGas=null;else if(c.startGas===null)c.startGas=round(s.countdown);}
+  for(const c of humans){const {gas}=pedalsOf(afterMenu(c,inputFor(inputs,c.id)));c.gas=round(gas);if(gas<.3)c.startGas=null;else if(c.startGas===null)c.startGas=round(s.countdown);}
   const before=Math.ceil(s.countdown);countdown(g,dt);
   if(Math.ceil(s.countdown)!==before)for(const c of s.cars)if(c.connected!==false&&!c.retired)feedback(g,c,s.phase==='play'?'game.ready':'game.countdown',.15,.1,65);
   if(s.phase==='play')for(const c of s.cars){
@@ -233,11 +246,11 @@ export function step(g,inputs,dt){
   const behind=c.bot?0:Math.min(4,c.place-1),me=progress(T,c);
   let push=1;
   if(c.bot&&people.length){if(me-lead>.2)push=.86;else if(me-lead>.08)push=.93;else if(me<last-.15)push=1.16;else if(me<last-.05)push=1.10;}
-  const input=c.bot?botInput(g,T,c,s.cars.indexOf(c),dt,push):inputFor(inputs,c.id),steerIn=movement(input)[0],{gas:pedal,brake}=pedalsOf(input);
+  const input=c.bot?botInput(g,T,c,s.cars.indexOf(c),dt,push):afterMenu(c,inputFor(inputs,c.id)),steerIn=movement(input)[0],{gas:pedal,brake}=pedalsOf(input);
   c.gas=round(pedal);c.brake=round(brake);
   c.boost=Math.max(0,c.boost-dt);c.recovery=Math.max(0,c.recovery-dt);c.bumpCooldown=Math.max(0,c.bumpCooldown-dt);c.manual=Math.max(0,c.manual-dt);
   // BOOST spends the stored boost while held; pressing it kicks in at once.
-  const firing=(input.buttons?.[0]||0)>.5&&c.charge>0&&!brake;
+  const firing=(input.buttons?.[0]||0)>.5&&(c.firing?c.charge>0:c.charge>=BOOST_NEEDS)&&!brake;
   if(firing){if(!c.firing){c.boost=Math.max(c.boost,.3);feedback(g,c,'game.boost',.35,.25,120);}c.charge=Math.max(0,c.charge-dt/1.6);c.boost=Math.max(c.boost,.12);}
   c.firing=firing;
   const here=locate(T,c),k=here.k,wasOff=c.offroad;
@@ -351,6 +364,7 @@ export function event(g,id,event,payload={}){
  const c=g.public.cars.find(c=>c.id===id);if(!c||c.bot)return false;
  if(event==='connection'&&typeof payload.connected==='boolean'&&!c.retired){c.connected=payload.connected;g.revision++;return true;}
  if(event==='retire'&&!c.retired){c.retired=true;c.connected=false;g.revision++;return true;}
+ if(event==='menu')return tapMenu(c,payload);
  if(event==='motion-state'&&payload&&typeof payload.tilt==='string'){c.motion={tilt:payload.tilt,receiving:!!payload.receiving};return true;}
  return false;
 }
@@ -368,16 +382,18 @@ export function view(g,id,options={}){
  else if(!message&&c?.apex)message=`APEX STREAK x${c.apex}`;
  else if(!message)message=c?.charge>=.3?(mode==='keyboard'?'BOOST READY: SPACE':'BOOST READY'):(mode==='keyboard'?'DRIFT (X) FOR BOOST':'DRIFT FOR BOOST');
  if(c?.connected===false)message='RECONNECT TO RACE';
- else if(c?.paused)message=`${keys.pause.toUpperCase()} TO RESUME`;
  else if(c?.finished!==null&&c?.finished!==undefined)message=`FINISH ${c.finished.toFixed(1)}S`;
  else if(s.phase==='end')message='DID NOT FINISH';
  else if(s.finishDeadline!==null)message=`FINISH IN ${Math.max(0,Math.ceil(s.finishDeadline-s.time))}S`;
- const lcd=[`LAP ${lap}/${s.laps}`.padEnd(10)+place.padStart(10),`BOOST [${bar(c?.charge||0,12)}]`,message].map(line=>line.slice(0,20));
+ // A wheel's BOOST key shows the stored boost itself.
+ const wheel=mode==='wheel',top=`LAP ${lap}/${s.laps}`.padEnd(10)+place.padStart(10);
+ const lcd=c?.menu?menuLines(c,raceMenu(s)):(wheel?[top,message]:[top,`BOOST [${bar(c?.charge||0,12)}]`,message]).map(line=>line.slice(0,20));
  return {...gamepadView(g,id,definition.instructions[mode]||definition.instructions.wheel),title:definition.name,completeControls:true,motion:'steering',modes:definition.modes,
   faceLabels:{'face.south':'BOOST','face.east':'BRAKE','face.west':'DRIFT','face.north':'RESET'},
   captions:{'stick.left':'Steer','trigger.right':'Gas','trigger.left':'Brake','face.south':'Boost','face.east':'Brake','face.west':'Hold to drift','face.north':'Back on track +2s',
-   'shoulder.left':'Gear down','shoulder.right':'Gear up','dpad.up':'Gas','dpad.down':'Brake','menu.select':'Back on track +2s','menu.start':'Pause'},
-  instruments:{lcd,rpm:c?.rpm||0,shift:!!c&&c.rpm>.9&&c.gear<3}};
+   'shoulder.left':'Gear down','shoulder.right':'Gear up','dpad.up':'Gas','dpad.down':'Brake','menu.select':'Back on track +2s','menu.start':'Menu'},
+  ...(wheel?{cockpit:COCKPIT}:{}),...menuFields(c,raceMenu(s)),
+  instruments:{lcd,rpm:c?.rpm||0,shift:!!c&&c.rpm>.9&&c.gear<3,...(wheel?{charge:{'face.south':Math.round((c?.charge||0)*100)/100}}:{})}};
 }
 export function connect(host,game,options){
  // A seat's current tilt state, before any status event arrives.

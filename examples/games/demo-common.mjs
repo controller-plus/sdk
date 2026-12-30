@@ -1,4 +1,5 @@
-import {base, buttonEdges, connectGame, inputFor, movement, clamp, phoneCue} from './common.mjs';
+import {base, buttonEdges, connectGame, inputFor, movement, clamp, phoneCue, syncSoon} from './common.mjs';
+import {openMenu, stepMenu, tapMenu, afterMenu} from './pause-menu.mjs';
 
 export const round = (n, places = 1) => Math.round(n * 10 ** places) / 10 ** places;
 export const approach = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
@@ -12,17 +13,25 @@ export function createDemo(definition, players, seed) {
   delete g.public.players[0].score;
   return g;
 }
-export function demoInput(g, inputs) {
-  const p = g.public.vehicle, input = inputFor(inputs, p.id), [x, y] = movement(input);
+/** This step's input. `menu` is the demo's START menu: its rows, and what choosing one does. `play` is false
+ *  while the menu is open, in the step that closes it, and while the player is away. */
+export function demoInput(g, inputs, {rows, choose}) {
+  const p = g.public.vehicle, raw = inputFor(inputs, p.id), edge = buttonEdges(g, p.id, raw), here = p.connected && !p.retired;
+  // A trip saved while paused, before there was a menu, resumes with it open.
+  if (p.paused && !p.menu) openMenu(p);
+  const wasOpen = !!p.menu, at = p.menu?.at;
+  const row = here ? stepMenu(p, raw, edge, rows(p), p.mode) : null;
+  if (row) choose(g, row, raw);
+  p.paused = !!p.menu;
+  if (wasOpen !== p.paused || at !== p.menu?.at || row) {g.revision++; syncSoon(g);}
+  const input = afterMenu(p, raw), [x, y] = movement(input);
   // Saved trips from the earlier demos have no contact feedback state.
   p.impact??={id:0,kind:null,strength:0,speed:0,time:-10};p.shake??=0;p.scrapeAt??=-10;
   const buttons = Array.from({length: 16}, (_, i) => clamp(input.buttons?.[i] || 0, 0, 1));
   p.input = {x, y, throttle: clamp(Math.max(-(input.axes?.[3] || 0), buttons[7]), 0, 1),
     gas: buttons[7], brake: Math.max(buttons[6], buttons[1]), keys: buttons.map((v, i) => v > .5 ? i : -1).filter(i => i >= 0)};
-  const edge = buttonEdges(g, p.id, input);
-  if (edge(9) && p.connected && !p.retired) p.paused = !p.paused;
-  g.public.paused = !p.connected || p.retired || p.paused;
-  return {p, input, buttons, edge};
+  g.public.paused = !here || p.paused;
+  return {p, input, buttons, edge, play: !g.public.paused && !wasOpen};
 }
 export function demoEvent(g, id, event, payload = {}) {
   const p = g.public.vehicle;
@@ -31,12 +40,13 @@ export function demoEvent(g, id, event, payload = {}) {
     p.connected = payload.connected;
     if (!p.connected) {p.input = {x: 0, y: 0, throttle: 0, gas: 0, brake: 0, keys: []}; g.secret.held = {};}
   } else if (event === 'retire') {p.retired = true; p.connected = false;}
+  else if (event === 'menu') return tapMenu(p, payload);
   else return false;
   g.public.paused = !p.connected || p.retired || p.paused;
   g.revision++;
   return true;
 }
-export const initialVehicle = id => ({id, connected: true, paused: false, retired: false, camera: 0,
+export const initialVehicle = id => ({id, connected: true, paused: false, menu: null, retired: false, camera: 0,
   motion: {tilt: 'off', receiving: false}, impact: {id: 0, kind: null, strength: 0, speed: 0, time: -10},
   contact: null, scrapeAt: -10, shake: 0, input: {x: 0, y: 0, throttle: 0, gas: 0, brake: 0, keys: []}});
 

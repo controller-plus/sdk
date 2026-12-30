@@ -78,16 +78,15 @@ test('QA-03/04/05/06/11/14: real browser touches, keyboard taps, race countdown 
   await waitFor(async()=>(await phone.snapshot()).view?.title===racer.definition.name);
   await phone.setSetting('mode','wheel');
   for(const orientation of ['landscape','portrait']){
-   await phone.rotate(orientation);await waitFor(async()=>(await phone.controls()).some(c=>c.id==='shoulder.right'));
+   await phone.rotate(orientation);await waitFor(async()=>(await phone.controls()).some(c=>c.id==='face.west'));
+   assert.ok(!(await phone.controls()).some(c=>/^(shoulder|dpad)/.test(c.id)),'only DRIFT and BOOST beside the pedals');
    await phone.slide('trigger.right',.8);await waitFor(()=>app.inputs.get(seat.playerId)?.buttons[7]>.7);
    for(const steer of [0,.8,-.8]){
     if(steer)await phone.stick(steer,0,'wheel');else await phone.release('wheel');
-    // Bumper Circuit's gears change by themselves from 1; the paddles shift by hand.
-    await tap(app,phone,'shoulder.right',5);assert.equal(g.public.cars[0].gear,2);
-    assert.ok(app.inputs.get(seat.playerId).buttons[7]>.7,'shifting retains the held gas pedal');
-    await tap(app,phone,'shoulder.left',4);assert.equal(g.public.cars[0].gear,1);
+    await tap(app,phone,'face.west',2);await tap(app,phone,'face.south',0);
+    assert.ok(app.inputs.get(seat.playerId).buttons[7]>.7,'DRIFT and BOOST retain the held gas pedal');
    }
-   await capture('wheel-paddles-'+orientation,page,phone);await phone.release();app.advance(.05);
+   await capture('wheel-buttons-'+orientation,page,phone);await phone.release();app.advance(.05);
   }
 
   await phone.setSetting('mode','gamepad');
@@ -134,7 +133,7 @@ test('QA-03/04/05/06/11/14: real browser touches, keyboard taps, race countdown 
   await page.waitFor("window.drawnText?.some(t=>/finished first/.test(t))");
   await capture('bumper-first-finisher',page,phone);
   app.advance(g.public.finishDeadline-g.public.time-.5);
-  await waitFor(async()=>(await phone.snapshot()).view?.instruments?.lcd[2]==='FINISH IN 1S');
+  await waitFor(async()=>(await phone.snapshot()).view?.instruments?.lcd.at(-1)==='FINISH IN 1S');
   await capture('bumper-finish-last-second',page,phone);app.advance(.6);
   assert.equal(g.public.result.reason,'finish-window');assert.equal(g.public.result.scores.find(p=>p.id===seat.playerId).dnf,true);
   await page.waitFor("window.drawnText?.some(t=>/DNF/.test(t))");await capture('bumper-dnf',page,phone);

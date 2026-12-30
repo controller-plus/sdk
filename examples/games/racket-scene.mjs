@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three/three.module.min.js';
 import {GRIP_BASE, wristPosition, headPosition, startStage, SERVE_DELAY} from './racket-pose.mjs';
 import {COURT, GRAVITY, LIT_POINTS, chainMultiplier} from './racket-assist.mjs';
+import {renderGame} from './render.mjs';
 
 const FONT = '"Avenir Next", "Trebuchet MS", sans-serif';
 const INK = '#173c36', PAPER = '#fffdf2', MUTED = '#58736a';
@@ -90,6 +91,11 @@ function drawStart(ctx, stage, s, compact) {
 }
 
 /** Local geometry, shaders and textures only. One WebGL surface per shared-screen canvas. */
+/** The scene's name for it (createScene): draw(ctx, state, options), stats() and dispose(). */
+export function createRenderer() {
+  const {render, ...rest} = createRacketRenderer();
+  return {...rest, draw(ctx, state, options) {if (state) render(ctx, state, options); else renderGame(ctx, null, options);}};
+}
 export function createRacketRenderer() {
   const canvas = document.createElement('canvas');
   const renderer = new T.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});

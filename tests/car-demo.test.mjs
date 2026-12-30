@@ -71,8 +71,8 @@ test('Car Demo: BRAKE stops the car, holding it backs up, and GAS ends the rever
   assert.ok(p.speed <= 0 && p.speed > -PHYSICS.reverseTop - 1e-9);
   drive(g, 2, () => input({}, {6: 1}));
   assert.ok(p.speed < -3, 'backing up');
-  const view = car.view(g, 'me');
-  assert.match(view.instruments.lcd[0], /GR /, 'R for reverse');
+  p.mode = 'gamepad'; assert.match(car.view(g, 'me').instruments.lcd[0], /GEAR R$/, 'R for reverse');
+  p.mode = 'wheel'; assert.match(car.view(g, 'me').instruments.lcd[0], /^\d+ KM\/H$/, 'the wheel shows the speed alone, large');
   drive(g, 1, () => input({}, {7: 1}));
   assert.ok(p.speed >= 0, 'GAS stops the reverse');
   // BRAKE always wins over GAS and BOOST.
@@ -189,11 +189,12 @@ test('Car Demo: words name the keys of each mode; the LCD always fits', () => {
     p.mode = mode;
     for (const motion of states) {
       p.motion = motion;
-      for (const extra of [{}, {started: true}, {started: true, stuck: 2}, {paused: true}, {connected: false}, {started: true, driven: 30, offFor: 5}]) {
+      for (const extra of [{}, {started: true}, {started: true, stuck: 2}, {connected: false}, {started: true, driven: 30, offFor: 5}]) {
         Object.assign(p, {started: false, stuck: 0, paused: false, connected: true, driven: 0, offFor: 0}, extra);
         const view = car.view(g, 'me'), help = guide(p, mode);
         validateInstruments(view.instruments);
-        if (mode === 'wheel' && motion.tilt === 'off') assert.match(view.instruments.lcd[0], /TILT OFF/, 'the LCD always says when tilt is off');
+        assert.equal(!!view.cockpit, mode === 'wheel');
+        if (mode === 'wheel') assert.ok(view.instruments.lcd.length <= 2 && view.instruments.charge['face.south'] >= 0, 'BOOST shows the nitro itself');
         assert.equal(view.hint, car.definition.instructions[mode]);
         if (help) {seen.add(help.tv);
           if (mode === 'keyboard') assert.doesNotMatch(help.tv, /\b(GAS|R2|START|TAP FOR TILT|CENTER)\b/);
@@ -204,7 +205,7 @@ test('Car Demo: words name the keys of each mode; the LCD always fits', () => {
     }
   }
   p.mode = 'wheel'; Object.assign(p, {paused: false, connected: true, started: false, motion: {tilt: 'on', receiving: true}});
-  assert.match(car.view(g, 'me').instruments.lcd.join(' '), /TILT ON.*HOLD GAS/);
+  assert.match(car.view(g, 'me').instruments.lcd.join(' '), /KM\/H HOLD GAS/);
   assert.deepEqual(car.view(g, 'me').faceLabels, {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'});
   for (const text of Object.values(car.definition.instructions)) assert.ok(text.length < 400);
   assert.ok(seen.size > 8);

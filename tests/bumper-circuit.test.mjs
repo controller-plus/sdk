@@ -105,26 +105,32 @@ test('Bumper Circuit: CPU drivers race close and pass one another', () => {
   assert.ok(s.cars.every(c => c.bestLap > 8 && c.bestLap < 16));
 });
 
-test('Bumper Circuit: the phone LCD names its own keys and says how to turn tilt on', () => {
+test('Bumper Circuit: the phone LCD names its own keys and says how to turn tilt on; the BOOST button shows the stored boost', () => {
   const host = new EventEmitter();
   host.players = new Map([['me', {id: 'me', name: 'Me', connected: true, input: NEUTRAL(), source: 'phone'}]]);
   const views = []; host.setView = (id, v) => views.push(v); host.state = () => {}; host.instruments = () => true;
   const g = racer.create([{id: 'me', name: 'Me'}, ...cpus(3)], 10), c = g.public.cars[0], binding = racer.connect(host, g, {autoStart: false});
   try {
-    assert.match(racer.view(g, 'me').instruments.lcd[2], /HOLD GAS AT GREEN/);
+    const message = () => racer.view(g, 'me').instruments.lcd.at(-1);
+    assert.match(message(), /HOLD GAS AT GREEN/);
     host.emit('status', {playerId: 'me', motion: {tilt: 'off', receiving: false}});
-    assert.equal(racer.view(g, 'me').instruments.lcd[2], 'TAP FOR TILT');
+    assert.equal(message(), 'TAP FOR TILT');
     assert.equal(binding.setMode('me', 'gamepad'), true);
-    assert.match(racer.view(g, 'me').instruments.lcd[2], /HOLD R2 AT GREEN/);
-    assert.equal(racer.view(g, 'me').hint, racer.definition.instructions.gamepad);
-    c.mode = 'keyboard'; assert.match(racer.view(g, 'me').instruments.lcd[2], /HOLD UP AT GREEN/);
+    assert.match(message(), /HOLD R2 AT GREEN/);
+    const pad = racer.view(g, 'me');
+    assert.equal(pad.hint, racer.definition.instructions.gamepad);
+    assert.equal(pad.cockpit, undefined, 'a gamepad has its own keys');
+    assert.match(pad.instruments.lcd[1], /^BOOST \[[#-]{12}\]$/);
+    c.mode = 'keyboard'; assert.match(message(), /HOLD UP AT GREEN/);
     assert.equal(binding.setMode('cpu0', 'wheel'), false);
     c.mode = 'wheel'; host.emit('status', {playerId: 'me', motion: {tilt: 'on', receiving: true}});
     go(g);
     const v = racer.view(g, 'me');
     validateInstruments(v.instruments);
     assert.match(v.instruments.lcd[0], /^LAP 1\/3 +\d(ST|ND|RD|TH) OF 4$/);
-    assert.match(v.instruments.lcd[1], /^BOOST \[[#-]{12}\]$/);
+    assert.equal(v.instruments.lcd.length, 2, 'the boost is on its button, not on the display as well');
+    assert.deepEqual([v.cockpit.left.label, v.cockpit.right.label], ['DRIFT', 'BOOST']);
+    assert.equal(v.instruments.charge['face.south'], Math.round(c.charge * 100) / 100);
     assert.deepEqual(v.faceLabels, {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'});
     for (const text of Object.values(racer.definition.instructions)) assert.doesNotMatch(text, /\b[ABXY] (boosts|drifts|brakes)/);
   } finally {binding.close();}

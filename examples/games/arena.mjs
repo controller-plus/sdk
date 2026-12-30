@@ -6,10 +6,11 @@ export function connections(g,room,inputs){return bindConnections(g,room,inputs,
 
 export const definition={
  bots:true,id:'orbit-crew',name:'Orbit Crew',genre:'Team space battle',
- description:'Guard the reactor through three waves, ending with the mothership. Your ship aims for you: hold FIRE. Raise SHIELD just as a shot hits for a perfect parry, or hold it beside a crewmate until your linked shields blast the swarm.',
+ description:'Guard the reactor through three waves, then face the mothership. Your ship aims for you: hold FIRE to shoot, and SHIELD to knock shots back.',
  players:'1–6',minPlayers:1,maxPlayers:6,duration:150,privateView:'gamepad',
  modes:['gamepad'],features:['rumble','lcd','sound'],controller:{kind:'gamepad',layout:'compact',move:'stick'},
  controls:{move:['stick.left','dpad'],aim:'stick.right (optional)',primary:'fire',secondary:'shield',west:'dash',fire:['face.south','trigger.right'],shield:['face.east','trigger.left'],dash:['face.west','stick.left.press']},
+ help:{gamepad:[['Left stick','Fly'],['FIRE','Hold to shoot'],['SHIELD','Knock shots back'],['DASH','Quick dodge'],['Two shields','Together they blast enemies'],['Green cross','Repairs the reactor']],keyboard:[['Arrow keys','Fly'],['Space','Hold to shoot'],['Shift','Knock shots back'],['X','Quick dodge'],['Green cross','Repairs the reactor']]},
  instructions:{
   gamepad:'Left stick flies. Hold FIRE to shoot: your ship aims at enemies in front of it. Hold SHIELD to knock enemy shots back; raise it just as a shot hits for a perfect parry, which sends back a gold shot for double damage. Hold SHIELD beside a crewmate who holds theirs and a link beam joins you; keep holding together and it blasts every small enemy around you. A CPU crewmate comes to link when you hold SHIELD. DASH is a quick dodge. Fly through a green cross to repair the reactor. With a right stick you can aim yourself.',
   keyboard:'Arrows or WASD fly. Hold Space or E to shoot: your ship aims at enemies in front of it. Hold Shift or Q to knock enemy shots back; press it just as a shot hits for a perfect parry. Hold it beside a crewmate who holds theirs: the link charges, then blasts the enemies around you. X dashes. Fly through a green cross to repair the reactor.',
