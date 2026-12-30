@@ -196,7 +196,7 @@ For two buttons on one side, give a list: `right: [{ button: 'face.south', label
 
 What a player does once in a while, such as putting the car back on the road, belongs in [a menu](#a-menu-on-the-phone) that START opens.
 
-The browser controller shows `cockpit` from SDK 0.44.0, the iPhone and Android apps from version 1.33.0. Older apps ignore it and print your `faceLabels` on four round buttons, so send both. A player who picks Gamepad gets the full gamepad with your `faceLabels`.
+The browser controller shows `cockpit` from SDK 0.44.0, the iPhone and Android apps from version 2.1.0. Older apps ignore it and print your `faceLabels` on four round buttons, so send both. A player who picks Gamepad gets the full gamepad with your `faceLabels`.
 
 In Unity, Godot and Unreal, send the whole view with these fields in it: `SetView` with your own JSON, `set_private_view` and `SetPrivateViewJson`. `charge` goes there too, inside `instruments`.
 

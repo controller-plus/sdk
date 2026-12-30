@@ -7,7 +7,8 @@
 import {GAMES, createGame} from './index.mjs';
 import {roadX, roadHeading} from './car-drive.mjs';
 import {project} from './shooter-range.mjs';
-import {SPOTS} from './town-play.mjs';
+import {SPOTS, BOARD, TOWN_RULES as RULES} from './town-play.mjs';
+import {EYE} from './town.mjs';
 import {arrival} from './racket-assist.mjs';
 import {GOALS, BALL} from './gamepad-demo.mjs';
 
@@ -16,6 +17,13 @@ const CAST = [['Mira', '#ef6b42'], ['Tomo', '#2f9fd0'], ['Pip', '#f2c94c'], ['No
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const pad = (axes = [0, 0, 0, 0], held = {}) => ({axes, buttons: Array.from({length: 16}, (_, i) => held[i] || 0)});
+/** How calmly the first-person view moves in a waiting game: turning and tilting (radians a second), how quickly a
+ *  turn starts and stops (radians a second, each second), walking (metres a second), and how far to a side of the
+ *  saloon it ever looks (radians). */
+const CALM = Object.freeze({turn: .3, tilt: .2, start: .5, walk: .7, wide: .85});
+// The stick position that gives a wanted speed (0 to 1), past the game's own dead zone and curve (shooter.mjs, readInput).
+const push = (x, y) => {const size = Math.hypot(x, y); return size < .004 ? [0, 0] : [x, y].map(n => n / size * (.12 + .78 * Math.min(1, size)));};
+const fine = n => Math.sign(n) * Math.min(1, Math.abs(n)) ** (1 / 1.6);
 /** The same small random stream every time, so a lobby always opens on the same good moment. */
 const dice = seed => () => {seed = seed * 1664525 + 1013904223 >>> 0; return seed / 4294967296;};
 
@@ -50,16 +58,32 @@ const PILOTS = {
     const size = Math.hypot(dx, dy) || 1, pace = clamp(size * 9, 0, 1);
     return {[id]: pad([dx / size * pace, dy / size * pace, 0, 0], {0: on ? 1 : 0})};
   }},
-  // Strolls about the square and turns to whatever threatens; the keyboard's own help brings the crosshair onto it.
-  'run-and-gun-demo': {players: 1, options: {mode: 'keyboard'}, play({public: s}, m, time, random) {
-    const id = s.players[0].id, hero = s.hero, on = s.lock && time - (m.at ?? 0) > .42;
-    if (on) m.at = time;
-    if (!m.walk || Math.hypot(m.walk[0] - hero.x, m.walk[1] - hero.z) < .9 || time > m.next) {m.walk = [(random() - .5) * 9, 1 + (random() - .5) * 9]; m.next = time + 5;}
-    const to = (x, z) => wrap(Math.atan2(x - hero.x, -(z - hero.z)) - hero.yaw), boards = s.boards.filter(b => b.phase === 'up').map(b => to(SPOTS[b.spot].x, SPOTS[b.spot].z));
-    const threat = [...boards, ...s.weeds.map(w => to(w.x, w.z))].sort((a, b) => Math.abs(a) - Math.abs(b))[0], way = threat ?? to(...m.walk);
-    // In sight the help takes over; out of sight the arrow keys turn the view round.
-    const turn = Math.abs(way) > (threat === undefined ? .3 : .55) ? way > 0 ? 15 : 14 : null;
-    return {[id]: pad([0, 0, 0, 0], {0: on ? 1 : 0, 12: threat === undefined && Math.abs(way) < .5 ? 1 : 0, ...(turn ? {[turn]: 1} : {})})};
+  // Moves like a slow film camera: it strolls in front of the saloon, picks one target, brings the view round to it
+  // gently, shoots, and only then looks for the next. A gamepad's stick, since keys turn at full speed or not at all.
+  'run-and-gun-demo': {players: 1, options: {mode: 'gamepad'}, play({public: s}, m, time, random) {
+    const id = s.players[0].id, hero = s.hero, bearing = o => Math.atan2(o.x - hero.x, hero.z - o.z), off = o => wrap(bearing(o) - hero.yaw);
+    // Only what the camera sees is staged. Tumbleweeds roll at the player and would shake the picture.
+    const ahead = o => Math.abs(wrap(bearing(o))) < CALM.wide;
+    s.weedAt = null;
+    if (s.boards.some(b => !ahead(SPOTS[b.spot]))) {s.boards = s.boards.filter(b => ahead(SPOTS[b.spot])); s.boardAt = time + .4;}
+    const open = [...s.boards.filter(b => b.phase === 'up').map(b => ({id: b.id, x: SPOTS[b.spot].x, y: SPOTS[b.spot].y + BOARD.height * .55, z: SPOTS[b.spot].z, first: 0, left: b.until - s.time})),
+      ...s.targets.filter(t => t.phase === 'rest').map(t => ({id: t.id, x: t.x, y: t.y, z: t.z, first: 1, left: 9}))].filter(o => ahead(o) && Math.abs(off(o)) / CALM.turn + .8 < o.left);
+    let goal = open.find(o => o.id === m.goal);
+    if (!goal && time > (m.rest ?? 0)) {goal = open.sort((p, q) => p.first - q.first || Math.abs(off(p)) - Math.abs(off(q)))[0]; m.goal = goal?.id;}
+    const yaw = goal ? off(goal) : wrap(-hero.yaw) * .25, pitch = (goal ? Math.atan2(goal.y - EYE, Math.hypot(goal.x - hero.x, goal.z - hero.z)) : .04) - hero.pitch;
+    // Eased: slower the nearer it is, never faster than CALM, and never starting or stopping with a jerk.
+    const ease = (now, wrong, most) => now + clamp(clamp(wrong * 2.6, -most, most) - now, -CALM.start * STEP, CALM.start * STEP);
+    m.wy = ease(m.wy ?? 0, yaw, CALM.turn); m.wp = ease(m.wp ?? 0, pitch, CALM.tilt);
+    const on = !!goal && !!s.lock && Math.abs(yaw) < .035 && Math.abs(pitch) < .035 && time - (m.at ?? 0) > .9;
+    if (on) {m.at = time; m.rest = time + .8;}
+    // The walk: to a star that fell in front of the saloon, else somewhere new, slower than a stroll.
+    const star = s.stars.find(o => s.time - o.at > .6 && o.z > -4), spot = star || m.walk;
+    if (!star && (!m.walk || Math.hypot(m.walk.x - hero.x, m.walk.z - hero.z) < .5 || time > m.next)) {m.walk = {x: (random() - .5) * 6, z: 1 + random() * 4.5}; m.next = time + 9;}
+    const dx = spot ? spot.x - hero.x : 0, dz = spot ? spot.z - hero.z : 0, far = Math.hypot(dx, dz) || 1, pace = Math.min(CALM.walk, far * .8);
+    for (const [axis, want] of [['vx', dx / far * pace], ['vz', dz / far * pace]]) m[axis] = (m[axis] ?? 0) + clamp(want - (m[axis] ?? 0), -.9 * STEP, .9 * STEP);
+    const sin = Math.sin(hero.yaw), cos = Math.cos(hero.yaw), steady = s.lock ? RULES.turn.sticky : 1;
+    return {[id]: pad([...push((cos * m.vx + sin * m.vz) / RULES.speed, (cos * m.vz - sin * m.vx) / RULES.speed),
+      ...push(fine(m.wy / steady / RULES.turn.pad), -fine(m.wp / steady / (RULES.turn.tilt * 1.4)))], {0: on ? 1 : 0})};
   }},
   // Meets every ball and turns the strings towards the lit target.
   'racket-demo': {players: 1, options: {mode: 'gamepad'}, play({public: s}, m) {

@@ -2,6 +2,11 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.44.2 (30 December 2026)
+
+- **Demos:** Run and Gun's waiting screen moves like a slow camera in front of the saloon. Before, the view jumped between two targets many times a second.
+- **Docs:** the guide names the version of the phone apps that shows a game's big buttons and menu.
+
 ## 0.44.1 (30 December 2026)
 
 - **Demos:** the title over a waiting game stays inside the picture in Japanese, Chinese and Thai, a long description ends with a whole sentence, and capitals follow the language. In Arabic, Hebrew, Persian and Urdu the card is mirrored. `scene.setLobby()` takes the `language` of its words.

@@ -34,6 +34,31 @@ test('Car Demo and Plane Demo are good drives to watch: on the road, through the
   assert.ok(rings.passed >= 8 && rings.missed <= 1, `${rings.passed} rings, ${rings.missed} missed`);
 });
 
+test('no waiting game shakes its picture: the view turns back at most a few times a second, and Run and Gun moves calmly', () => {
+  const turn = a => Math.atan2(Math.sin(a), Math.cos(a)), watch = {
+    'run-and-gun-demo': s => [s.hero.yaw, s.hero.pitch], 'car-demo': s => [s.vehicle.yaw], 'plane-demo': s => [s.vehicle.yaw], 'sky-slalom': s => [s.pilots[0].yaw],
+  };
+  for (const [id, view] of Object.entries(watch)) {
+    const show = createAttract(id); let last = null, round = show.rounds, way = [], back = [], fastest = 0;
+    for (let i = 0; i < 60 * 120; i++) {
+      show.step(1 / 60); const now = view(show.state.public);
+      if (last && show.rounds === round) now.forEach((v, k) => {
+        const d = turn(v - last[k]) * 60; fastest = Math.max(fastest, Math.abs(d));
+        if (Math.abs(d) > .03) {if (way[k] && way[k] !== Math.sign(d)) back.push(i / 60); way[k] = Math.sign(d);}
+      });
+      else way = [];
+      last = [...now]; round = show.rounds;
+    }
+    const most = Math.max(0, ...back.map(at => back.filter(t => t >= at && t < at + 1).length));
+    assert.ok(most <= 4, `${id}: ${most} changes of direction within a second`);
+    if (id === 'run-and-gun-demo') assert.ok(fastest <= .31, `${id}: turns ${fastest.toFixed(2)} radians a second`);
+  }
+  // Nothing hits the player there (that shakes the picture too), and it is still a good round to watch.
+  const show = createAttract('run-and-gun-demo'); let ouch = 0, best = 0;
+  for (let t = 0; t < 100; t += 1 / 30) {show.step(1 / 30); const s = show.state.public; ouch += s.effects.some(e => e.type === 'ouch') ? 1 : 0; best = Math.max(best, s.score);}
+  assert.equal(ouch, 0); assert.ok(best > 300, `${best} points`);
+});
+
 test('every game lists its controls for each of its controllers, short enough for a row', () => {
   for (const {definition: d} of Object.values(GAMES)) {
     for (const mode of new Set([...d.modes.filter(m => m !== 'keyboard'), ...Object.keys(d.help)])) {
