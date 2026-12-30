@@ -29,3 +29,23 @@ void paused;
 const pedal: CockpitButton = { button: 'trigger.right', label: 'GAS' }; void pedal;
 // @ts-expect-error unknown look
 const gold: CockpitButton = { button: 'face.south', label: 'GOLD', look: 'gold' }; void gold;
+
+// The same on the views both hosts take, not only on the types above.
+const twoSides = { kind: 'gamepad' as const, cockpit, menu: phoneMenu, instruments: { charge: { 'face.south': 1 } } };
+host.setView('p1', twoSides); host.setDefaultView(twoSides); room.view('p1', twoSides);
+host.setView('p1', { kind: 'gamepad', cockpit: null, menu: null }); room.view('p1', { kind: 'gamepad', cockpit: null, menu: null });
+room.instruments('p1', { charge: { 'menu.select': 0.4 } }); host.instruments('p1', { charge: null });
+// @ts-expect-error a pedal has its own place
+room.view('p1', { kind: 'gamepad', cockpit: { right: { button: 'trigger.right', label: 'GAS' } } });
+// @ts-expect-error a stick click is no big button
+host.setView('p1', { kind: 'gamepad', cockpit: { right: { button: 'stick.left.press', label: 'TURBO' } } });
+// @ts-expect-error a row is a word or an object
+room.view('p1', { kind: 'gamepad', menu: { rows: [1, 2] } });
+// @ts-expect-error rows are a list
+host.setView('p1', { kind: 'gamepad', menu: { rows: 'RESUME' } });
+// @ts-expect-error rows are a list
+host.setDefaultView({ kind: 'gamepad', menu: { rows: 'RESUME' } });
+// @ts-expect-error a level is a number
+const words: GamepadView = { kind: 'gamepad', instruments: { charge: { 'face.south': 'full' } } }; void words;
+// @ts-expect-error a pedal has no ring
+const pedalRing: GamepadView = { kind: 'gamepad', instruments: { charge: { 'trigger.left': 0.5 } } }; void pedalRing;

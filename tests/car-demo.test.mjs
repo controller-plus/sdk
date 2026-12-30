@@ -194,7 +194,7 @@ test('Car Demo: words name the keys of each mode; the LCD always fits', () => {
         const view = car.view(g, 'me'), help = guide(p, mode);
         validateInstruments(view.instruments);
         assert.equal(!!view.cockpit, mode === 'wheel');
-        if (mode === 'wheel') assert.ok(view.instruments.lcd.length <= 2 && view.instruments.charge['face.south'] >= 0, 'BOOST shows the nitro itself');
+        if (mode === 'wheel') assert.ok(/^BOOST \[[#-]{12}\]$/.test(view.instruments.lcd[1]) && view.instruments.charge['face.south'] >= 0, 'the ring, and a line for phones without it');
         assert.equal(view.hint, car.definition.instructions[mode]);
         if (help) {seen.add(help.tv);
           if (mode === 'keyboard') assert.doesNotMatch(help.tv, /\b(GAS|R2|START|TAP FOR TILT|CENTER)\b/);
@@ -205,7 +205,7 @@ test('Car Demo: words name the keys of each mode; the LCD always fits', () => {
     }
   }
   p.mode = 'wheel'; Object.assign(p, {paused: false, connected: true, started: false, motion: {tilt: 'on', receiving: true}});
-  assert.match(car.view(g, 'me').instruments.lcd.join(' '), /KM\/H HOLD GAS/);
+  assert.match(car.view(g, 'me').instruments.lcd.join(' '), /KM\/H BOOST \[[#-]{12}\] HOLD GAS/);
   assert.deepEqual(car.view(g, 'me').faceLabels, {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'});
   for (const text of Object.values(car.definition.instructions)) assert.ok(text.length < 400);
   assert.ok(seen.size > 8);

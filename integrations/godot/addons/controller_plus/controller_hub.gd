@@ -481,7 +481,7 @@ func _valid_instruments(patch: Variant) -> bool:
 	if not patch is Dictionary:
 		return false
 	for key: Variant in patch:
-		if key not in ["rpm", "shift", "stall", "lcd", "attitude"]:
+		if key not in ["rpm", "shift", "stall", "lcd", "attitude", "charge"]:
 			return false
 		var value: Variant = patch[key]
 		if value == null:
@@ -505,6 +505,12 @@ func _valid_instruments(patch: Variant) -> bool:
 			"attitude":
 				if not value is Dictionary or value.size() != 2 or not _instrument_number(value.get("roll"), -180, 180) or not _instrument_number(value.get("pitch"), -90, 90):
 					return false
+			"charge":
+				if not value is Dictionary or value.size() > 4:
+					return false
+				for button: Variant in value:
+					if button not in ["face.south", "face.east", "face.west", "face.north", "shoulder.left", "shoulder.right", "menu.select"] or not _instrument_number(value[button], 0, 1):
+						return false
 	return true
 
 func _instrument_number(value: Variant, low: float, high: float) -> bool:

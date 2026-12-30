@@ -373,7 +373,8 @@ export function drive(g, ctl, h) {
   p.dust = approach(p.dust, p.airborne ? 0 : clamp(v / 25, 0, 1) * (offroad ? 1 : drifting ? .8 : p.boost ? .25 : .06), 5, h);
   // Hints need to know how the drive is going.
   if (p.started && v > 1) p.driven += h;
-  p.stuck = ctl.gas > .5 && v < 2 && !p.airborne ? p.stuck + h : 0;
+  // Stuck means that the engine pulls and nothing moves. With BRAKE down it does not pull.
+  p.stuck = ctl.gas > .5 && ctl.brake <= .1 && v < 2 && !p.airborne ? p.stuck + h : 0;
   if (p.stuck > STUCK) {backOnRoad(g); p.stuck = 0;}
   p.offFor = offroad ? p.offFor + h : 0;
   p.offCentre = Math.abs(ctl.x) > .3 && v < 2 ? p.offCentre + h : 0;

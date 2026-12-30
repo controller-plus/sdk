@@ -1,4 +1,5 @@
 import {approach, createDemo, initialVehicle, demoInput, demoEvent, connectDemo, demoMode, round} from './demo-common.mjs';
+import {ringLevel} from './common.mjs';
 import {initialCar, drive, backOnRoad, guide, moment, carMenu, chooseInCar, PHYSICS} from './car-drive.mjs';
 import {menuFields, menuLines} from './pause-menu.mjs';
 import {gateStep, gateWords, gateAhead, initialGates} from './car-gates.mjs';
@@ -31,7 +32,7 @@ const MENU = {rows: carMenu, choose: chooseInCar};
 
 export function create(players, seed = 1) {
   const g = createDemo(definition, players, seed), source = players[0].source;
-  g.public.vehicle = {...initialVehicle(players[0].id), mode: source === 'keyboard' || players[0].id === 'keyboard' ? 'keyboard' : source === 'gamepad' ? 'gamepad' : 'wheel',
+  g.public.vehicle = {...initialVehicle(players[0].id, source), mode: source === 'keyboard' || players[0].id === 'keyboard' ? 'keyboard' : source === 'gamepad' ? 'gamepad' : 'wheel',
     ...initialCar(g.public.seed), gates: initialGates()};
   return g;
 }
@@ -75,8 +76,8 @@ export function view(g, id) {
   // no help is due (the first seconds' steering tips come first).
   const gateNow = gateWords(p, s.time), ahead = gateAhead(p);
   const message = help?.tone === 'warn' ? help.lcd : gateNow?.lcd || now?.lcd || help?.lcd || ahead?.lcd || (p.boosting ? 'NITRO!' : p.nitro >= .3 ? ready : refill);
-  // A wheel's BOOST key shows the nitro itself, so its display keeps to the speed and one line.
-  const lcd = p.menu ? menuLines(p, carMenu(p)) : wheel ? [kmh, message] : [kmh.padEnd(14) + `GEAR ${gear}`, `NITRO [${bar(p.nitro ?? 0, 12)}]`, message];
+  // A wheel's BOOST key has the nitro as a ring. Phones that show the ring leave the display's meter out.
+  const lcd = p.menu ? menuLines(p, carMenu(p)) : wheel ? [kmh, `BOOST [${bar(p.nitro ?? 0, 12)}]`, message] : [kmh.padEnd(14) + `GEAR ${gear}`, `NITRO [${bar(p.nitro ?? 0, 12)}]`, message];
   return {kind: 'gamepad', title: definition.name, playerId: id, phase: s.phase, completeControls: true,
     labels: 'classic', motion: 'steering', modes: definition.modes, hint: definition.instructions[mode],
     faceLabels: {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'},
@@ -84,7 +85,7 @@ export function view(g, id) {
       'face.west': 'Drift', 'face.north': 'Back to the road', 'shoulder.left': 'Gear down', 'shoulder.right': 'Gear up', 'dpad.up': 'Gas', 'dpad.down': 'Brake',
       'menu.select': 'Change view', 'menu.start': 'Menu'},
     ...(wheel ? {cockpit: COCKPIT} : {}), ...menuFields(p, carMenu(p)),
-    instruments: {lcd, rpm: round(p.rpm, 3), shift: p.rpm > .9 && p.gear < 5 && p.speed > 0, ...(wheel ? {charge: {'face.south': round(p.nitro, 2)}} : {})}};
+    instruments: {lcd, rpm: round(p.rpm, 3), shift: p.rpm > .9 && p.gear < 5 && p.speed > 0, ...(wheel ? {charge: {'face.south': ringLevel(p.nitro)}} : {})}};
 }
 export function connect(host, game, options) {return connectDemo(host, game, {definition, step, event, view}, options);}
 // Hosts that run createScene already have the complete frame and pass it through the fx hook.

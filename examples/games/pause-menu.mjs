@@ -5,13 +5,15 @@
 // The open menu is plain JSON on the player's own record, so a saved game resumes with it open:
 //   owner.menu     null, or {at: the chosen row, stick: the stick's last direction}
 //   owner.letGo    a bit for each button still down from the menu; it does nothing until it is let go
-import {movement, syncSoon} from './common.mjs';
+import {syncSoon} from './common.mjs';
 
 const CHECK = 0, BACK = 1, START = 9, UP = 12, DOWN = 13;
 const bits = input => (input.buttons || []).reduce((mask, value, i) => value > .5 ? mask | (1 << i) : mask, 0);
+/** Where a stick is pushed: 1 down, -1 up, 0 in the middle. Between the two it keeps its last answer. */
+const push = (input, last) => {const y = input?.axes?.[1] || 0; return y > .6 ? 1 : y < -.6 ? -1 : Math.abs(y) < .35 ? 0 : last;};
 
-/** Opens an owner's menu, or closes it. */
-export function openMenu(owner) {owner.menu = {at: 0, stick: 0};}
+/** Opens an owner's menu, or closes it. A stick that `input` already has pushed does not move the cursor. */
+export function openMenu(owner, input) {owner.menu = {at: 0, stick: push(input, 0)};}
 export function closeMenu(owner, input) {owner.menu = null; owner.letGo = input ? bits(input) : 0;}
 /** A tap on a row of the phone's list (its `menu` event). The next step chooses that row. */
 export function tapMenu(owner, payload) {
@@ -22,16 +24,17 @@ export function tapMenu(owner, payload) {
 /**
  * One step of an owner's menu: START opens and closes it, arrows (or a gamepad's stick) move, the check
  * button chooses. Returns the id of the row chosen in this step, or null.
- * `edge` tells which buttons went down in this step (buttonEdges); `mode` is the player's controller mode.
+ * `edge` tells which buttons went down in this step (buttonEdges); `mode` is the player's controller mode, and
+ * `owner.source` is 'gamepad' for a real one. Only a press moves or chooses, never a key held from before.
  */
 export function stepMenu(owner, input, edge, rows, mode) {
   const menu = owner.menu;
-  if (!menu) {if (edge(START)) openMenu(owner); return null;}
+  if (!menu) {if (edge(START)) openMenu(owner, input); return null;}
   const keyboard = mode === 'keyboard', last = rows.length - 1;
-  // Tilt also moves the stick's axes, so only a real stick and a keyboard scroll the list with them.
-  const y = keyboard || mode === 'gamepad' ? movement(input)[1] : 0, stick = y > .6 ? 1 : y < -.6 ? -1 : Math.abs(y) < .35 ? 0 : menu.stick;
-  // An app without the menu pad still has its four keys: the top one goes up, the left one down.
-  const phone = !keyboard && mode !== 'gamepad', up = edge(UP) || phone && edge(3), down = edge(DOWN) || phone && edge(2);
+  // Tilt also moves the stick's axes, so only a real stick scrolls the list with them.
+  const stick = keyboard || mode === 'gamepad' ? push(input, menu.stick) : 0;
+  // A phone app without the menu pad still has its four keys: the top one goes up, the left one down.
+  const phone = !keyboard && owner.source !== 'gamepad', up = edge(UP) || phone && edge(3), down = edge(DOWN) || phone && edge(2);
   if (up || stick < 0 && menu.stick >= 0) menu.at = menu.at > 0 ? menu.at - 1 : last;
   else if (down || stick > 0 && menu.stick <= 0) menu.at = menu.at < last ? menu.at + 1 : 0;
   menu.stick = stick; menu.at = Math.min(menu.at, last);
@@ -49,7 +52,7 @@ export function stepMenu(owner, input, edge, rows, mode) {
  */
 export function playerMenu(g, owner, input, edge, rows, mode, choose) {
   // A race saved while paused, before there was a menu, resumes with it open.
-  if (owner.paused && !owner.menu) openMenu(owner);
+  if (owner.paused && !owner.menu) openMenu(owner, input);
   const open = !!owner.menu, at = owner.menu?.at, row = stepMenu(owner, input, edge, rows, mode);
   if (row && !(row !== 'resume' && choose(row))) closeMenu(owner, input);
   owner.paused = !!owner.menu;
@@ -62,6 +65,8 @@ export function afterMenu(owner, input) {
   owner.letGo &= bits(input);
   return owner.letGo ? {...input, buttons: input.buttons.map((value, i) => owner.letGo & (1 << i) ? 0 : value)} : input;
 }
+/** The race is over: no menu stays open, on no phone. */
+export function endMenus(owners) {for (const owner of owners) {owner.menu = null; owner.paused = false;}}
 /** What the phone needs to show the open menu. Phones without a menu pad get the keys' names instead. */
 export function menuFields(owner, rows, title = 'PAUSED') {
   if (!owner?.menu) return {};

@@ -182,6 +182,8 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(json.loads(commands.stop("p1", channel="sound"))["payload"]["channel"], "sound")
         patch = {"lcd": ["LAP 2/3"], "shift": None, "rpm": .8, "attitude": {"roll": 30, "pitch": -5}}
         self.assertEqual(json.loads(commands.instruments("p1", patch))["payload"]["patch"], patch)
+        for ring in ({"charge": {"face.south": .65}}, {"charge": None}):
+            self.assertEqual(json.loads(commands.instruments("p1", ring))["payload"]["patch"], ring)
 
     def test_bad_arguments_never_reach_unsafe_ffi(self):
         commands = Commands(library=self.native)
@@ -194,6 +196,7 @@ class NativeTests(unittest.TestCase):
                  lambda: commands.instruments("p1", {"unknown": True}),
                  lambda: commands.instruments("p1", {"lcd": ["x" * 21]}),
                  lambda: commands.instruments("p1", {"attitude": {"roll": 181, "pitch": 0}}),
+                 lambda: commands.instruments("p1", {"charge": {"trigger.left": .5}}),
                  lambda: Hub(library=self.native).state("p1", at=float("nan")),
                  lambda: ButtonEdges(library=self.native).take(16)]
         for operation in cases:

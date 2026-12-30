@@ -195,7 +195,7 @@ try {
   const advance = () => host.hostFrame({ type: "player-event", playerId: readouts.playerId, event: "qa-next", payload: {} });
   await stage("instruments-final");
   const saved = () => host.players.get(readouts.playerId).view;
-  assert.deepEqual(saved().instruments, { stall: true, rpm: 1, lcd: ["FINAL"], attitude: { roll: -180, pitch: 90 } });
+  assert.deepEqual(saved().instruments, { stall: true, rpm: 1, lcd: ["FINAL"], attitude: { roll: -180, pitch: 90 }, charge: { "face.south": 0.65 } });
   assert.equal(saved().title, "Readouts"); assert.equal(saved().completeControls, true);
   assert.equal(commands.length, 2, "A 200-update burst must produce an immediate patch and a trailing patch");
   assert.ok(commands[1].at - commands[0].at >= 45, "Instrument commands must be spaced by 50 ms (allowing arrival jitter)");

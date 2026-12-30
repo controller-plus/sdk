@@ -45,6 +45,9 @@ func run() -> void:
 	check(hub.instruments(id, patch) == OK, "Trailing patch was rejected")
 	patch.lcd[0] = "MUTATED CALLER"
 	check(hub.instruments(id, {"rpm": NAN}) == ERR_INVALID_PARAMETER, "Invalid patch changed pending readouts")
+	for ring: Variant in [0.5, {"trigger.left": 0.5}, {"face.south": 1.1}, {"face.south": null}, {"face.south": 0, "face.east": 0, "face.west": 0, "face.north": 0, "menu.select": 0}]:
+		check(hub.instruments(id, {"charge": ring}) == ERR_INVALID_PARAMETER, "Invalid ring was accepted")
+	check(hub.instruments(id, {"charge": {"face.south": 0.65}}) == OK, "Ring was rejected")
 	await create_timer(0.2).timeout
 	await stage("instruments-final")
 

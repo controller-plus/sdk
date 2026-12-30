@@ -638,8 +638,11 @@ function linePanel(ctx, p) {
 // light as they are pressed.
 function controller(ctx, p, status, now) {
   const input = p.input || {x: 0, y: 0, throttle: 0, keys: []}, mode = p.mode || 'flight', ok = ['tilt', 'gamepad', 'keyboard'].includes(status.state);
-  const x0 = 34, y0 = 622;
-  pill(ctx, x0 - 12, y0 - 40, 236, 80, 'rgba(10,32,42,.52)');
+  const x0 = 34, y0 = 622, lx = x0 + 112;
+  const label = mode === 'flight' ? (status.state === 'tilt' ? 'TILT ON' : status.state === 'drag' ? 'DRAG' : 'TILT OFF') : mode === 'gamepad' ? 'GAMEPAD' : 'KEYBOARD';
+  ctx.font = `900 12px ${FONT}`;
+  // As wide as its longest word needs, with the round end's room after it.
+  pill(ctx, x0 - 12, y0 - 40, Math.max(236, lx + 38 + ctx.measureText(label).width + 26 - (x0 - 12)), 80, 'rgba(10,32,42,.52)');
   ctx.save(); ctx.translate(x0 + 40, y0 - 2);
   if (mode === 'flight') {
     ctx.rotate(input.x * 40 * Math.PI / 180);
@@ -664,11 +667,10 @@ function controller(ctx, p, status, now) {
     ctx.fillRect(ax - 2, Math.min(ay, ay + tip * .5), 4, Math.abs(tip * .5));
   }
   // The speed lever: a track and a knob at the throttle setting (gold while boosting).
-  const lx = x0 + 112, top = y0 - 28, h = 44, t = p.boosting ? 1 : clamp(p.throttle ?? 0, 0, 1);
+  const top = y0 - 28, h = 44, t = p.boosting ? 1 : clamp(p.throttle ?? 0, 0, 1);
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.roundRect(lx - 3, top, 6, h, 3); ctx.fill();
   ctx.fillStyle = p.boosting ? GOLD : '#ffffff'; ctx.beginPath(); ctx.roundRect(lx - 9, top + h * (1 - t) - 4, 18, 8, 4); ctx.fill();
   text(ctx, 'SPEED', lx, y0 + 28, 9, 900, 'rgba(255,255,255,.7)', 'center');
-  const label = mode === 'flight' ? (status.state === 'tilt' ? 'TILT ON' : status.state === 'drag' ? 'DRAG' : 'TILT OFF') : mode === 'gamepad' ? 'GAMEPAD' : 'KEYBOARD';
   ctx.fillStyle = ok ? '#7ef0a8' : '#ffc46b'; ctx.beginPath(); ctx.arc(lx + 28, y0 - 14, 4.5, 0, TAU); ctx.fill();
   text(ctx, label, lx + 38, y0 - 14, 12, 900, '#ffffff');
   const keys = p.input?.keys || [], names = mode === 'keyboard' ? ['SPACE', 'SHIFT', 'X', 'Y'] : ['FIRE', 'BRAKE', 'STEADY', 'BOOST'];

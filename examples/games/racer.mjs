@@ -1,6 +1,6 @@
-import {base,countdown,end,inputFor,movement,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
-import {renderGame,racerTrack,racerApexes,APEX_INSIDE,racingLine,RACER_CIRCUIT} from './render.mjs';
-import {playerMenu,tapMenu,afterMenu,menuFields,menuLines} from './pause-menu.mjs';
+import {base,countdown,end,inputFor,movement,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,ringLevel,connectGame} from './common.mjs';
+import {renderGame,FONTS,racerTrack,racerApexes,APEX_INSIDE,racingLine,RACER_CIRCUIT} from './render.mjs';
+import {playerMenu,tapMenu,afterMenu,endMenus,menuFields,menuLines,drawMenu,menuFoot,menuOnPhone} from './pause-menu.mjs';
 import {bindConnections} from './connections.mjs';
 // The seamless-network recipe: an away car waits in place (see connections.mjs).
 export function connections(g,room,inputs){return bindConnections(g,room,inputs,'cars');}
@@ -29,9 +29,9 @@ export const definition={
 const BOOST_NEEDS=.05;
 // The wheel this game asks for: DRIFT by the brake, BOOST by the gas, its ring the stored boost.
 const COCKPIT=Object.freeze({left:{button:'face.west',label:'DRIFT',look:'tire'},right:{button:'face.south',label:'BOOST',look:'boost',needs:BOOST_NEEDS}});
-/** A driver's START menu. The others race on while it is open. */
-export const raceMenu=s=>[{id:'resume',label:'RESUME',help:'Drive on.'},
- ...(s.phase==='play'?[{id:'reset',label:'RESET CAR',value:'+2 SEC',help:'Back on the track.'}]:[])];
+/** A driver's START menu. The others race on while it is open. RESET CAR is there when it can do something. */
+export const raceMenu=(s,c)=>[{id:'resume',label:'RESUME',help:'Drive on.'},
+ ...(s.phase==='play'&&!(c?.recovery>0)?[{id:'reset',label:'RESET CAR',value:'+2 SEC',help:'Back on the track.'}]:[])];
 /** Key names as each player's own controller shows them. */
 export const RACE_KEYS={
  wheel:{gas:'GAS',brake:'BRAKE',boost:'BOOST',drift:'DRIFT',reset:'RESET',pause:'START'},
@@ -192,6 +192,7 @@ function recover(g,c){
 }
 function finish(g,reason){
  const s=g.public,finished=s.cars.filter(c=>c.finished!==null).sort((a,b)=>a.finished-b.finished||a.id.localeCompare(b.id));
+ endMenus(s.cars);
  const winners=finished.filter(c=>c.finished===finished[0]?.finished).map(c=>c.id);
  end(g,{reason:reason||(finished.length?'finish':'time'),winner:finished[0]?.id||null,winners,bestLap:s.bestLap,
   scores:s.cars.map(c=>({id:c.id,name:c.name,score:c.score,lap:c.lap,time:c.finished,bestLap:c.bestLap,penalty:c.penalty,retired:!!c.retired,dnf:c.finished===null,...(c.bot?{}:{apexHits:c.apexHits||0,apexBest:c.apexBest||0})}))
@@ -209,7 +210,7 @@ export function step(g,inputs,dt){
  for(const c of s.cars){
   if(c.bot||away(c)||c.retired||c.finished!==null)continue;
   const raw=inputFor(inputs,c.id),edge=buttonEdges(g,c.id,raw);
-  if(playerMenu(g,c,raw,edge,raceMenu(s),c.mode,row=>{if(row==='reset')recover(g,c);}))continue;
+  if(playerMenu(g,c,raw,edge,raceMenu(s,c),c.mode,row=>{if(row==='reset')recover(g,c);}))continue;
   const gear=c.gear;
   if(edge(4)&&c.gear>1&&c.speed<GEARS[c.gear-1]*1.04){c.gear--;c.manual=2.5;}
   if(edge(5)&&c.gear<3){c.gear++;c.manual=2.5;}
@@ -223,7 +224,11 @@ export function step(g,inputs,dt){
  if(s.paused)return;
  if(s.phase==='countdown'){
   // Rocket start: GAS held through the last moment of the countdown. Earlier is never punished.
-  for(const c of humans){const {gas}=pedalsOf(afterMenu(c,inputFor(inputs,c.id)));c.gas=round(gas);if(gas<.3)c.startGas=null;else if(c.startGas===null)c.startGas=round(s.countdown);}
+  for(const c of humans){
+   // Whoever has the menu open, or is away, holds no gas: the arrow of a menu is not a pedal.
+   const gas=c.paused||away(c)?0:pedalsOf(afterMenu(c,inputFor(inputs,c.id))).gas;
+   c.gas=round(gas);if(gas<.3)c.startGas=null;else if(c.startGas===null)c.startGas=round(s.countdown);
+  }
   const before=Math.ceil(s.countdown);countdown(g,dt);
   if(Math.ceil(s.countdown)!==before)for(const c of s.cars)if(c.connected!==false&&!c.retired)feedback(g,c,s.phase==='play'?'game.ready':'game.countdown',.15,.1,65);
   if(s.phase==='play')for(const c of s.cars){
@@ -385,25 +390,45 @@ export function view(g,id,options={}){
  else if(c?.finished!==null&&c?.finished!==undefined)message=`FINISH ${c.finished.toFixed(1)}S`;
  else if(s.phase==='end')message='DID NOT FINISH';
  else if(s.finishDeadline!==null)message=`FINISH IN ${Math.max(0,Math.ceil(s.finishDeadline-s.time))}S`;
- // A wheel's BOOST key shows the stored boost itself.
+ // A wheel's BOOST key has the stored boost as a ring. Phones that show the ring leave the display's meter out.
  const wheel=mode==='wheel',top=`LAP ${lap}/${s.laps}`.padEnd(10)+place.padStart(10);
- const lcd=c?.menu?menuLines(c,raceMenu(s)):(wheel?[top,message]:[top,`BOOST [${bar(c?.charge||0,12)}]`,message]).map(line=>line.slice(0,20));
+ const lcd=c?.menu?menuLines(c,raceMenu(s,c)):[top,`BOOST [${bar(c?.charge||0,12)}]`,message].map(line=>line.slice(0,20));
  return {...gamepadView(g,id,definition.instructions[mode]||definition.instructions.wheel),title:definition.name,completeControls:true,motion:'steering',modes:definition.modes,
   faceLabels:{'face.south':'BOOST','face.east':'BRAKE','face.west':'DRIFT','face.north':'RESET'},
   captions:{'stick.left':'Steer','trigger.right':'Gas','trigger.left':'Brake','face.south':'Boost','face.east':'Brake','face.west':'Hold to drift','face.north':'Back on track +2s',
    'shoulder.left':'Gear down','shoulder.right':'Gear up','dpad.up':'Gas','dpad.down':'Brake','menu.select':'Back on track +2s','menu.start':'Menu'},
-  ...(wheel?{cockpit:COCKPIT}:{}),...menuFields(c,raceMenu(s)),
-  instruments:{lcd,rpm:c?.rpm||0,shift:!!c&&c.rpm>.9&&c.gear<3,...(wheel?{charge:{'face.south':Math.round((c?.charge||0)*100)/100}}:{})}};
+  ...(wheel?{cockpit:COCKPIT}:{}),...menuFields(c,raceMenu(s,c)),
+  instruments:{lcd,rpm:c?.rpm||0,shift:!!c&&c.rpm>.9&&c.gear<3,...(wheel?{charge:{'face.south':ringLevel(c?.charge)}}:{})}};
 }
 export function connect(host,game,options){
  // A seat's current tilt state, before any status event arrives.
  for(const c of game.public.cars){const motion=!c.bot&&host.players?.get?.(c.id)?.motion;if(motion)c.motion={tilt:motion.tilt,receiving:!!motion.receiving};}
+ const valid=mode=>['wheel','gamepad','keyboard'].includes(mode);
+ for(const c of game.public.cars)if(!c.bot&&valid(options?.modes?.[c.id]))c.mode=options.modes[c.id];
  const binding=connectGame(host,game,{definition,step,event,view},options);
  // The phone reports a MENU mode change; key names on the TV and LCD follow it.
- return {...binding,setMode(id,mode){const c=game.public.cars.find(c=>c.id===id);if(!c||c.bot||!['wheel','gamepad','keyboard'].includes(mode))return false;c.mode=mode;binding.sync(true);return true;}};
+ binding.setMode=(id,mode)=>{const c=game.public.cars.find(c=>c.id===id);if(!c||c.bot||!valid(mode))return false;c.mode=mode;binding.sync(true);return true;};
+ return binding;
 }
-// Hosts that run createScene already have the complete frame and pass it through the fx hook.
+/** The open START menus on the shared screen, over the infield board, where no car is hidden. One person's menu is
+ *  large. In a race of several, whoever holds a phone reads the menu there; a gamepad's or keyboard's is here. */
+export function drawRaceMenus(ctx,s){
+ const people=s.cars.filter(c=>!c.bot&&!c.retired),solo=people.length===1,source=c=>s.players.find(p=>p.id===c.id)?.source;
+ if(s.phase==='end')return;
+ if(s.paused){ctx.fillStyle='rgba(18,6,10,0.5)';ctx.fillRect(-2000,-2000,5280,4720);}
+ const open=people.filter(c=>c.menu&&c.connected!==false&&(solo||!menuOnPhone(c.mode,source(c)))),n=open.length;
+ // Up to three stand side by side, more in two rows. Every one of them is there.
+ const rows=n>3?2:1,columns=Math.ceil(n/rows),k=solo?1:[.86,.62,.5][n-1]||.42,wide=432*k+14,high=402*k+12;
+ open.forEach((c,i)=>{
+  const row=Math.floor(i/columns),inRow=Math.min(columns,n-row*columns);
+  ctx.save();
+  ctx.translate(640-(inRow*wide-14)/2+i%columns*wide,(solo?192:rows>1?196:210)+row*high);ctx.scale(k,k);
+  drawMenu(ctx,c,raceMenu(s,c),{x:0,y:0,title:solo?'Paused':`${c.name} waits`,foot:menuFoot(c.mode,source(c)),accent:solo?'#f2c25a':c.color||'#f2c25a',ink:'#1a0d10',panel:'rgba(28,13,19,0.95)',text:'#fff4d6',soft:'#dcc9a8',font:FONTS.ui});
+  ctx.restore();
+ });
+}
+// Hosts that run createScene already have the complete frame, menus included, and pass it through the fx hook.
 export function render(ctx,state,options={}){
  if(options.fx?.draw){options.fx.draw('top',ctx);return;}
- renderGame(ctx,state,options);
+ renderGame(ctx,state,{...options,fx:{...options.fx,draw(layer,paper,s){if(layer==='hud')drawRaceMenus(paper,s);}}});
 }

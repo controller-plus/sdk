@@ -42,6 +42,10 @@ export function buttonEdges(game, id, input) {
   return index => !!((mask & ~previous) & (1 << index));
 }
 
+/** How full a button's ring is, for a view: whole percent and never more than there is, so a ring that
+ *  reaches a button's `needs` on the phone has reached it in the game too. */
+export const ringLevel = value => Math.floor(clamp(value || 0, 0, 1) * 100 + 1e-9) / 100;
+
 /** Sends the players' views after this step instead of within a tenth of a second (a menu's cursor moved). */
 export const syncSoon = game => {game.secret.syncSoon = true;};
 

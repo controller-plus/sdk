@@ -82,7 +82,7 @@ const TIP_SECONDS = 8;
 export function create(players, seed = 1) {
   const g = createDemo(definition, players, seed), source = players[0].source;
   const mode = source === 'keyboard' || players[0].id === 'keyboard' ? 'keyboard' : source === 'gamepad' ? 'gamepad' : 'flight';
-  g.public.vehicle = {...initialVehicle(players[0].id), mode,
+  g.public.vehicle = {...initialVehicle(players[0].id, source), mode,
     x: START.x, y: START.y, z: START.z, yaw: START.yaw, roll: 0, pitch: 0,
     attitude: yawAttitude(START.yaw), attitudeAt: 0, angularVelocity: [0, 0, 0], turnRate: 0,
     velocity: [Math.sin(START.yaw) * 46, 0, Math.cos(START.yaw) * 46], bounce: [0, 0, 0], recovery: 0, tumble: [0, 0, 0], flares: [],

@@ -192,7 +192,7 @@ bool FControllerPlusInputDevice::InstrumentsJson(const FString& PlayerId,const F
     for(const auto& Field:Patch->Values)
     {
         const FString& Key=Field.Key;const TSharedPtr<FJsonValue>& Value=Field.Value;
-        if(Key!=TEXT("rpm")&&Key!=TEXT("shift")&&Key!=TEXT("stall")&&Key!=TEXT("lcd")&&Key!=TEXT("attitude"))return false;
+        if(Key!=TEXT("rpm")&&Key!=TEXT("shift")&&Key!=TEXT("stall")&&Key!=TEXT("lcd")&&Key!=TEXT("attitude")&&Key!=TEXT("charge"))return false;
         if(!Value.IsValid())return false;
         if(Value->Type==EJson::Null)continue;
         if(Key==TEXT("rpm"))
@@ -209,6 +209,19 @@ bool FControllerPlusInputDevice::InstrumentsJson(const FString& PlayerId,const F
                 if(!Line.IsValid()||Line->Type!=EJson::String)return false;
                 const FString Text=Line->AsString();if(Text.Len()>20)return false;
                 for(int32 Index=0;Index<Text.Len();Index++)if(Text[Index]<32||Text[Index]>126)return false;
+            }
+        }
+        else if(Key==TEXT("charge"))
+        {
+            // The rings round the game's own big buttons: up to four of the seven it can have there, 0 to 1.
+            static const TCHAR* const Buttons[]={TEXT("face.south"),TEXT("face.east"),TEXT("face.west"),TEXT("face.north"),TEXT("shoulder.left"),TEXT("shoulder.right"),TEXT("menu.select")};
+            if(Value->Type!=EJson::Object)return false;
+            const auto Levels=Value->AsObject();if(!Levels.IsValid()||Levels->Values.Num()>4)return false;
+            for(const auto& Level:Levels->Values)
+            {
+                const FString& Button=Level.Key;bool bKnown=false;for(const TCHAR* Name:Buttons)if(Button==Name)bKnown=true;
+                if(!bKnown||!Level.Value.IsValid()||Level.Value->Type!=EJson::Number)return false;
+                const double Full=Level.Value->AsNumber();if(!FMath::IsFinite(Full)||Full<0||Full>1)return false;
             }
         }
         else

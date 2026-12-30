@@ -128,7 +128,7 @@ test('Bumper Circuit: the phone LCD names its own keys and says how to turn tilt
     const v = racer.view(g, 'me');
     validateInstruments(v.instruments);
     assert.match(v.instruments.lcd[0], /^LAP 1\/3 +\d(ST|ND|RD|TH) OF 4$/);
-    assert.equal(v.instruments.lcd.length, 2, 'the boost is on its button, not on the display as well');
+    assert.match(v.instruments.lcd[1], /^BOOST \[[#-]{12}\]$/, 'for phones without the ring; one with the ring leaves this line out');
     assert.deepEqual([v.cockpit.left.label, v.cockpit.right.label], ['DRIFT', 'BOOST']);
     assert.equal(v.instruments.charge['face.south'], Math.round(c.charge * 100) / 100);
     assert.deepEqual(v.faceLabels, {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'});

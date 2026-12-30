@@ -5,8 +5,10 @@ export async function startGame(options = {}) {
     folder: new URL('./', import.meta.url), hint: 'Choose Flight in MENU. Raise the throttle. Tilt or drag to fly through the rings. LEVEL resets your hold.', ...options });
   const players = new Map(); app.players = players;
   const view = stall => ({ kind: 'gamepad', title: 'Flight', completeControls: true, modes: ['flight', 'gamepad'], motion: 'flight',
-    cockpit: { right: { button: 'face.south', label: 'SIGNAL', look: 'fire' } }, // the one button this game has
-    hint: 'Throttle: left lever · Roll and pitch: tilt or drag · SIGNAL: right button', instruments: { stall } });
+    // The one button this game has, large under the right thumb. Gamepad and older phones print `faceLabels` instead.
+    cockpit: { right: { button: 'face.south', label: 'SIGNAL', look: 'fire' } },
+    faceLabels: { 'face.south': 'SIGNAL', 'face.east': 'A', 'face.west': 'Y', 'face.north': 'X' },
+    hint: 'Throttle: lever or R2 · Roll and pitch: tilt, drag or left stick · SIGNAL: a sound and a shake', instruments: { stall } });
   app.host.setDefaultView(view(false));
   app.host.on('join', ({ playerId, resumed }) => {
     if (!resumed) players.set(playerId, { id: playerId, x: 300 + players.size * 170, y: 330, distance: 0, rings: 0, next: 100, fire: false, stall: null });

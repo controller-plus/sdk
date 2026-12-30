@@ -2,12 +2,12 @@ import {EventEmitter} from 'node:events';
 import type {Server,IncomingMessage,ServerResponse} from 'node:http';
 import type {Server as SecureServer} from 'node:https';
 import type {ConnectionManifest,ControlState,FeedbackCue,HapticEvent,FeedbackRequest} from '../src/index.js';
-import type {GamepadInstruments,InstrumentPatch,VolumeKeys} from '../src/index.js';
+import type {Cockpit,GamepadInstruments,InstrumentPatch,PhoneMenu,VolumeKeys} from '../src/index.js';
 import type {Feature,ClockEstimate,MotionState,ViewResult} from '../src/index.js';
 import type {PlayerConnection,PlayerConnectionEvent,PlayerDisconnect,Network,ControllerRequirements} from '../src/index.js';
 export type {PlayerConnection,PlayerConnectionEvent,PlayerDisconnect} from '../src/index.js';
 import type {SurfacePatch} from '../src/surface.js';
-export type {GamepadInstruments,InstrumentPatch} from '../src/index.js';
+export type {Cockpit,CockpitButton,GamepadInstruments,InstrumentPatch,PhoneMenu,PhoneMenuRow} from '../src/index.js';
 export interface ControllerHostOptions {server:Server|SecureServer;origin:string;game?:{id:string;name:string;controls:Record<string,unknown>;privateView?:string;requires?:ControllerRequirements};path?:string;allowedOrigins?:string[];maxPlayers?:number;now?:()=>number;features?:readonly string[];}
 export interface PlayerJoin {playerId:string;name:string;capabilities:string[];motionRevision:number|null;app:{platform:string;version:string}|null;resumed:boolean}
 export interface HostPlayer {readonly id:string;readonly name:string;/** The phone's socket, or null while its seat is kept. */readonly socket:object|null;readonly app:{platform:string;version:string}|null;/** What the phone said it can do when it joined. */readonly capabilities:readonly string[];readonly motionRevision:number|null;readonly input:ControlState;readonly features:ReadonlySet<Feature>;readonly motion?:MotionState;readonly connection:PlayerConnection;readonly network:Network;readonly reservedUntil:number|null;}
@@ -29,11 +29,11 @@ export class ControllerHost extends EventEmitter {
  clock(playerId:string):ClockEstimate|null;
  patchSurface(playerId:string,patch:SurfacePatch):boolean;
  credentials():{room:string;hostToken:string;joinURL:string;endpoint:string;manifest:ConnectionManifest};
- setView(playerId:string,view:Record<string,unknown>&{kind:string;instruments?:GamepadInstruments|null;volumeKeys?:VolumeKeys<string>|null}):boolean;
+ setView(playerId:string,view:Record<string,unknown>&{kind:string;instruments?:GamepadInstruments|null;cockpit?:Cockpit|null;menu?:PhoneMenu|null;volumeKeys?:VolumeKeys<string>|null}):boolean;
  /** Merge into the saved gamepad view at most 20 times a second. False for unknown/non-gamepad seats. */
  instruments(playerId:string,patch:InstrumentPatch):boolean;
  registerFeedbackCatalog(entries:FeedbackCue[]):void;playFeedback(playerId:string,cue:string,options?:{id?:string;volume?:number;pattern?:HapticEvent[]}):boolean;rumble(playerId:string,options:{low:number;high:number;durationMs:number;id?:string}):boolean;stopFeedback(playerId:string,channel?:'all'|'sound'|'vibration'):boolean;feedback(playerId:string,request:FeedbackRequest):boolean;
- setDefaultView(view:Record<string,unknown>&{kind:string;instruments?:GamepadInstruments|null;volumeKeys?:VolumeKeys<string>|null}):void;
+ setDefaultView(view:Record<string,unknown>&{kind:string;instruments?:GamepadInstruments|null;cockpit?:Cockpit|null;menu?:PhoneMenu|null;volumeKeys?:VolumeKeys<string>|null}):void;
  publish(publicState:unknown):void;
  /** False leaves the request with the caller for retry. */
  output(playerId:string,type:'haptic'|'capability-request',payload?:Record<string,unknown>):boolean;remove(playerId:string):void;

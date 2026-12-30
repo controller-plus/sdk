@@ -23,8 +23,9 @@ window.picture = () => {pixels.drawImage(canvas, 0, 0, 64, 36); return Array.fro
 window.open = (gameId, options) => {
   window.scene?.destroy(); words.clear();
   window.scene = createScene(canvas, options);
-  const d = GAMES[gameId].definition; scene.setLobby({gameId, title: d.name, genre: d.genre, description: d.description, players: [], minPlayers: 1}); scene.start();
+  lobby(gameId, []); scene.start();
 };
+window.lobby = (gameId, players) => {const d = GAMES[gameId].definition; scene.setLobby({gameId, title: d.name, genre: d.genre, description: d.description, players, minPlayers: 1});};
 // A real round, stepped and sent as a game's server does it.
 window.round = id => {
   const game = GAMES[id].create([{id: 'p1', name: 'Ada'}, {id: 'p2', name: 'Ben'}], 7), send = () => {GAMES[id].step(game, {}, .05); scene.push(JSON.parse(JSON.stringify(game.public)));};
@@ -56,7 +57,8 @@ test('A waiting room plays its game silently, gives way to a real round, and res
         await waitFor(async () => {const first = await page.evaluate('picture()'); await new Promise(r => setTimeout(r, 400)); return differ(first, await page.evaluate('picture()')) > 40;}, {message: `${id} moves in its lobby`});
         assert.ok(await page.evaluate(`[...words].some(w => w.toUpperCase().includes(${JSON.stringify(id.split('-')[0].toUpperCase())}))`), 'its title is in the picture');
         assert.equal(await page.evaluate('sounds'), 0, 'the waiting room is silent');
-        await page.evaluate(`(round('${id}'),true)`);
+        // Read in the same moment as the first state comes in: never the players of the waiting picture.
+        assert.equal(await page.evaluate(`(round('${id}'),scene.view)`), null, 'nobody of the lobby is taken for a player');
         await page.waitFor('scene.view!==null');
         assert.equal(await page.evaluate('scene.attract'), null, 'a real round takes the screen');
         // The same counter does count: the countdown of the round is heard.
@@ -71,6 +73,13 @@ test('A waiting room plays its game silently, gives way to a real round, and res
       await page.evaluate("open('bumper-circuit')"); await page.waitFor("scene.attract?.id==='bumper-circuit'");
       const time = await page.evaluate('scene.attract.state.public.time'); await new Promise(r => setTimeout(r, 600));
       assert.equal(await page.evaluate('scene.attract.state.public.time'), time, 'with reduced motion the game stands still');
+      // Nothing else moves either: no fade, no pulse in the card. And it is a picture of the game, not a dark one.
+      const calm = await page.evaluate('picture()'); await new Promise(r => setTimeout(r, 1500));
+      assert.equal(await page.evaluate(`picture().filter((v, i) => v !== ${JSON.stringify(calm)}[i]).length`), 0, 'the picture stands still');
+      assert.ok(calm.slice(0, 64 * 18 * 4).filter((v, i) => i % 4 < 3 && v > 90).length > 400, 'the track is seen');
+      // Somebody who joins is still shown at once.
+      await page.evaluate("(lobby('bumper-circuit',[{id:'p1',name:'Ada',color:'#22c7b8'}]),true)");
+      await waitFor(async () => differ(calm, await page.evaluate('picture()')) > 10, {timeoutMs: 2000, message: 'a new player appears in the still picture'});
       await page.evaluate('(scene.destroy(),true)');
       assert.deepEqual(page.errors(), []);
     });

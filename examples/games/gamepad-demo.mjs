@@ -14,8 +14,8 @@ export const definition = {
   },
   // The same in a few words, for a list beside the game: what to press, and what it does.
   help: {
-    gamepad: [['Left stick', 'Run'], ['B', 'Jump, twice for higher'], ['A', 'Dash and kick'], ['Y', 'New colour'], ['X', 'Confetti'], ['L and R', 'Spin, bubbles'], ['L2 and R2', 'Jets'], ['SELECT', 'Back home']],
-    keyboard: [['Arrow keys', 'Run'], ['Space', 'Jump, twice for higher'], ['Shift', 'Dash and kick'], ['X', 'New colour'], ['Y', 'Confetti'], ['Q and E', 'Jets'], ['R', 'Back home'], ['Enter', 'Pause']]
+    gamepad: [['Left stick', 'Move'], ['B', 'Jump, twice for higher'], ['A', 'Dash and kick'], ['Y', 'New colour'], ['X', 'Confetti'], ['L and R', 'Spin, bubbles'], ['L2 and R2', 'Jets'], ['SELECT', 'Back home']],
+    keyboard: [['Arrow keys', 'Move'], ['Space', 'Jump, twice for higher'], ['Shift', 'Dash and kick'], ['X', 'New colour'], ['Y', 'Confetti'], ['Q and E', 'Jets'], ['R', 'Back home'], ['Enter', 'Pause']]
   },
   instructions: {
     gamepad: 'Left stick or D-pad: run. B: jump, twice for a double jump. A: dash and kick. Y: new colour. X: confetti where the right stick points. L: spin. R: bubbles. L2 and R2: jets; press both to float, harder to float higher. Press a stick: squish or wave. SELECT: back home. START: pause. On a phone, tap the centre of a stick to press it, or hold the centre to keep it pressed.',
@@ -341,11 +341,12 @@ export function connect(host, g, options = {}) {
     else if (host.players.get(p.id)?.source === 'keyboard') p.mode = 'keyboard';
   }
   const binding = connectGame(host, g, {definition, step, event, view}, options);
-  return {...binding, setMode(id, mode) {
+  binding.setMode = (id, mode) => {
     const p = g.public.actors.find(p => p.id === id);
     if (!p || !['keyboard', 'gamepad'].includes(mode)) return false;
     p.mode = mode; binding.sync(true); return true;
-  }};
+  };
+  return binding;
 }
 
 // A host using createScene gets the registered 3D scene. A plain 2D host can use render()

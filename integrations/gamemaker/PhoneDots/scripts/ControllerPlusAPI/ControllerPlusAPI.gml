@@ -197,7 +197,7 @@ function ControllerPlus(_endpoint, _room, _token) constructor {
     static set_view = function(_id, _view) { return handle != 0 && cpgm_set_view(handle, _id, json_stringify(_view)) == 1; };
     /// @func patch_surface(id, struct) Update display-only text on a negotiated view
     static patch_surface = function(_id, _patch) { return handle != 0 && cpgm_patch_surface(handle, _id, json_stringify(_patch)) == 1; };
-    /// @func instruments(id, struct) Update a gamepad readout: rpm, shift, stall, lcd, attitude
+    /// @func instruments(id, struct) Update a gamepad readout: rpm, shift, stall, lcd, attitude, charge
     static instruments = function(_id, _patch) { return handle != 0 && cpgm_instruments(handle, _id, json_stringify(_patch)) == 1; };
     /// @func publish(struct) Share public room state (never put secrets here)
     static publish = function(_state) { return handle != 0 && cpgm_publish(handle, json_stringify(_state)) == 1; };

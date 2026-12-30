@@ -125,7 +125,8 @@ static void instrument_checks(void) {
     char json[2048];
     const char *valid[]={"{}","{\"rpm\":0,\"shift\":true,\"stall\":false,\"lcd\":[\"LAP 2/3\",\"\",\" !~\"],\"attitude\":{\"roll\":-180,\"pitch\":90}}",
         "{\"rpm\":1,\"shift\":null,\"stall\":null,\"lcd\":null,\"attitude\":null}","{\"lcd\":[\"12345678901234567890\"],\"attitude\":{\"pitch\":-90,\"roll\":180}}",
-        "{\"lcd\":[\"\\u0041\\\"\\\\\"],\"r\\u0070m\":0.5}"};
+        "{\"lcd\":[\"\\u0041\\\"\\\\\"],\"r\\u0070m\":0.5}",
+        "{\"charge\":{\"face.south\":0.65}}","{\"charge\":null}","{\"charge\":{}}","{\"rpm\":1, \"charge\" : { \"shoulder.right\":0 , \"menu.select\":1,\"face.west\":0.5,\"face.north\":1e-3 } }"};
     for(size_t i=0;i<sizeof(valid)/sizeof(valid[0]);i++){
         int n=tr_command_instruments(json,sizeof(json),"p\"1",valid[i],strlen(valid[i]));
         assert(n>0&&(size_t)n==strlen(json)&&strstr(json,"\"command\":\"instruments\"")&&strstr(json,"\"playerId\":\"p\\\"1\"")&&strstr(json,valid[i]));
@@ -134,7 +135,10 @@ static void instrument_checks(void) {
         "{\"shift\":1}","{\"stall\":\"false\"}","{\"lcd\":\"LAP\"}","{\"lcd\":[\"1\",\"2\",\"3\",\"4\"]}","{\"lcd\":[1]}",
         "{\"lcd\":[\"123456789012345678901\"]}","{\"lcd\":[\"bad\\n\"]}","{\"lcd\":[\"\\u0000\"]}","{\"lcd\":[\"\\u007f\"]}","{\"lcd\":[\"\\u00e9\"]}",
         "{\"attitude\":[]}","{\"attitude\":{\"roll\":0}}","{\"attitude\":{\"roll\":181,\"pitch\":0}}","{\"attitude\":{\"roll\":0,\"pitch\":91}}",
-        "{\"attitude\":{\"roll\":0,\"pitch\":0,\"yaw\":0}}","{\"attitude\":{\"roll\":false,\"pitch\":0}}","{\"rpm\":0,\"rpm\":1}"};
+        "{\"attitude\":{\"roll\":0,\"pitch\":0,\"yaw\":0}}","{\"attitude\":{\"roll\":false,\"pitch\":0}}","{\"rpm\":0,\"rpm\":1}",
+        "{\"charge\":0.5}","{\"charge\":[0.5]}","{\"charge\":{\"face.south\":1.01}}","{\"charge\":{\"face.south\":-0.1}}","{\"charge\":{\"face.south\":\"1\"}}","{\"charge\":{\"face.south\":null}}",
+        "{\"charge\":{\"trigger.left\":0.5}}","{\"charge\":{\"stick.left.press\":0.5}}","{\"charge\":{\"face.south\":0,\"face.south\":1}}",
+        "{\"charge\":{\"face.south\":0,\"face.east\":0,\"face.west\":0,\"face.north\":0,\"menu.select\":0}}"};
     for(size_t i=0;i<sizeof(invalid)/sizeof(invalid[0]);i++){
         strcpy(json,"unchanged");
         assert(tr_command_instruments(json,sizeof(json),"p1",invalid[i],strlen(invalid[i]))==-1&&!json[0]);

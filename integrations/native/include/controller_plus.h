@@ -117,7 +117,7 @@ void tr_roster_disconnect(tr_roster *roster,tr_lifecycle_callback callback,void 
    They build commands only; the caller owns readiness, sending and server errors. */
 int tr_command_feedback(char *output,size_t capacity,const char *player_id,const tr_feedback *feedback);
 int tr_command_view(char *output,size_t capacity,const char *player_id,const char *view_json,size_t length);
-/* Strict game-readout patch: rpm, shift, stall, lcd, attitude; null deletes a field. */
+/* Strict game-readout patch: rpm, shift, stall, lcd, attitude, charge; null deletes a field. */
 int tr_command_instruments(char *output,size_t capacity,const char *player_id,const char *patch_json,size_t length);
 /* Strict display-only patch. The transport must negotiate surface-patch before sending.
    LCD title/text/sub allow 80/512/256 UTF-16 units; keys allow 96-unit labels.

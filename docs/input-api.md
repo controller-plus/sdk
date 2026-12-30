@@ -146,7 +146,7 @@ Optional `instruments` on a gamepad view describes game telemetry. It does not c
 | `shift` | A boolean. Flashes the wheel's shift lights. |
 | `stall` | A boolean. Blinks the flight stall lamp. |
 | `lcd` | Up to three strings. Each allows at most 20 printable ASCII characters (space through `~`). Replaces the wheel/flight input bars or the gamepad status lines. Beside [big buttons](#big-buttons-beside-the-pedals), one or two lines are drawn larger than three. |
-| `charge` | How full the ring round a [big button](#big-buttons-beside-the-pedals) is, from 0 to 1: `{ 'face.south': 0.65 }`. |
+| `charge` | How full the ring round a [big button](#big-buttons-beside-the-pedals) is, from 0 to 1: `{ 'face.south': 0.65 }`. The `boost` look has that ring. |
 | `attitude` | `{ roll, pitch }` in degrees. Roll is −180 to 180; pitch is −90 to 90. Positive roll banks right; positive pitch raises the nose. Drives the flight horizon. Both numbers must be finite. |
 
 
@@ -190,15 +190,15 @@ Your game reads them like any other button: DRIFT is button 2 and BOOST is butto
 | `button` | `face.south`, `face.east`, `face.west`, `face.north`, `shoulder.left`, `shoulder.right` or `menu.select` |
 | `label` | The word on the button, up to 10 characters |
 | `look` | `'boost'`: a turbine with a ring of lights. `'tire'`: a racing tire that spins while it is held. `'fire'`: a red button in a striped ring. `'plain'`: a button in the player's own colors, also when you leave `look` out |
-| `needs` | For a `charge` ring: how full it has to be, from 0 to 1, before the button does something. Below that the ring is grey |
+| `needs` | For a `charge` ring: how full it has to be, from 0 to 1, before the button does something. Below that the ring is grey. Your game still gets every press, so check the level there as well |
 
 For two buttons on one side, give a list: `right: [{ button: 'face.south', label: 'FIRE', look: 'fire' }, { button: 'face.west', label: 'STEADY' }]`. The first one is the main one.
 
 What a player does once in a while, such as putting the car back on the road, belongs in [a menu](#a-menu-on-the-phone) that START opens.
 
-The browser controller shows `cockpit` from SDK 0.44.0, the iPhone and Android apps from version 2.1.0. Older apps ignore it and print your `faceLabels` on four round buttons, so send both. A player who picks Gamepad gets the full gamepad with your `faceLabels`.
+The browser controller shows `cockpit` from SDK 0.44.0, the iPhone and Android apps from version 2.1.0. Older apps ignore it and print your `faceLabels` on four round buttons, so send both. They have no ring either: send the level as a display line too, such as `BOOST [######----]`. A phone that shows the ring leaves that line out. A player who picks Gamepad gets the full gamepad with your `faceLabels`.
 
-In Unity, Godot and Unreal, send the whole view with these fields in it: `SetView` with your own JSON, `set_private_view` and `SetPrivateViewJson`. `charge` goes there too, inside `instruments`.
+In Unity, Godot and Unreal, send the whole view with these fields in it: `SetView` with your own JSON, `set_private_view` and `SetPrivateViewJson`. `charge` goes there too, inside `instruments`. Between two views, `Instruments`, `instruments` and `InstrumentsJson` change `charge` on its own.
 
 ### A menu on the phone
 

@@ -95,7 +95,7 @@ If no direct path is found, the phone sends `{"type":"ice"}` once. The service a
 
 `state` is explicitly public. `view` is sent to one player. The game host receives `device-input`, `device-left` and `player-event` from the developer adapter. Host-only commands can publish public state or choose a player's private view.
 
-Gamepad views may carry `instruments: { rpm, shift, stall, lcd, attitude }`. `lcd` is up to three printable ASCII strings of at most 20 characters each. `attitude` has finite degree values: `roll` −180…180 and `pitch` −90…90. Positive roll banks right; positive pitch raises the nose. Null or missing values restore the local display. Older clients ignore these fields. See [gamepad instruments](input-api.md#gamepad-wheel-flight-and-remote).
+Gamepad views may carry `instruments: { rpm, shift, stall, lcd, attitude, charge }`. `lcd` is up to three printable ASCII strings of at most 20 characters each. `attitude` has finite degree values: `roll` −180…180 and `pitch` −90…90. Positive roll banks right; positive pitch raises the nose. `charge` maps up to four of the seven [big button](input-api.md#big-buttons-beside-the-pedals) ids to a level from 0 to 1. Null or missing values restore the local display. Older clients ignore these fields. See [gamepad instruments](input-api.md#gamepad-wheel-flight-and-remote).
 
 The SDK's `instruments(playerId, patch)` merges into the saved private view and sends the existing `view` frame at most once every 50 ms per player. Null deletes a field. The final pending value is sent, and a reconnect receives the saved view. No new frame type is needed. A full view replaces all its previous instruments.
 

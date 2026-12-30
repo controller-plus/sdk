@@ -59,6 +59,8 @@ namespace ControllerPlus
         [Serializable] private sealed class FeedbackPayload { public string playerId, mode, cue, channel; public float low, high, durationMs, volume = 1; }
         [Serializable] private sealed class FeedbackId { public string id; }
         [Serializable] private sealed class LcdField { public string[] lcd; }
+        /// <summary>The buttons a game can have as big keys beside the pedals, each with a ring (`charge`).</summary>
+        private static readonly string[] ChargeButtons = { "face.south", "face.east", "face.west", "face.north", "shoulder.left", "shoulder.right", "menu.select" };
         /// <summary>Patch gamepad readouts; null removes a field. Calls merge before sending at up to 20 Hz per phone.</summary>
         public bool Instruments(string playerId, IReadOnlyDictionary<string, object> patch)
         {
@@ -68,7 +70,7 @@ namespace ControllerPlus
             {
                 string key = item.Key, json;
                 object value = item.Value;
-                if (key != "rpm" && key != "shift" && key != "stall" && key != "lcd" && key != "attitude") return false;
+                if (key != "rpm" && key != "shift" && key != "stall" && key != "lcd" && key != "attitude" && key != "charge") return false;
                 if (value == null) json = "null";
                 else if (key == "rpm") { if (!InstrumentNumber(value, 0, 1, out json)) return false; }
                 else if (key == "shift" || key == "stall") { if (!(value is bool)) return false; json = (bool)value ? "true" : "false"; }
@@ -87,6 +89,19 @@ namespace ControllerPlus
                     string wrapped = JsonUtility.ToJson(new LcdField { lcd = copy });
                     json = wrapped.Substring(wrapped.IndexOf(':') + 1);
                     json = json.Substring(0, json.Length - 1);
+                }
+                else if (key == "charge")
+                {
+                    var levels = value as IReadOnlyDictionary<string, object>;
+                    if (levels == null || levels.Count > 4) return false;
+                    var rings = new List<string>();
+                    foreach (var level in levels)
+                    {
+                        string full;
+                        if (Array.IndexOf(ChargeButtons, level.Key) < 0 || !InstrumentNumber(level.Value, 0, 1, out full)) return false;
+                        rings.Add("\"" + level.Key + "\":" + full);
+                    }
+                    json = "{" + string.Join(",", rings.ToArray()) + "}";
                 }
                 else
                 {

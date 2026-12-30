@@ -15,7 +15,7 @@
 // balloons under their old name, `drones`, so saved games and hosts keep working.
 import {base,countdown,end,inputFor,movement,press,clamp,angleDiff,gamepadView,buttonEdges,phoneCue,connectGame} from './common.mjs';
 import {courseOf,roofAt,block,BLOCK} from './slalom-city.mjs';
-import {playerMenu,tapMenu,afterMenu,menuFields,menuLines} from './pause-menu.mjs';
+import {playerMenu,tapMenu,afterMenu,endMenus,menuFields,menuLines} from './pause-menu.mjs';
 import {renderSlalom} from './slalom-scene.mjs';
 export const definition={
  bots:true,id:'sky-slalom',name:'Sky Slalom',genre:'Flying race',
@@ -38,9 +38,9 @@ export const definition={
 };
 // The Flight controller this game asks for: BOOST by the throttle, FIRE and STEADY under the other thumb.
 const COCKPIT=Object.freeze({left:{button:'face.north',label:'BOOST',look:'boost'},right:[{button:'face.south',label:'FIRE',look:'fire'},{button:'face.west',label:'STEADY'}]});
-/** A pilot's START menu. The others race on while it is open. */
-export const slalomMenu=s=>[{id:'resume',label:'RESUME',help:'Fly on.'},
- ...(s.phase==='play'?[{id:'ring',label:'TO THE NEXT RING',value:'+3 SEC',help:'Puts you right in front of it.'}]:[])];
+/** A pilot's START menu. The others race on while it is open. The next ring is there when it can do something. */
+export const slalomMenu=(s,p)=>[{id:'resume',label:'RESUME',help:'Fly on.'},
+ ...(s.phase==='play'&&!(p?.recovery>0)?[{id:'ring',label:'TO THE NEXT RING',value:'+3 SEC',help:'Puts you right in front of it.'}]:[])];
 
 export const GATES=24;
 const SPACING=176,FIRST=280,MIN_SPEED=80,MAX_SPEED=190,BOOST=1.12,MAX_ROLL=1.05,MAX_PITCH=.74,CEILING=240,MISS_PENALTY=3,SCRAPE_PENALTY=1.5,POP_BONUS=1;
@@ -217,6 +217,7 @@ function recover(g,p){
 }
 function finish(g,reason){
  const s=g.public,ranked=[...s.pilots].sort((a,b)=>(a.total??Infinity)-(b.total??Infinity)||b.passed-a.passed||b.popped-a.popped);
+ endMenus(s.pilots);
  const winner=ranked[0]?.total!=null?ranked[0]:null;
  const winners=winner?ranked.filter(p=>p.total===winner.total&&p.passed===winner.passed&&p.popped===winner.popped).map(p=>p.id):[];
  end(g,{reason:reason|| (winner?'finish':'time'),winner:winner?.id||null,winners,medals:s.medals,scores:ranked.map((p)=>({id:p.id,name:p.name,score:p.score,time:p.total,passed:p.passed,missed:p.missed,popped:p.popped,dared:p.dared||0,medal:medalFor(s,p.total),retired:!!p.retired}))});
@@ -237,7 +238,7 @@ export function step(g,inputs,dt){
   if(p.bot||p.connected===false||p.retired||p.finished!==null)continue;
   const input=inputFor(inputs,p.id),edge=buttonEdges(g,p.id,input),[x,y]=movement(input);
   p.input={x:r3(x),y:r3(y),throttle:r3(clamp(Math.max(-(input.axes?.[3]||0),input.buttons?.[7]||0),0,1)),keys:(input.buttons||[]).map((v,i)=>v>.5?i:-1).filter(i=>i>=0&&i<4)};
-  if(playerMenu(g,p,input,edge,slalomMenu(s),p.mode,row=>{if(row==='ring')recover(g,p);}))continue;
+  if(playerMenu(g,p,input,edge,slalomMenu(s,p),p.mode,row=>{if(row==='ring')recover(g,p);}))continue;
   if(edge(8)&&s.phase==='play')recover(g,p);
  }
  const humans=s.pilots.filter(p=>!p.bot),active=humans.filter(p=>!p.retired);
@@ -309,11 +310,11 @@ export function view(g,id,options={}){
  else if(s.phase==='countdown')message=`READY ${Math.max(1,Math.ceil(s.countdown))}`;
  else if(s.phase==='end')message='OUT OF TIME';
  const time=p?Math.max(0,(s.time||0)+(p.penalty||0)-(p.popped||0)-(p.dared||0)*DARE.bonus):0;
- const lcd=p?.menu?menuLines(p,slalomMenu(s)):[`RING ${Math.min((p?.next||0)+1,s.gates.length)}/${s.gates.length}  ${clock(p?.total??time)}`,`${speed} KM/H  ${alt} M`,message].map(line=>line.slice(0,20));
+ const lcd=p?.menu?menuLines(p,slalomMenu(s,p)):[`RING ${Math.min((p?.next||0)+1,s.gates.length)}/${s.gates.length}  ${clock(p?.total??time)}`,`${speed} KM/H  ${alt} M`,message].map(line=>line.slice(0,20));
  return {...gamepadView(g,id,definition.instructions[mode]||definition.instructions.flight),title:definition.name,completeControls:true,motion:'flight',modes:definition.modes,
   faceLabels:{'face.south':'FIRE','face.east':'BRAKE','face.west':'STEADY','face.north':'BOOST'},
   captions:{'stick.left':'Fly','stick.right':'Speed','trigger.right':'Speed','trigger.left':'Brake','shoulder.left':'Brake','shoulder.right':'Boost','face.south':'Fire','face.east':'Brake','face.west':'Steady','face.north':'Boost','menu.select':'Next ring +3s','menu.start':'Menu'},
-  ...(mode==='flight'?{cockpit:COCKPIT}:{}),...menuFields(p,slalomMenu(s)),
+  ...(mode==='flight'?{cockpit:COCKPIT}:{}),...menuFields(p,slalomMenu(s,p)),
   instruments:{lcd,attitude:{roll:r1((p?.roll||0)*180/Math.PI),pitch:r1((p?.pitch||0)*180/Math.PI)},stall:false}};
 }
 // Hosts report a phone's tilt as a status event or on the seat itself; read both, as the
@@ -321,9 +322,12 @@ export function view(g,id,options={}){
 export function connect(host,game,options){
  const refresh=()=>{for(const p of game.public.pilots){if(p.bot)continue;const seat=host.players?.get?.(p.id);if(seat?.motion)p.motion={tilt:seat.motion.tilt,receiving:!!seat.motion.receiving};}};
  refresh();
+ const valid=mode=>['flight','gamepad','keyboard'].includes(mode);
+ for(const p of game.public.pilots)if(!p.bot&&valid(options?.modes?.[p.id]))p.mode=options.modes[p.id];
  const binding=connectGame(host,game,{definition,step(g,inputs,dt){refresh();step(g,inputs,dt);},event,view},options);
  // The phone reports a MENU mode change; the display and the menu follow it.
- return {...binding,setMode(id,mode){const p=game.public.pilots.find(p=>p.id===id);if(!p||p.bot||!['flight','gamepad','keyboard'].includes(mode))return false;p.mode=mode;binding.sync(true);return true;}};
+ binding.setMode=(id,mode)=>{const p=game.public.pilots.find(p=>p.id===id);if(!p||p.bot||!valid(mode))return false;p.mode=mode;binding.sync(true);return true;};
+ return binding;
 }
 // A host that composes the scene's own frame (it passes fx.draw, as controller.plus/play does)
 // gets that frame drawn, not a second WebGL render of the same moment, as in Rally Court.

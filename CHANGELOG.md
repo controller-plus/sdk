@@ -2,6 +2,20 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.44.4 (30 December 2026)
+
+**A menu on the phone** · While your game's [`menu`](docs/input-api.md#a-menu-on-the-phone) is open, everything the player was holding counts as let go. A button that is still down presses again only after the player lets it go. The keyboard and a paired gamepad work the list too. A row counts when the finger lifts on the row it went down on. Screen readers read a row's help.
+
+**Big buttons** · The ring around a [`boost` button](docs/input-api.md#big-buttons-beside-the-pedals) stays gray below `needs` and burns only once your game can fire it. Words of any length fit on the keys. Where two keys are close together, the nearer one gets the touch. `cockpit` and `charge` take the four round buttons, L, R and SELECT. Any other name is refused.
+
+**Older phones** · Keep sending the boost as a line for the display too, like `BOOST [####------]`. A phone that shows the ring leaves that line out.
+
+**Unity, Godot, Unreal, GameMaker and C** · The quick calls for speed, gear and display lines also update `charge`.
+
+**TypeScript** · `setView` and `setDefaultView` check `cockpit`, `menu` and `charge` in your views on both hosts.
+
+**Demo games** · A waiting screen shows how to join until every seat is taken, and it stands still when the player asks for reduced motion. Players on a keyboard or a gamepad always see their own menu on the shared screen. A menu closes when the race ends. Pausing no longer starts a car with a boost, and holding both pedals no longer moves a car that is on the road. The controls on the screen follow the controller each player is using.
+
 ## 0.44.3 (30 December 2026)
 
 - **Demos:** Sky Slalom's waiting screen flies one long calm line through the rings. Before, the plane jerked up and down over the rooftops.

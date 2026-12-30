@@ -38,7 +38,8 @@ test('Car Demo first play: Wheel mode turns tilt on, centres, and GAS alone brin
       const seat = await phone.ready(), read = () => app.binding.inputs[seat.playerId], p = () => app.game.public.vehicle;
       await waitFor(async () => (await phone.snapshot()).mode === 'wheel');
       const first = (await phone.snapshot()).view;
-      assert.match(first.instruments.lcd.join(' '), /KM\/H TAP FOR TILT/);
+      // Every phone gets the boost as a line. One with the ring leaves it out of its own display.
+      assert.match(first.instruments.lcd.join(' '), /KM\/H BOOST \[#+-*\] TAP FOR TILT/);
       assert.deepEqual((await phone.controls()).map(c => c.id).filter(id => /^(face|dpad|shoulder|menu)/.test(id)).sort(), ['face.south', 'face.west', 'menu.start'], 'BOOST, DRIFT and START: no arrows, nothing twice');
       assert.deepEqual(first.faceLabels, {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'});
       await page.evaluate('demo.frame()'); await shot(page, 'car-1-tilt-off-tv'); await shot(phone, 'car-1-tilt-off-phone');

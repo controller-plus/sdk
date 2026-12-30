@@ -18,7 +18,7 @@ export function createDemo(definition, players, seed) {
 export function demoInput(g, inputs, {rows, choose}) {
   const p = g.public.vehicle, raw = inputFor(inputs, p.id), edge = buttonEdges(g, p.id, raw), here = p.connected && !p.retired;
   // A trip saved while paused, before there was a menu, resumes with it open.
-  if (p.paused && !p.menu) openMenu(p);
+  if (p.paused && !p.menu) openMenu(p, raw);
   const wasOpen = !!p.menu, at = p.menu?.at;
   const row = here ? stepMenu(p, raw, edge, rows(p), p.mode) : null;
   if (row) choose(g, row, raw);
@@ -46,7 +46,7 @@ export function demoEvent(g, id, event, payload = {}) {
   g.revision++;
   return true;
 }
-export const initialVehicle = id => ({id, connected: true, paused: false, menu: null, retired: false, camera: 0,
+export const initialVehicle = (id, source) => ({id, ...(source ? {source} : {}), connected: true, paused: false, menu: null, retired: false, camera: 0,
   motion: {tilt: 'off', receiving: false}, impact: {id: 0, kind: null, strength: 0, speed: 0, time: -10},
   contact: null, scrapeAt: -10, shake: 0, input: {x: 0, y: 0, throttle: 0, gas: 0, brake: 0, keys: []}});
 
@@ -72,11 +72,14 @@ export function connectDemo(host, game, module, options = {}) {
       binding.sync();
     }
   };
-  const off = host.on('status', status);
-  return {...binding, setMode(id, mode) {
+  const off = host.on('status', status), close = binding.close;
+  // On the binding itself: connectGame calls it when the phone reports another controller.
+  binding.setMode = (id, mode) => {
     if (id !== p.id || !valid(mode)) return false;
     p.mode = mode; binding.sync(true); return true;
-  }, close() {if (typeof off === 'function') off(); else host.off('status', status); binding.close();}};
+  };
+  binding.close = () => {if (typeof off === 'function') off(); else host.off('status', status); close();};
+  return binding;
 }
 
 // Both demos use the same private cue/rumble delivery path as the other games.

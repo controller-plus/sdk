@@ -485,6 +485,23 @@ static int instrument_attitude(span value){
     }
     return seen==3;
 }
+/* The rings round a game's own big buttons: up to four of the seven it can have there, 0 to 1. */
+static int instrument_charge(span value){
+    static const char *const buttons[]={"face.south","face.east","face.west","face.north","shoulder.left","shoulder.right","menu.select"};
+    if(*value.start!='{')return 0;
+    const char *p=space(value.start+1,value.end);unsigned seen=0,count=0;
+    while(p<value.end&&*p!='}'){
+        const char *key_end=string_end(p,value.end);char key[16];
+        if(!key_end||!text((span){p,key_end},key,sizeof(key)))return 0;
+        p=space(key_end,value.end);if(p>=value.end||*p++!=':')return 0;
+        p=space(p,value.end);const char *end=skip(p,value.end,0);if(!end)return 0;
+        unsigned bit=0;
+        for(unsigned i=0;i<sizeof(buttons)/sizeof(*buttons);i++)if(!strcmp(key,buttons[i]))bit=1u<<i;
+        if(!bit||(seen&bit)||++count>4||!instrument_number((span){p,end},0,1))return 0;
+        seen|=bit;p=space(end,value.end);if(p<value.end&&*p==',')p=space(p+1,value.end);
+    }
+    return 1;
+}
 static int instrument_patch(span root){
     if(*root.start!='{')return 0;
     const char *p=space(root.start+1,root.end);unsigned seen=0;
@@ -499,6 +516,7 @@ static int instrument_patch(span root){
         else if(!strcmp(key,"stall")){bit=4;ok=is_literal(value,"true")||is_literal(value,"false");}
         else if(!strcmp(key,"lcd")){bit=8;ok=instrument_lcd(value);}
         else if(!strcmp(key,"attitude")){bit=16;ok=instrument_attitude(value);}
+        else if(!strcmp(key,"charge")){bit=32;ok=instrument_charge(value);}
         if(!bit||(seen&bit)||(!ok&&!is_literal(value,"null")))return 0;
         seen|=bit;p=space(end,root.end);if(p<root.end&&*p==',')p=space(p+1,root.end);
     }
