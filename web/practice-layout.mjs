@@ -31,21 +31,25 @@ export function practicePadLayout(screen, dpr, sticks = false, acceptEast = true
   const width = b.right - b.left, height = b.bottom - b.top, cx = (b.left + b.right) / 2;
   const panel = display(cx, b.top + 12, width - 2 * 214 - 28, height - 172, (screen.scale || 1) * dpr, 14, 11);
   const f = panel.bezel, row = f.y + f.h + 34;
-  const y = b.top + height * .55, dpad = [b.left + 114, y], x = b.right - 118, face = [x, y];
+  const y = b.top + height * .55, dpad = [b.left + 114, y], x = b.right - 114, face = [x, y];
   // Keep the classic row's pitch and lean. Centre the brand in the plastic below the names.
   // Where the picture loses a whole zoom step keep the print close to its keys.
   const brandY = Math.min(row + 82, (row + 40 + b.bottom) / 2);
-  const faces = [[x, y - 58], [x + 58, y], [x, y + 58], [x - 58, y]];
+  // The room beside the picture is narrow and tall. So the four keys stand in a tall diamond, its
+  // sides at 62 degrees instead of 45, and there is room for a thumb between any two (Kaan,
+  // 31 December 2026). Their dish is an oval, as wide as the D-pad's well.
+  const across = 50, rise = 96;
+  const faces = [[x, y - rise], [x + across, y], [x, y + rise], [x - across, y]];
   if (sticks) {
-    // Leave 16 above the well for the groove and the shadow. A stays on the outside
+    // Leave room above the well for the groove and the shadow. A stays on the outside
     // whichever lettering the player picked. The positional IDs carry the player's colours.
-    const dx = acceptEast ? 28 : -28;
-    faces.splice(0, 4, null, [x + dx, y - 136], [x - dx, y - 136], null);
+    const dx = acceptEast ? 42 : -42;
+    faces.splice(0, 4, null, [x + dx, y - 140], [x - dx, y - 140], null);
   }
   return { ...l, ...panel, practice: true, lcd: [f.x, f.y, f.w, f.h], brand: [cx, brandY], brandSize: 20,
     select: [cx - 70, row], menu: [cx, row], start: [cx + 70, row],
-    hasDpad: !sticks, dpad, arm: 74, recess: 98, face, faces, spread: 58, radius: 38, dish: 102,
-    twoButtons: sticks, faceRadius: sticks ? 24 : 38, well: 96, cap: 58,
+    hasDpad: !sticks, dpad, arm: 74, recess: 98, face, faces, spread: across, rise, radius: 38, dish: 98,
+    twoButtons: sticks, faceRadius: sticks ? 27 : 38, well: 96, cap: 58,
     leftStick: sticks ? dpad : null, rightStick: sticks ? face : null };
 }
 

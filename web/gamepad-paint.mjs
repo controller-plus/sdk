@@ -152,7 +152,7 @@ export function paintBodyDecoration(ctx, l, draw) {
     const avoid = p => { const inverse = new Path2D(holes); inverse.addPath(p); cut(inverse); };
     if (l.parts) for (const p of partsFittings(l)) avoid(p); else {
     if (l.hasDpad) avoid(circle(...l.dpad,l.recess+2));
-    avoid(circle(...l.face,l.dish+2));
+    avoid(dishPath(l,2));
     for (const c of l.faces.filter(Boolean)) avoid(circle(...c,l.faceRadius+14));
     for (const c of [l.leftStick,l.rightStick].filter(Boolean)) avoid(circle(...c,l.well+2));
     avoid(roundRect(...l.lcd,18));
@@ -181,6 +181,12 @@ export function paintShell(ctx, l, t, skin, decorate = null) {
   paintShellDetails(ctx, l, t);
 }
 
+/** The dish under the face buttons: round, or an oval where they stand in a tall diamond (`rise`). */
+const dishHeight=l=>l.dish+(l.rise?l.rise-l.spread:0);
+function dishPath(l,grow=0) {
+  if(!l.rise)return circle(...l.face,l.dish+grow);
+  const p=new Path2D();p.ellipse(...l.face,l.dish+grow,dishHeight(l)+grow,0,0,TAU);return p;
+}
 /** The groove in the dish under two neighbouring face buttons of radius `r`. */
 export function paintGroove(ctx,a,b,r,t) {
   const c=[(a[0]+b[0])/2,(a[1]+b[1])/2],length=Math.hypot(b[0]-a[0],b[1]-a[1])+r*2.5;
@@ -191,18 +197,9 @@ export function paintShellDetails(ctx, l, t) {
   if (l.parts) return paintPartsShell(ctx, l, t);
   if (!l.centreOnly) {
   if(l.hasDpad)recess(ctx,circle(...l.dpad,l.recess),t.recess,l.dpad[1]-l.recess,l.recess*2);
-  // The decorative groove is slightly wider than the keys. Keep a plastic seam
-  // beside the bezel even on a screen that just fits one more whole pixel of zoom.
-  if (l.practice) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(l.bezel.x+l.bezel.w+2,0,l.width,l.height);
-    ctx.clip();
-  }
-  if (!l.practice || !l.rightStick) recess(ctx,circle(...l.face,l.dish),t.dish,l.face[1]-l.dish,l.dish*2);
+  if (!l.practice || !l.rightStick) { const h=dishHeight(l); recess(ctx,dishPath(l),t.dish,l.face[1]-h,h*2); }
   if (l.kind === "compact") for (const c of l.faces.filter(Boolean)) recess(ctx,circle(...c,l.faceRadius+12),shade(t.dish,-.12),c[1]-l.faceRadius-12,(l.faceRadius+12)*2,.8);
   for(const [a,b] of l.kind === "compact" ? [] : l.twoButtons?[[l.faces[2],l.faces[1]]]:[[l.faces[3],l.faces[0]],[l.faces[2],l.faces[1]]])paintGroove(ctx,a,b,l.faceRadius,t);
-  if (l.practice) ctx.restore();
   for(const c of [l.leftStick,l.rightStick].filter(Boolean))recess(ctx,circle(...c,l.well),shade(t.recess,-.1),c[1]-l.well,l.well*2,1.2);
   }
   if (l.partOnly) return;

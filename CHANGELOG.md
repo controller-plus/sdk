@@ -2,6 +2,10 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.45.1 (31 December 2026)
+
+**[Practice](docs/practice.md)** · The four keys beside a gamepad game are easier to hit. The top key sits higher and the bottom key lower, so there is room for a thumb between any two of them, and each one answers to a larger area. The two keys above the right stick are larger and further apart.
+
 ## 0.45.0 (31 December 2026)
 
 **[Practice](docs/practice.md)** · Press PRACTICE on the scan screen to try small pixel games before joining. On the gamepad, tap the orange cartridge between L and R. The gamepad, wheel, flight stick and Remote each have their own games. The buttons shown in the games match your controller. The red BACK key has a return arrow and DISCONNECT has a power symbol. Joining ends Practice immediately. Set `practice: false` on the controller page or in `serveControllerAssets` to leave it out.

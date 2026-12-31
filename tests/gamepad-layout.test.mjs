@@ -611,7 +611,26 @@ test("both Practice layouts leave the glass and brand free", () => {
         assert.equal(hitPad(l,c)?.id, FACE_IDS[i]);
         if (sticks) assert.ok(c[1] + l.faceRadius < l.rightStick[1] - l.well);
       }
-      if (sticks) assert.equal(Math.abs(l.faces[1][0] - l.faces[2][0]) - 2*l.faceRadius, 8);
+      // Kaan, 31 December 2026: not crammed at 45 degrees. A tall diamond (60 to 70 degrees) with
+      // room for a thumb between any two keys, and touch areas far larger than the keys that never meet.
+      const keys = l.faces.filter(Boolean), touch = padTargets(l).filter(t => FACE_IDS.includes(t.id));
+      for (const [i,a] of keys.entries()) for (const b of keys.slice(i+1)) assert.ok(Math.hypot(a[0]-b[0], a[1]-b[1]) >= 2*l.faceRadius + 24);
+      for (const [i,a] of touch.entries()) {
+        assert.ok(a.radius >= l.faceRadius * 1.3 - 1e-6);
+        for (const b of touch.slice(i+1)) assert.ok(Math.hypot(a.center[0]-b.center[0], a.center[1]-b.center[1]) > a.radius + b.radius);
+      }
+      if (!sticks) {
+        const [north,east,south,west] = l.faces, lean = (a, b) => Math.atan2(Math.abs(a[1]-b[1]), Math.abs(a[0]-b[0])) * 180 / Math.PI;
+        for (const side of [[north,east],[east,south],[south,west],[west,north]]) assert.ok(lean(...side) >= 60 && lean(...side) <= 70, lean(...side));
+        // The oval dish holds both grooves, leaves plastic beside the picture's frame and inside the
+        // outline, and mirrors the D-pad's well: as wide, and as far from the edge.
+        const half = l.dish + l.rise - l.spread, groove = l.faceRadius * 1.25;
+        assert.ok(l.spread + groove <= l.dish && l.rise + groove <= half);
+        assert.ok(l.face[0] - l.dish >= f.x + f.w + 1.5, `${l.face[0] - l.dish - f.x - f.w}`);
+        assert.ok(l.face[1] - half > l.bounds.top + 40 && l.face[1] + half < l.bounds.bottom - 24);
+        assert.equal(l.dish, l.recess);
+        assert.ok(Math.abs(l.bounds.right - l.face[0] - (l.dpad[0] - l.bounds.left)) < 1e-6);
+      }
     }
   }
 });

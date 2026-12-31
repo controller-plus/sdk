@@ -507,7 +507,7 @@ export function dpadTargets(l) {
 export function padTargets(l) {
   if (l.parts) return partsTargets(l);
   const circle = (id, center, radius, kind = "button") => ({ id, center, radius, kind });
-  const targets = l.faces.flatMap((c, i) => c ? [circle(FACE_IDS[i], c, l.faceRadius * (l.practice ? 1.06 : 1.12))] : []);
+  const targets = l.faces.flatMap((c, i) => c ? [circle(FACE_IDS[i], c, l.faceRadius * (l.practice ? 1.3 : 1.12))] : []);
   const half = Math.max(l.menuRadius * 1.5, 22 / (l.screen.scale || 1));
   const menuHalf = ["console", "compact"].includes(l.kind) ? half : l.menuRadius;
   const a = l.menu[0]-menuHalf, b = l.menu[0]+menuHalf;
