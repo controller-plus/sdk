@@ -59,14 +59,17 @@ test('Playtest regressions: actual road triangles, per-seat help and Remote to G
           const phone = await driver.openPhone(app.host.credentials().joinURL, {name: plane ? 'Pilot' : 'Driver', orientation: 'landscape', width: 844, height: 390});
           let page;
           try {
-            const seat = await phone.ready(); app.start(id, [{id: seat.playerId, name: plane ? 'Pilot' : 'Driver', source: 'phone'}], {[seat.playerId]: mode}, 17);
+            const seat = await phone.ready();
+            // Like Safari: it does not know the sensors' names, so the first touch has to ask.
+            await phone.evaluate("(()=>{for(const api of [DeviceMotionEvent,DeviceOrientationEvent])api.requestPermission=async()=>'granted';navigator.permissions.query=async()=>{throw new TypeError('Unknown name');};return true;})()");
+            app.start(id, [{id: seat.playerId, name: plane ? 'Pilot' : 'Driver', source: 'phone'}], {[seat.playerId]: mode}, 17);
             const p = app.game.public.vehicle;
             page = await driver.openPage(app.origin + '/tv', {width: 1280, height: 720});
             await page.waitFor('!!window.world');
             await waitFor(async () => (await phone.snapshot()).mode === mode);
-            assert.match((await phone.snapshot()).view.instruments.lcd.join(' '), /TAP FOR TILT/);
+            await waitFor(async () => (await phone.snapshot()).view.instruments.lcd.at(-1) === (plane ? 'TAP THE DIAL' : 'TAP THE WHEEL'));
             await shot(page, `${id}-motion-off-tv-1280x720`);
-            await phone.tap('tilt');
+            await phone.tap(plane ? 'stick.left' : 'wheel');
             await phone.evaluate(`(()=>{window.pose={alpha:0,beta:0,gamma:${plane ? -60 : -90}};window.sensors=setInterval(()=>controllerPlusTest.orientation(window.pose),80);return true})()`);
             await waitFor(() => p.motion.tilt === 'on' && p.motion.receiving);
             await phone.tap('calibrate');
@@ -101,7 +104,7 @@ test('Playtest regressions: actual road triangles, per-seat help and Remote to G
             await waitFor(async () => (await phone.snapshot()).view.hint === GAMES[id].definition.instructions.gamepad);
             assert.doesNotMatch((await phone.snapshot()).view.instruments.lcd.join(' '), /TILT|MOTION|CENTER|LEVEL BY START/);
             await phone.stick(-.6, .2); await waitFor(() => app.binding.inputs[seat.playerId]?.axes[0] < -.4); app.advance(.2); await phone.release();
-            await page.evaluate('demo.frame()'); assert.doesNotMatch((await page.evaluate('demo.text')).join(' '), /CHECK YOUR TILT|TAP FOR TILT|CENTER/);
+            await page.evaluate('demo.frame()'); assert.doesNotMatch((await page.evaluate('demo.text')).join(' '), /CHECK YOUR TILT|TAP THE (DIAL|WHEEL)|CENTER/i);
             for (const orientation of ['portrait', 'landscape']) {await phone.rotate(orientation); await shot(phone, `${id}-gamepad-phone-${orientation === 'portrait' ? '390x844' : '844x390'}`);}
             await shot(page, `${id}-gamepad-tv-1280x720`);
             app.start(id, [{id: 'keyboard', name: 'Keys', source: 'keyboard'}], {keyboard: 'keyboard'}, 17);

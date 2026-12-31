@@ -408,13 +408,14 @@ export function guide(p, mode) {
   const k = KEYS[mode] || KEYS.wheel, lcd = text => text.slice(0, 20);
   if (!p.connected) return {tv: 'Reconnect your phone to keep driving.', lcd: 'RECONNECT TO DRIVE', tone: 'warn'};
   if (p.paused) return null; // the menu says it all
-  // Tilt help leads until the player has driven a while by dragging; the wheel itself keeps its TAP FOR TILT button.
+  // Give the player time to choose tilt or start driving by touch.
   if (mode === 'wheel' && !(p.motion.tilt === 'on' && p.motion.receiving) && p.driven < 12) {
     const tilt = p.motion.tilt;
     if (tilt === 'denied') return {tv: 'Motion is blocked: allow it in your browser, or drag the wheel to steer.', lcd: 'ALLOW MOTION', tone: 'warn'};
     if (tilt === 'unavailable') return {tv: 'This phone cannot tilt here. Drag the wheel to steer.', lcd: 'DRAG THE WHEEL', tone: 'warn'};
     if (tilt === 'on') return {tv: 'Tilt is on. Move your phone a little.', lcd: 'MOVE YOUR PHONE', tone: 'warn'};
-    return {tv: 'Tap TAP FOR TILT on your phone, or drag the wheel to steer.', lcd: 'TAP FOR TILT', tone: 'warn'};
+    if (tilt === 'needs-permission') return {tv: 'Tap the wheel to allow tilt, or drag it to steer.', lcd: 'TAP THE WHEEL', tone: 'warn'};
+    return {tv: 'Drag the wheel to steer, or turn on tilt in MENU.', lcd: 'DRAG THE WHEEL', tone: 'warn'};
   }
   if (!p.started) return {tv: mode === 'keyboard' ? 'Arrow keys drive: hold ↑ to go, ← → to steer.' : `Hold ${k.gas} to drive.`, lcd: lcd(`HOLD ${mode === 'keyboard' ? 'UP' : k.gas}`), tone: 'go'};
   if (p.stuck > 1.2) return {tv: `Stuck? Hold ${k.brake} to back up.`, lcd: lcd(`${mode === 'keyboard' ? 'DOWN' : k.brake} BACKS UP`)};

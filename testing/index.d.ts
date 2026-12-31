@@ -67,6 +67,7 @@ export interface Seat {
 export interface ControllerSnapshot {
   version: 1;
   connected: boolean;
+  practice?: { phase: 0 | 1 | 2 | 3; game: string } | null;
   playerId: string | null;
   room: string | null;
   viewKind: string | null;

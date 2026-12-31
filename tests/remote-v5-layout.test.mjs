@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { practiceRemoteLayout } from "../web/practice-layout.mjs";
 import {remoteBacking,remoteLayout,remoteOutline,remoteSmallKeys} from '../web/remote-layout.mjs';
 
 // Points along the body's outline, from its SVG path data (M H V L Q C).
@@ -142,3 +143,18 @@ test('held upright, the stick for the other thumb is in the top corner too, as l
   }
 });
 
+
+test('Practice glass clears the three keys and both mirrored decks keep a 100px trigger', () => {
+  for (const [w,h,dpr] of [[280,544,2],[350,820,3],[464,290,2],[520,296,2],[826,378,3]]) {
+    const right = practiceRemoteLayout(w,h,'right',dpr), left = practiceRemoteLayout(w,h,'left',dpr);
+    assert.ok(Math.abs(right.controls.a.x + left.controls.a.x - w) < .01);
+    for (const l of [right,left]) {
+      assert.equal(Math.round(l.glass.w*dpr),l.z*160);
+      assert.equal(Math.round(l.glass.h*dpr),l.z*144);
+      assert.equal(l.keys.y,l.bezel.y+l.bezel.h+8);
+      assert.deepEqual(Object.keys(remoteSmallKeys(l)),['center','close','menu']);
+      assert.ok(l.controls.a.size >= 99.99 && l.deck.y+l.deck.height < h);
+      assert.ok(l.landscape ? l.deck.x+l.deck.width < l.keys.x || l.keys.x+l.keys.width < l.deck.x : l.keys.y+l.keys.height < l.deck.y);
+    }
+  }
+});

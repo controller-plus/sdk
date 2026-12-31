@@ -72,17 +72,19 @@ test('Bumper Circuit first race: a phone tilts on, gets a rocket start, drift-bo
     await withControllerTest({chromePath: chrome, timeoutMs: 30000}, async driver => {
       phone = await driver.openPhone(app.host.credentials().joinURL, {name: 'Driver', orientation: 'landscape', width: 844, height: 390, mode: 'gamepad'});
       const seat = await phone.ready(), id = seat.playerId, read = () => app.binding.inputs[id];
+      // Like Safari: it does not know the sensors' names, so the first touch has to ask.
+      await phone.evaluate("(()=>{for(const api of [DeviceMotionEvent,DeviceOrientationEvent])api.requestPermission=async()=>'granted';navigator.permissions.query=async()=>{throw new TypeError('Unknown name');};return true;})()");
       const g = app.start([{id, name: 'Driver', source: 'phone'}, ...['Nova', 'Jet', 'Comet'].map((name, i) => ({id: 'cpu' + i, name, bot: true}))], 11);
       const me = () => g.public.cars[0], lcd = async () => (await phone.snapshot()).view?.instruments?.lcd || [];
       page = await driver.openPage(app.origin + '/tv', {width: 1920, height: 1080});
       await waitFor(async () => (await phone.snapshot()).mode === 'wheel');
-      await waitFor(async () => (await lcd()).at(-1) === 'TAP FOR TILT', {message: 'The LCD asks for tilt'});
+      await waitFor(async () => (await lcd()).at(-1) === 'TAP THE WHEEL', {message: 'The LCD asks for tilt'});
       const opening = await page.evaluate('tv.frame()');
-      assert.ok(opening.includes('TAP FOR TILT'), 'the TV marks the player whose tilt is off');
+      assert.ok(opening.includes('TAP THE WHEEL'), 'the TV marks the player whose tilt is off');
       assert.ok(opening.some(t => /Hold GAS as the lights turn green/.test(t)), 'one line of help names the wheel’s key');
       assert.ok(!opening.some(t => /\b(B boosts|A brakes|press A|Y drifts)\b/i.test(t)), 'no letters the wheel does not show');
       await shot(page, 'race-1-countdown-tilt-off-tv'); await shot(phone, 'race-1-countdown-tilt-off-phone');
-      await phone.tap('tilt'); await tilt(phone, 0);
+      await phone.tap('wheel'); await tilt(phone, 0);
       await waitFor(() => me().motion?.tilt === 'on' && me().motion.receiving);
       await phone.tap('calibrate'); await tilt(phone, 0);
       await waitFor(() => Math.abs(read()?.axes[0] || 0) < .02);

@@ -639,7 +639,7 @@ function linePanel(ctx, p) {
 function controller(ctx, p, status, now) {
   const input = p.input || {x: 0, y: 0, throttle: 0, keys: []}, mode = p.mode || 'flight', ok = ['tilt', 'gamepad', 'keyboard'].includes(status.state);
   const x0 = 34, y0 = 622, lx = x0 + 112;
-  const label = mode === 'flight' ? (status.state === 'tilt' ? 'TILT ON' : status.state === 'drag' ? 'DRAG' : 'TILT OFF') : mode === 'gamepad' ? 'GAMEPAD' : 'KEYBOARD';
+  const label = mode === 'flight' ? (['tilt', 'waiting'].includes(status.state) ? 'TILT ON' : status.state === 'drag' ? 'DRAG' : 'TILT OFF') : mode === 'gamepad' ? 'GAMEPAD' : 'KEYBOARD';
   ctx.font = `900 12px ${FONT}`;
   // As wide as its longest word needs, with the round end's room after it.
   pill(ctx, x0 - 12, y0 - 40, Math.max(236, lx + 38 + ctx.measureText(label).width + 26 - (x0 - 12)), 80, 'rgba(10,32,42,.52)');

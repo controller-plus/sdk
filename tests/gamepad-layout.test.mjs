@@ -5,6 +5,7 @@ import {
   dpadDirections, menuDirections, stickVector, screenFit, labelCenter, shoulderHit, innerTrigger, traceBody, traceShoulder, bodyPolygon, bodyOutlineLength, BODY_MARGIN, PLASTIC_CLEARANCE,
 } from "../web/gamepad-layout.mjs";
 
+import { practicePadLayout, scanPadLayout } from "../web/practice-layout.mjs";
 import {samplePath,inside as polygonInside,edgeDistance,pillPoints,circlePoints,rectPoints,boundedScreens,boundedInsets,screenInsets} from './layout-geometry.mjs';
 import { padCaptionBoxes, padDisconnectLabelBox, centreNameSize, keyNameGap, menuNameGap, nameClearance, MIN_NAME_GAP } from '../web/gamepad-layout.mjs';
 
@@ -572,4 +573,45 @@ test('phones (16:9 and wider) keep the fit they had: the full screen, no offset'
     assert.ok(Math.abs(old.scale - h / old.size[1]) < 1e-9, `${w}x${h}: fills the height`);
   }
   assert.equal(partsLayout({left: "dpad", right: "buttons-4", shoulders: "lr"}, {screen: padScreenFit(1376, 1032)}).screen.size[1].toFixed(2), "528.75");
+});
+
+test("the scan cartridge clears both shoulder rows and the display without moving the keys", () => {
+  const screens = [...boundedScreens, ...TABLETS, [568,240], [568,320], [667,331], [740,360], [844,390], [932,430]];
+  const layouts = SHAPE_LAYOUTS.filter(l => !l.parts);
+  for (const size of screens) for (const insets of screenInsets(size)) for (const layout of layouts) {
+    const screen = padScreenFit(size[0], size[1], insets);
+    const options = { ...layout, screen }, { home: k, ...pad } = scanPadLayout(options);
+    assert.deepEqual(pad, padLayout(options), "display, keys and labels keep their normal positions and sizes");
+    assert.ok(Math.abs(k.x + k.w / 2 - pad.width / 2) < 1e-9);
+    assert.equal(k.y, Math.max(10, pad.topDip - 42));
+    assert.ok(Math.abs(k.y + k.h - pad.topDip - 10) < 1e-9);
+    assert.ok(k.y + k.h + 5 < pad.lcd[1], "even when pressed");
+    assert.ok(k.hitHeight >= 40 && k.hitHeight < screen.offset + pad.lcd[1] * screen.scale);
+    let width = 172;
+    for (const trigger of pad.triggers && pad.triggerStyle === "stacked" ? [false, true] : [false]) {
+      const left = shoulderFlap(pad, true, trigger).innerX, right = shoulderFlap(pad, false, trigger).innerX;
+      assert.ok(k.x > left && k.x + k.w < right);
+      width = Math.min(width, right - left - 24);
+    }
+    assert.equal(k.w, width);
+  }
+});
+
+test("both Practice layouts leave the glass and brand free", () => {
+  for (const [w,h,side,bottom,dpr] of [[568,320,0,0,2],[667,375,0,0,3],[812,375,59,21,3],[874,402,0,0,3],[1024,768,0,0,2]]) {
+    const screen = padScreenFit(w, h, { left: side, bottom });
+    for (const sticks of [false,true]) {
+      const l = practicePadLayout(screen, dpr, sticks), f = l.bezel;
+      assert.equal(Math.round(l.glass.w * screen.scale * dpr), 192 * l.z);
+      assert.ok(l.dpad[0] + l.recess < f.x && l.menu[1] > f.y + f.h + l.menuRadius);
+      assert.ok(l.brand[1] - 10 > l.menu[1] + 40 && l.brand[1] + 10 < l.bounds.bottom);
+      assert.equal(padTargets(l).some(t => t.kind === "shoulder"), false);
+      for (const [i,c] of l.faces.entries()) if (c) {
+        assert.ok(c[0] - l.faceRadius >= f.x + f.w && c[0] + l.faceRadius < l.bounds.right);
+        assert.equal(hitPad(l,c)?.id, FACE_IDS[i]);
+        if (sticks) assert.ok(c[1] + l.faceRadius < l.rightStick[1] - l.well);
+      }
+      if (sticks) assert.equal(Math.abs(l.faces[1][0] - l.faces[2][0]) - 2*l.faceRadius, 8);
+    }
+  }
 });

@@ -720,14 +720,16 @@ function controller(ctx, p, vp, k, s) {
   ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.roundRect(lx - 3 * k, top, 6 * k, h, 3 * k); ctx.fill();
   ctx.fillStyle = YELLOW; ctx.beginPath(); ctx.roundRect(lx - 9 * k, top + h * (1 - th) - 4 * k, 18 * k, 8 * k, 4 * k); ctx.fill();
   text(ctx, 'SPEED', lx, y0 + 28 * k, 10 * k, 900, 'rgba(255,255,255,.75)', 'center');
-  const label = tilt === 'on' && p.motion.receiving ? 'TILT ON' : tilt === 'off' || tilt === 'needs-permission' ? 'TILT OFF' : tilt === 'denied' ? 'TILT OFF' : tilt ? 'TILT' : 'READY';
+  const label = tilt === 'on' ? 'TILT ON' : tilt === 'unavailable' ? 'DRAG' : tilt ? 'TILT OFF' : 'READY';
   ctx.fillStyle = ok ? '#7ef0a8' : '#ffc46b'; ctx.beginPath(); ctx.arc(lx + 28 * k, y0 - 14 * k, 4.5 * k, 0, TAU); ctx.fill();
   text(ctx, label, lx + 38 * k, y0 - 14 * k, 13 * k, 900, '#ffffff');
   const names = ['FIRE', 'BRAKE', 'STEADY', 'BOOST'], lit = (input.keys || []).map(i => names[i]).filter(Boolean).join(' ');
   if (lit) text(ctx, lit, lx + 28 * k, y0 + 10 * k, 12 * k, 900, YELLOW);
   // One line when the phone needs a hand.
   if (!ok && s.phase !== 'end') {
-    const line = tilt === 'denied' ? 'Allow motion in the browser settings, then tap TAP FOR TILT. Or drag the dial.' : tilt === 'on' ? 'Tilt is on. Move your phone a little.' : tilt === 'unavailable' ? 'Drag the dial on your phone to fly.' : 'Tap TAP FOR TILT on your phone, or drag the dial.';
+    const line = tilt === 'needs-permission' ? 'Tap the dial to allow tilt, or drag it to fly.'
+      : tilt === 'denied' ? 'Allow motion in your browser and turn on tilt in MENU, or drag the dial.'
+      : tilt === 'on' ? 'Tilt is on. Move your phone a little.' : 'Drag the dial on your phone to fly.';
     ctx.font = `800 ${19 * k}px ${FONT}`; const w = ctx.measureText(line).width + 44 * k;
     tag(ctx, vp.x + vp.w / 2 - w / 2, vp.y + vp.h - 64 * k, w, 40 * k, YELLOW, 10 * k);
     text(ctx, line, vp.x + vp.w / 2, vp.y + vp.h - 44 * k, 19 * k, 800, INK, 'center');

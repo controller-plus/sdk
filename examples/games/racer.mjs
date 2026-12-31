@@ -380,9 +380,13 @@ export function view(g,id,options={}){
  const s=g.public,c=s.cars.find(c=>c.id===id),mode=c?.mode||options.mode||'wheel',keys=RACE_KEYS[mode]||RACE_KEYS.wheel;
  const lap=Math.min((c?.lap||0)+1,s.laps),place=`${ordinal(c?.place||1)} OF ${s.cars.length}`;
  let message=c?.notice?.until>s.time?c.notice.text:'';
- const tiltOff=mode==='wheel'&&c?.motion&&!(c.motion.tilt==='on'&&c.motion.receiving);
- if(!message&&s.phase==='countdown')message=tiltOff?'TAP FOR TILT':`HOLD ${keys.gas==='↑'?'UP':keys.gas} AT GREEN`;
- else if(!message&&tiltOff)message='TAP FOR TILT';
+ if(!message&&mode==='wheel'&&c?.motion){
+  const {tilt,receiving}=c.motion;
+  if(tilt==='needs-permission')message='TAP THE WHEEL';
+  else if(tilt==='on'&&!receiving)message='MOVE YOUR PHONE';
+  else if(tilt!=='on')message='DRAG THE WHEEL';
+ }
+ if(!message&&s.phase==='countdown')message=`HOLD ${keys.gas==='↑'?'UP':keys.gas} AT GREEN`;
  else if(!message&&c?.drift)message=c.driftLevel===2?'LET GO: BIG BOOST':c.driftLevel?'LET GO: BOOST':'DRIFTING';
  else if(!message&&c?.apex)message=`APEX STREAK x${c.apex}`;
  else if(!message)message=c?.charge>=.3?(mode==='keyboard'?'BOOST READY: SPACE':'BOOST READY'):(mode==='keyboard'?'DRIFT (X) FOR BOOST':'DRIFT FOR BOOST');

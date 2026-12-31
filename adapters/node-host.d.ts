@@ -64,4 +64,4 @@ export class ControllerHost extends EventEmitter {
  on(event:'event',listener:(frame:{playerId:string;event:string;payload:Record<string,unknown>})=>void):this;
  on(event:string|symbol,listener:(...args:any[])=>void):this;
 }
-export function serveControllerAssets(req:IncomingMessage,res:ServerResponse,options?:{supportEmail?:string}):Promise<boolean>;
+export function serveControllerAssets(req:IncomingMessage,res:ServerResponse,options?:{supportEmail?:string;practice?:boolean}):Promise<boolean>;

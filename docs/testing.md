@@ -52,8 +52,10 @@ These are the built-in control IDs. Availability depends on the mode, layout and
 | Select and Start | `menu.select`, `menu.start` |
 | MENU | `options` |
 | Remote extras | `remote.aim`, `calibrate` (CENTER), `tilt` (MOTION), plus A/B and an optional `stick.left` |
-| Wheel/flight extras | `wheel` (wheel), `throttle` (flight), `calibrate` (CENTER/LEVEL), `tilt` (the available tilt chip) |
+| Wheel/flight extras | `wheel` (wheel), `throttle` (flight), `calibrate` (CENTER/LEVEL) |
 
+
+Wheel and Flight enable tilt automatically if the browser requires no permission. For a browser that prompts, use `await phone.tap('wheel')` to tap the wheel or `await phone.tap('stick.left')` to tap the dial. Any first touch on this controller can request permission on release. Use `await phone.setSetting('tilt', false)` before testing drag with sensors active.
 
 Wheel and Flight also have the D-pad, the four face buttons, `shoulder.left` and `shoulder.right`. With a [`cockpit`](input-api.md#big-buttons-beside-the-pedals) they have only its buttons. While a [`menu`](input-api.md#a-menu-on-the-phone) is open, the controls are the D-pad, `face.south` (the check), `face.east` (the back arrow), `menu.start` and `options`. Wheel pedals use `trigger.left` for brake and `trigger.right` for gas. The flight stick uses `stick.left`; FIRE uses `face.south`; `trigger.left` is the brake below the throttle's zero. Face IDs keep the same meaning when their printed letters change. To click L3 or R3, tap the stick center. Tap and then press again within 300 ms to hold the click while moving. The test driver performs that gesture for stick-press targets. A resting thumb alone never clicks.
 

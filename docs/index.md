@@ -34,6 +34,7 @@ Godot, Python, the C core and the JVM client have tested macOS targets. The othe
 - [Sound and vibration](feedback.md), with visible fallbacks.
 - [Game recipes](recipes.md), including a lobby, wheel, flight and rhythm timing.
 - [Seven demo games](games.md), including [Rally Court](rally-court.md), solo play and controller mode selection.
+- [Practice](practice.md), small pixel games players can try on the phone before they join.
 - [Remote motion](remote.md), with pointer input, aiming at the screen like a light gun, swing events and a touch fallback.
 - [Connection quality](connection-quality.md) and [status codes](status-codes.md), for per-player ping, network changes and reconnects.
 

@@ -31,7 +31,7 @@ for (const [mod, kind, mode] of [[plane, 'plane', 'flight'], [car, 'car', 'wheel
         assert.equal(binding.setMode('local', alternative), true);
         const v = mod.view(g, 'local'), message = tvMessage(g.public.vehicle, kind);
         assert.equal(v.hint, mod.definition.instructions[alternative]);
-        assert.doesNotMatch(v.instruments.lcd.join(' ') + message.tv, /TAP FOR TILT|ALLOW MOTION|CENTER|LEVEL BY START|MOVE YOUR PHONE|Tilt steering/i);
+        assert.doesNotMatch(v.instruments.lcd.join(' ') + message.tv, /TAP THE (DIAL|WHEEL)|ALLOW MOTION|CENTER|LEVEL BY START|MOVE YOUR PHONE|Tilt steering/i);
         assert.match(message.tv, alternative === 'keyboard' ? /Arrow|Arrows/ : /stick|R2/i);
         assert.match(menuFoot(alternative), alternative === 'keyboard' ? /Enter/ : /A picks/);
         assert.doesNotMatch(menuFoot(alternative), alternative === 'keyboard' ? /START/ : /Enter/);

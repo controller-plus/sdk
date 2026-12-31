@@ -4,9 +4,9 @@ A canvas 2D top-down race for two phones. GAS advances the car around a short ov
 
 ![Two phone players on the oval track. The gas pedal controls speed and tilting changes lanes.](../../docs/images/wheel-race.png)
 
-![The phone of one driver: the brake on the left, the wheel in the middle, a large BOOST button with a ring of blue lights beside the gas on the right](../../docs/images/wheel-race-phone.webp)
+![A driver's phone with the brake on the left, the wheel in the middle and a black BOOST key with a red charge line beside the gas](../../docs/images/wheel-race-phone.webp)
 
-*One driver's phone. The game names its only button in the view's [`cockpit`](../../docs/input-api.md#big-buttons-beside-the-pedals), so there are no arrows and no A, B, X and Y. The blue ring shows how much boost is left.*
+*This race names just one button in [`cockpit`](../../docs/input-api.md#big-buttons-beside-the-pedals). The line around BOOST shows how much charge is left.*
 
 From the SDK root, with Node 22 or newer:
 
@@ -22,7 +22,7 @@ PUBLIC_ORIGIN=http://192.168.1.20:49701 node examples/wheel-race/server.mjs
 
 Open that LAN URL on the display and scan its QR with both phones. Choose **Wheel** in MENU. Slide the right GAS pedal up: it stays where you leave it, so your thumb is free to hold BOOST beside it. The left pedal brakes, and dragging the wheel steers. A gamepad steers with the left stick, gives gas with the right trigger and boosts with the bottom face button.
 
-For tilt, follow the [trusted local HTTPS setup](../local-common/README.md#motion-on-iphone). On the wheel itself, tap **TAP FOR TILT**, grant permission, gently move the phone to confirm the first reading, then tap **CENTER** while holding it straight. Turn tilt off in **MENU → Controls** to return to dragging. HTTP and denied motion permission both leave a complete touch-driving route.
+For tilt, follow the [trusted local HTTPS setup](../local-common/README.md#motion-on-iphone). Tilt starts automatically where the browser allows it. On iPhone, tap the wheel and allow motion when you lift your finger. Move the phone gently. Once the wheel responds, hold the phone straight and tap **CENTER**. If you decline or use plain LAN HTTP, drag the wheel to steer. You can switch tilt on or off in **MENU → Controls → Tilt steering**.
 
 ```sh
 node --test examples/wheel-race/test.mjs

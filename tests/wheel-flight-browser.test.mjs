@@ -136,7 +136,7 @@ test("Gas pedal, Returns: it is a pedal again and the buttons lie under the left
 test("a game that changes its buttons lets go of every touch, and only a gas that stays keeps its level", browser, async (t) => {
   await fixture(t, async ({ host, open }) => {
     const { phone, playerId, game } = await open();
-    const DRIVE = { kind: "gamepad", modes: ["wheel"], cockpit: { left: [{ button: "face.west", label: "DRIFT", tone: "blue" }], right: [{ button: "face.south", label: "BOOST", tone: "orange" }] } };
+    const DRIVE = { kind: "gamepad", modes: ["wheel"], cockpit: { left: [{ button: "face.west", label: "DRIFT", look: "tire" }], right: [{ button: "face.south", label: "BOOST", look: "boost" }] } };
     const FULL = { kind: "gamepad", modes: ["wheel"] };
     const show = async (view) => { host.setView(playerId, view); await phone.viewsSettled(); await settle(); };
     // The gas stays: its level is the player's, the button under the thumb is not.

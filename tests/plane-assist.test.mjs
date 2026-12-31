@@ -120,14 +120,14 @@ test('Plane Demo: the phone names keys as it shows them, LCD lines fit, and the 
   for (const source of ['phone', 'gamepad', 'keyboard']) {
     const g = plane.create(pilot(source), 3);
     fly(g, () => input(.4, .2, {}, .5), 2);
-    for (const motion of [{tilt: 'off', receiving: false}, {tilt: 'on', receiving: true}, {tilt: 'denied', receiving: false}]) {
+    for (const motion of [{tilt: 'off', receiving: false}, {tilt: 'needs-permission', receiving: false}, {tilt: 'on', receiving: true}, {tilt: 'denied', receiving: false}]) {
       g.public.vehicle.motion = motion;
       const v = plane.view(g, 'me'), p = g.public.vehicle;
       assert.deepEqual(v.faceLabels, {'face.south': 'FIRE', 'face.east': 'BRAKE', 'face.west': 'STEADY', 'face.north': 'BOOST'});
       assert.ok(v.instruments.lcd.length <= 3 && v.instruments.lcd.every(line => line.length <= 20 && /^[\x20-\x7e]*$/.test(line)), v.instruments.lcd.join('|'));
       assert.match(v.instruments.lcd[0], /KM\/H {2}RINGS \d+/);
       assert.equal(v.instruments.attitude.roll, Math.round(p.roll * 1800 / Math.PI) / 10);
-      if (source === 'phone' && motion.tilt === 'off') assert.match(v.instruments.lcd.join(' '), /TILT OFF.*TAP FOR TILT/);
+      if (source === 'phone' && motion.tilt === 'needs-permission') assert.match(v.instruments.lcd.join(' '), /TILT OFF.*TAP THE DIAL/);
       if (source !== 'phone') assert.doesNotMatch(v.instruments.lcd.join(' '), /TILT/);
       assert.match(v.hint, source === 'keyboard' ? /E sets your speed.*Enter opens the menu/ : source === 'gamepad' ? /R2 sets your speed.*START opens the menu/ : /lever sets your speed.*START opens the menu/);
       // The Flight controller names its three buttons itself, and the lever brakes.

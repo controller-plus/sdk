@@ -30,6 +30,7 @@ test("extracted npm archive contains the installable Python package used by the 
     offset += 512 + Math.ceil(size / 512) * 512;
   }
   const extracted = path.join(temp, "package"), python = path.join(extracted, "integrations/python");
+  assert.deepEqual(await readFile(path.join(extracted, "web/pocket.wasm")), await readFile(path.join(root, "web/pocket.wasm")));
   for (const file of ["pyproject.toml", "README.md", "LICENSE.md", "controller_plus/__init__.py", "controller_plus/host.py", "controller_plus/native.py", "controller_plus/_abi.py", "controller_plus/py.typed"]) {
     assert.deepEqual(await readFile(path.join(python, file)), await readFile(path.join(root, "integrations/python", file)), `packed ${file}`);
   }

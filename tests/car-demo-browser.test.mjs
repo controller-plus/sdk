@@ -37,13 +37,14 @@ test('Car Demo first play: Wheel mode turns tilt on, centres, and GAS alone brin
       phone = await driver.openPhone(app.joinURL, {name: 'Driver', orientation: 'landscape', width: 844, height: 390, mode: 'gamepad'});
       const seat = await phone.ready(), read = () => app.binding.inputs[seat.playerId], p = () => app.game.public.vehicle;
       await waitFor(async () => (await phone.snapshot()).mode === 'wheel');
+      await waitFor(async () => (await phone.snapshot()).view.instruments.lcd.at(-1) === 'MOVE YOUR PHONE');
       const first = (await phone.snapshot()).view;
       // Every phone gets the boost as a line. One with the ring leaves it out of its own display.
-      assert.match(first.instruments.lcd.join(' '), /KM\/H BOOST \[#+-*\] TAP FOR TILT/);
+      assert.match(first.instruments.lcd.join(' '), /KM\/H BOOST \[#+-*\] MOVE YOUR PHONE/);
       assert.deepEqual((await phone.controls()).map(c => c.id).filter(id => /^(face|dpad|shoulder|menu)/.test(id)).sort(), ['face.south', 'face.west', 'menu.start'], 'BOOST, DRIFT and START: no arrows, nothing twice');
       assert.deepEqual(first.faceLabels, {'face.south': 'BOOST', 'face.east': 'BRAKE', 'face.west': 'DRIFT', 'face.north': 'RESET'});
-      await page.evaluate('demo.frame()'); await shot(page, 'car-1-tilt-off-tv'); await shot(phone, 'car-1-tilt-off-phone');
-      await phone.tap('tilt'); await sensors(phone, 0);
+      await page.evaluate('demo.frame()'); await shot(page, 'car-1-waiting-tv'); await shot(phone, 'car-1-waiting-phone');
+      assert.equal((await phone.motion()).tilt, 'on'); await sensors(phone, 0);
       await waitFor(() => p().motion.tilt === 'on' && p().motion.receiving);
       await phone.tap('calibrate'); await sensors(phone, 0);
       await waitFor(() => Math.abs(read()?.axes[0] || 0) < .02);

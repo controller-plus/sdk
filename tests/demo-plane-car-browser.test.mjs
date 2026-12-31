@@ -62,11 +62,12 @@ test('Plane and Car: real browser phones tilt, centre, drive, brake and receive 
         const seat=await phone.ready();phone.playerId=seat.playerId;
         await waitFor(async()=>(await phone.snapshot()).mode===(plane?'flight':'wheel'));
         const p=app.game.public.vehicle;
-        await page.evaluate('demo.frame()');await capture(page,`${gameId}-tilt-off-tv-1280`);
-        const first=await phone.snapshot();assert.match(first.view.instruments.lcd.join(' '),/TILT OFF.*TAP FOR TILT/);
+        await page.evaluate('demo.frame()');await capture(page,`${gameId}-waiting-tv-1280`);
+        await waitFor(async()=>(await phone.snapshot()).view.instruments.lcd.at(-1)==='MOVE YOUR PHONE');
+        const first=await phone.snapshot();assert.equal((await phone.motion()).tilt,'on');
         assert.equal(first.view.faceLabels['face.east'],'BRAKE');
-        if(artifacts)await phone.screenshot(path.join(artifacts,`${gameId}-tilt-off-phone.png`));
-        await phone.tap('tilt');await sensors(phone,0,plane?-60:-90);
+        if(artifacts)await phone.screenshot(path.join(artifacts,`${gameId}-waiting-phone.png`));
+        await sensors(phone,0,plane?-60:-90);
         await waitFor(()=>p.motion.tilt==='on'&&p.motion.receiving);
         await phone.tap('calibrate');await sensors(phone,0,plane?-60:-90);
         await waitFor(()=>Math.abs(read(app,seat.playerId)?.axes[0]||0)<.02);
@@ -112,7 +113,9 @@ test('Plane and Car: real browser phones tilt, centre, drive, brake and receive 
         await button(app,phone,'menu.start',9);assert.equal(p.paused,true);const before=p.z;app.advance(1);assert.equal(p.z,before);await button(app,phone,'menu.start',9);assert.equal(p.paused,false);
 
         // Touch fallback and Gamepad mode remain usable with tilt off.
-        await phone.setSetting('tilt',false);await phone.tap('tilt');await sensors(phone,0,plane?-60:-90);
+        await phone.setSetting('tilt',false);await phone.tap(plane?'stick.left':'wheel');
+        await waitFor(()=>p.motion.tilt==='off');
+        await phone.setSetting('tilt',true);await sensors(phone,0,plane?-60:-90);
         await waitFor(()=>p.motion.tilt==='on'&&p.motion.receiving);
         await phone.setSetting('tilt',false);await phone.stick(.35,plane?.3:0,plane?'stick.left':'wheel');
         await waitFor(()=>read(app,seat.playerId)?.axes[0]>.25);app.advance(.2);await phone.release();

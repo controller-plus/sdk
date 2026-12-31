@@ -122,6 +122,8 @@ Change names, captions and colours whenever the game needs it, such as Jump turn
 
 In **MENU → Controls**, Layout **Auto** follows the game, including compact requests. Full, Classic, Stick and 2 buttons keep the player's chosen layout. Mode remains the player's choice too; a compact request does not switch a wheel or flight controller into gamepad mode.
 
+Before joining, players can press **[PRACTICE](practice.md)** on the scan screen to try the controls without sending input to your game. The red **BACK** key returns to the game list and a second press leaves Practice.
+
 On the first QR or link join, the browser asks for a name before connecting. Play remembers it. Skip remembers “Player”. Change it under **MENU → Help and more → Your name**. A returning seat sees a welcome message after reload or reconnect.
 
 ![Spanish name prompt with Jugar and Omitir on the browser controller](images/name-es.png)
@@ -146,7 +148,7 @@ Optional `instruments` on a gamepad view describes game telemetry. It does not c
 | `shift` | A boolean. Flashes the wheel's shift lights. |
 | `stall` | A boolean. Blinks the flight stall lamp. |
 | `lcd` | Up to three strings. Each allows at most 20 printable ASCII characters (space through `~`). Replaces the wheel/flight input bars or the gamepad status lines. Beside [big buttons](#big-buttons-beside-the-pedals), one or two lines are drawn larger than three. |
-| `charge` | How full the ring round a [big button](#big-buttons-beside-the-pedals) is, from 0 to 1: `{ 'face.south': 0.65 }`. The `boost` look has that ring. |
+| `charge` | The [boost gauge](#big-buttons-beside-the-pedals) reads from 0 to 1. For example, `{ 'face.south': 0.65 }` fills 65% of the line. |
 | `attitude` | `{ roll, pitch }` in degrees. Roll is −180 to 180; pitch is −90 to 90. Positive roll banks right; positive pitch raises the nose. Drives the flight horizon. Both numbers must be finite. |
 
 
@@ -163,9 +165,9 @@ An absent or null `lcd` restores the normal display. An absent or null `attitude
 
 ### Big buttons beside the pedals
 
-![The wheel in Bumper Circuit: the brake with a large DRIFT button beside it on the left, a large BOOST button beside the gas on the right](images/wheel-controls.webp)
+![The wheel in Bumper Circuit: the brake with a black DRIFT key beside it on the left and a red charge line around BOOST on the right](images/wheel-controls.webp)
 
-*Bumper Circuit on a phone. The blue lights around BOOST show how much is stored.*
+*Bumper Circuit on a phone. The line around BOOST shows the charge. The white mark shows how much you need.*
 
 Most driving and flying games need one or two buttons besides the pedals. Name them in `cockpit`, and the player gets those, each as wide as two thumbs, in place of the arrows, the four round buttons, SELECT, L and R:
 
@@ -189,8 +191,12 @@ Your game reads them like any other button: DRIFT is button 2 and BOOST is butto
 | --- | --- |
 | `button` | `face.south`, `face.east`, `face.west`, `face.north`, `shoulder.left`, `shoulder.right` or `menu.select` |
 | `label` | The word on the button, up to 10 characters |
-| `look` | `'boost'`: a turbine with a ring of lights. `'tire'`: a racing tire that spins while it is held. `'fire'`: a red button in a striped ring. `'plain'`: a button in the player's own colors, also when you leave `look` out |
-| `needs` | For a `charge` ring: how full it has to be, from 0 to 1, before the button does something. Below that the ring is grey. Your game still gets every press, so check the level there as well |
+| `look` | In the browser, `'plain'` (the default) and `'tire'` have black caps. `'fire'` has a red cap. `'boost'` has a charge gauge around a black cap. |
+| `needs` | Minimum charge to start a boost, from 0 to 1. Your game gets every press and must check the charge. |
+
+Each big button and START has a concave cap in a knurled steel ring. The regular Flight controller uses the same red cap for FIRE. Labels shrink and then narrow to fit. With reduced motion, caps and gauges change immediately.
+
+The charge line is gray below the mark and red when ready. Hold BOOST and the inner ring lights as soon as there is enough charge. It stays lit below the mark until you let go or the charge runs out. Without a `charge` reading, BOOST is always ready.
 
 For two buttons on one side, give a list: `right: [{ button: 'face.south', label: 'FIRE', look: 'fire' }, { button: 'face.west', label: 'STEADY' }]`. The first one is the main one.
 
@@ -319,7 +325,7 @@ host.on('status', ({ playerId, motion }) => {
   const next = motion.tilt === 'on'
     ? (motion.receiving ? 'Tilt ready' : 'Move the phone, or drag to steer')
     : ({ off: 'Drag to steer, or turn on tilt in MENU',
-        'needs-permission': 'Tap TAP FOR TILT and allow motion, or drag',
+        'needs-permission': 'Tap the wheel and allow motion, or drag to steer',
         denied: 'Allow motion in browser settings, or drag',
         unavailable: 'Drag to steer' })[motion.tilt];
   showSteeringHint(playerId, next); // your per-player game UI
@@ -328,7 +334,9 @@ host.on('status', ({ playerId, motion }) => {
 
 `on` means enabled; `receiving` means samples are arriving now. They answer different questions. Before a report arrives, show an unknown state rather than assuming tilt is off. Clear cached guidance on leave/resume and keep touch steering available. The latest report is `host.players.get(id).motion`; RelayRoom emits the same motion fields. See [motion negotiation](protocol.md#motion-state-and-view-results).
 
-In a browser, a player allows motion once. When your game then changes the controller in their hands, for example from a Remote to a wheel, tilt stays on. The wheel stays straight until the phone is held about level. The flight stick also waits until the phone rests in a flying hold, and that hold becomes level. A player who turned tilt off keeps it off.
+In the browser, Wheel and Flight start with tilt enabled if the device supports it without a prompt. For `needs-permission`, tell players to tap the wheel or tap the dial. The first touch anywhere on that controller still works and asks for permission when the player lifts their finger. After a refusal the player can drag and the page won't ask again automatically. **MENU → Controls → Tilt steering** lets them retry or turn tilt off.
+
+If a player has already allowed motion and your game changes their controller, for example from Remote to Wheel, tilt stays on. The wheel stays straight until the phone is held about level. The flight stick also waits until the phone rests in a flying hold, and that hold becomes level. A player who turned tilt off keeps it off.
 
 ## Errors and reconnects
 

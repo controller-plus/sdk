@@ -61,13 +61,15 @@ test('on the small pages the key that goes on is green and every other key is da
     const visible = () => phone.evaluate("[...document.querySelectorAll('.console-key')].filter(e=>e.checkVisibility()&&!e.classList.contains('scan-key')).map(e=>'#'+e.id)");
     // Enter code: JOIN is pale until six characters are in.
     if (!await phone.evaluate("!document.getElementById('entry').hidden")) await click('scan-button');
+    // PRACTICE is the one orange key: it is for a player without a computer, and must not look like the way on.
+    assert.deepEqual((await cap(phone, '#entry-practice')).caps, ['#ffb869', '#e9893a', '#be642c']);
     await click('enter-code-key');
     let join = await cap(phone, '#code-join');
     assert.ok(join.caps.every(green), join.caps.join()); assert.equal(join.opacity, .45);
     await phone.evaluate("(()=>{const i=document.getElementById('code-input');i.value='ABC234';i.dispatchEvent(new Event('input',{bubbles:true}));return true})()"); await settle(phone);
     join = await cap(phone, '#code-join');
     assert.ok(join.caps.every(green)); assert.equal(join.opacity, 1); assert.equal(join.ink, '#ffffff');
-    const others = async (...going) => { const ids = await visible(); assert.ok(ids.length > going.length); for (const id of ids) if (!going.includes(id)) { const key = await cap(phone, id); assert.ok(key.caps.every(dark), `${id}: ${key.caps}`); } return ids; };
+    const others = async (...going) => { const ids = await visible(); assert.ok(ids.length > going.length); for (const id of ids) if (!going.includes(id) && id !== '#entry-practice') { const key = await cap(phone, id); assert.ok(key.caps.every(dark), `${id}: ${key.caps}`); } return ids; };
     assert.ok((await others('#code-join')).includes('#code-back'));
     await click('code-back');
     // Help: nothing to go on to, so no key is coloured.

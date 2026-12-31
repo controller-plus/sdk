@@ -118,6 +118,8 @@ test('before a game the menu starts with Scan QR code and Enter code, and its ME
     await settle(p);
     const rows = await p.evaluate("[...document.querySelectorAll('#console-pad .menu-spoken button')].map(b=>b.textContent)");
     assert.deepEqual(rows.slice(0, 2), ['1. Scan QR code, Open', '2. Enter code, Open']);
+    assert.match(rows[2], /^3\. Mode, /);
+    assert.ok(!rows.some(r => /Practice|Play computer games/.test(r)));
     assert.equal(rows.filter(r => /Scan QR code/.test(r)).length, 1, 'one way to scan in the list');
     const back = "document.querySelector('#console-pad .pad-control[data-control=\"options\"]')";
     assert.equal(await p.evaluate(back + ".getAttribute('aria-label')"), 'Back');
@@ -198,5 +200,57 @@ test('controller.plus itself also says where a code is, and a short screen keeps
       }
       await p.close();
     }
+  });
+});
+
+test('the cartridge reaches the top of the glass and slides into the slot on press', {timeout: 30000}, async t => {
+  if (!await findChrome()) return t.skip('Install Chrome or set CHROME_PATH.');
+  const server = await assets(t);
+  await withControllerTest({}, async driver => {
+    const p = await driver.openPhone(`http://127.0.0.1:${server.address().port}/join`, {width: 667, height: 331, orientation: 'landscape', name: 'Ada'});
+    await waitFor(() => p.evaluate("typeof controllerPlusTest==='object'"));
+    await p.evaluate("document.getElementById('entry-remote').click()");
+    await p.setSetting('mode', 'gamepad');
+    await settle(p);
+    const { rect: [, top, , height] } = await p.control('practice');
+    assert.ok(top === 0 && height >= 40);
+    assert.ok(await p.evaluate("!!document.elementFromPoint(innerWidth/2, 1).closest('.practice-key')"));
+    const position = () => p.evaluate("(()=>{const c=document.querySelector('.cartridge');return c.getBoundingClientRect().top / parseFloat(getComputedStyle(c).scale)})()");
+    const before = await position();
+    await p.press('practice');
+    await waitFor(async () => Math.abs(await position() - before - 5) < .1);
+    await p.release('practice');
+    await waitFor(async () => (await p.snapshot()).practice?.phase === 0);
+    await p.tap('menu.select');
+    await waitFor(async () => (await p.controls()).some(c => c.id === 'practice'));
+  });
+});
+
+test('Practice loads on demand and a join link takes over a running round', {timeout: 30000}, async t => {
+  if (!await findChrome()) return t.skip('Install Chrome or set CHROME_PATH.');
+  const server = await assets(t), origin = `http://127.0.0.1:${server.address().port}`;
+  const host = new ControllerHost({server, origin, game: {id: 'laps', name: 'Laps', controls: {}}});
+  t.after(() => host.close());
+  let requests = 0;
+  server.on('request', req => { if (req.url === '/sdk/web/pocket.wasm') requests++; });
+  await withControllerTest({}, async driver => {
+    const p = await driver.openPhone(origin + '/join', {width: 844, height: 390, orientation: 'landscape', name: 'Ada'});
+    await waitFor(() => p.evaluate("typeof controllerPlusTest==='object'"));
+    assert.equal(requests, 0);
+    await p.evaluate("document.getElementById('entry-practice').click()");
+    const phase = n => waitFor(async () => (await p.snapshot()).practice?.phase === n);
+    await phase(0);
+    assert.equal(requests, 1);
+    assert.equal((await p.control('menu.select')).label, 'Back');
+    await p.tap('menu.start'); await phase(1);
+    await settle(p);
+    await p.tap('menu.start'); await phase(3);
+    await p.tap('menu.select'); await phase(0);
+    await p.tap('menu.start'); await phase(1);
+    await p.evaluate(`location.hash=${JSON.stringify(new URL(host.credentials().joinURL).hash)}`);
+    await p.ready();
+    assert.equal((await p.snapshot()).practice, null);
+    assert.ok(await p.evaluate("!document.querySelector('.practice-glass') && !controllerPlusTest.menuRows().some(r=>r.title==='Practice')"));
+    assert.deepEqual(p.errors(), []);
   });
 });

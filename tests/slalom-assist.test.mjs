@@ -112,7 +112,9 @@ test('Sky Slalom: keys read as the phone shows them; LCD lines fit; tilt help is
   }
   g.public.phase = 'play'; g.public.countdown = 0;
   slalom.event(g, 'me', 'motion-state', {tilt: 'off', receiving: false});
-  assert.equal(slalom.view(g, 'me', {mode: 'flight'}).instruments.lcd[2], 'TAP FOR TILT');
+  assert.equal(slalom.view(g, 'me', {mode: 'flight'}).instruments.lcd[2], 'DRAG THE DIAL');
+  slalom.event(g, 'me', 'motion-state', {tilt: 'needs-permission', receiving: false});
+  assert.equal(slalom.view(g, 'me', {mode: 'flight'}).instruments.lcd[2], 'TAP THE DIAL');
   assert.equal(slalom.event(g, 'cpu0', 'motion-state', {tilt: 'on'}), false, 'CPU pilots take no phone events');
 });
 

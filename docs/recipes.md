@@ -66,7 +66,7 @@ Eight networked SDK players do not imply eight XInput devices: this recipe reads
 
 ## Racing with the wheel
 
-![The wheel in Bumper Circuit: the brake with a large DRIFT button beside it on the left, a large BOOST button beside the gas on the right](images/wheel-controls.webp)
+![The wheel in Bumper Circuit: the brake with a black DRIFT key beside it on the left and a red charge line around BOOST on the right](images/wheel-controls.webp)
 
 Bumper Circuit puts two big buttons beside the pedals with [`cockpit`](input-api.md#big-buttons-beside-the-pedals). The example below does the same with a horn.
 
@@ -102,17 +102,17 @@ export function instruments(playerId, { rpm, shift, lap, laps, position, racers,
 }
 ```
 
-For tilt, use [trusted local HTTPS](../examples/local-common/README.md#motion-on-iphone), even on a LAN. Plain LAN HTTP supports pairing and touch, but browser motion needs a secure page and permission. The browser selects Wheel from this new title/mode list. For tilt, tap **TAP FOR TILT**, allow motion and move the phone gently. After the first response, tap **CENTER** in their playing position. If tilt is unavailable, turn it off in **MENU → Controls** and drag the wheel.
+The browser selects Wheel for this game. Touch works over LAN HTTP. For tilt, use [trusted local HTTPS](../examples/local-common/README.md#motion-on-iphone). Tilt starts automatically where the browser allows it. On iPhone, tap the wheel and allow motion when you lift your finger. Once the wheel responds, hold the phone straight and tap **CENTER**. Drag the wheel if tilt is unavailable or switched off.
 
 RPM is normalized from 0 to 1; shift is a boolean prompt. The patch keeps the view's hint, modes, labels and layout. Updates coalesce at 20 Hz. Each LCD line must be printable ASCII and at most 20 characters. Send `{ lcd: null }` to restore the input bars. Keep a shift indicator on the game screen too, for other modes and older clients. For a local host with a shared race screen and phone tests, use [Wheel race](../examples/wheel-race/README.md).
 
 ## Flight with instruments
 
-![The flight controls in Sky Slalom: the throttle with a large BOOST button beside it, a horizon in the middle, and FIRE and STEADY under the right thumb](images/flight-controls.webp)
+![The flight controls in Sky Slalom: the throttle beside BOOST, a horizon in the middle, and a red FIRE key and black STEADY key under the right thumb](images/flight-controls.webp)
 
 Read roll and pitch from the left axes. Right-stick-up or right trigger provides throttle. The left trigger brakes: on a phone that is the throttle lever pulled below zero. This example uses the Sky Slalom convention, with south firing and east braking. It clears controls during connection loss and exports telemetry sending separately from input.
 
-The example selects Flight on a new title/mode list. Players can choose Gamepad in MENU. Touch works over LAN HTTP. For tilt, use [trusted HTTPS](../examples/local-common/README.md#motion-on-iphone), tap **TAP FOR TILT**, allow motion and wait for the first response before tapping **LEVEL** in your comfortable hold. Turn tilt off in **MENU → Controls** for drag control. The [local Flight starter](../examples/flight/README.md) includes the complete server and phone test.
+The browser selects Flight for this game. Players can choose Gamepad in **MENU**. Touch works over LAN HTTP. For tilt, use [trusted HTTPS](../examples/local-common/README.md#motion-on-iphone). Tilt starts automatically where the browser allows it. On iPhone, tap the dial and allow motion when you lift your finger. Once it responds, hold the phone comfortably and tap **LEVEL**. Switch off **MENU → Controls → Tilt steering** to drag the dial. The [local Flight starter](../examples/flight/README.md) includes the complete server and phone test.
 
 <!-- example: flight -->
 ```js

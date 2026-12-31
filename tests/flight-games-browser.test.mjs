@@ -39,16 +39,17 @@ test('Plane Demo first play: tilt help, a ring in the first seconds, and tilt th
       await waitFor(async () => (await phone.snapshot()).mode === 'flight');
       const settle = () => page.evaluate('(async()=>{let s;for(let i=0;i<300;i++){s=await demo.frame();if(!s?.pending)break;}return s;})()');
       await settle();
-      // Tilt off: one plain line on the TV, and the phone's LCD says what to tap.
+      // Chrome needs no permission. Tilt is on before the first reading.
+      await waitFor(async () => (await phone.snapshot()).view.instruments.lcd.at(-1) === 'MOVE YOUR PHONE');
+      assert.equal((await phone.motion()).tilt, 'on');
       let text = await words(page);
-      assert.match(text, /Tap TAP FOR TILT on your phone, or drag the dial\./);
-      assert.match(text, /TILT OFF/);
+      assert.match(text, /TILT ON/);
+      assert.match(text, /Move your phone a little/);
       const first = await phone.snapshot();
-      assert.match(first.view.instruments.lcd.join(' '), /TILT OFF.*TAP FOR TILT/);
       assert.deepEqual(first.view.faceLabels, {'face.south': 'FIRE', 'face.east': 'BRAKE', 'face.west': 'STEADY', 'face.north': 'BOOST'});
-      await shot(page, 'plane-01-tilt-off-tv-1920x1080'); if (out) await phone.screenshot(path.join(out, 'plane-01-tilt-off-phone-844x390.png'));
+      await shot(page, 'plane-01-waiting-tv-1920x1080'); if (out) await phone.screenshot(path.join(out, 'plane-01-waiting-phone-844x390.png'));
       // Tilt on and levelled: the TV says so and teaches the first thing.
-      await phone.tap('tilt'); await sensors(phone, 0, -60);
+      await sensors(phone, 0, -60);
       await waitFor(() => p().motion.tilt === 'on' && p().motion.receiving);
       await phone.tap('calibrate'); await sensors(phone, 0, -60);
       await waitFor(() => Math.abs(app.binding.inputs[id]?.axes[0] || 0) < .02);
@@ -102,6 +103,8 @@ test('Sky Slalom first play: countdown, worded keys, tilt help, and a ring throu
     await withControllerTest({timeoutMs: 30000}, async driver => {
       const phone = await driver.openPhone(fx.host.credentials().joinURL, {name: 'Pilot', orientation: 'landscape', width: 844, height: 390});
       const seat = await phone.ready(), id = seat.playerId;
+      // Like Safari: it does not know the sensors' names, so the first touch has to ask.
+      await phone.evaluate("(()=>{for(const api of [DeviceMotionEvent,DeviceOrientationEvent])api.requestPermission=async()=>'granted';navigator.permissions.query=async()=>{throw new TypeError('Unknown name');};return true;})()");
       fx.start('sky-slalom', [{id, name: 'Pilot', source: 'phone'}, {id: 'cpu1', name: 'Nova', bot: true}, {id: 'cpu2', name: 'Jet', bot: true}], {[id]: 'flight'}, 7);
       // The TV page draws a frame as it opens, so it opens once the race exists.
       const tv = await driver.openPage(fx.origin + '/tv', {width: 1920, height: 1080});
@@ -118,10 +121,10 @@ test('Sky Slalom first play: countdown, worded keys, tilt help, and a ring throu
       fx.advance(3.05);
       assert.equal(s().phase, 'play');
       // Tilt off at the start of the race: the TV says plainly what to tap.
-      await waitFor(() => me().motion?.tilt && me().motion.tilt !== 'on');
-      text = await words(tv); assert.match(text, /GO!/); assert.match(text, /Tap TAP FOR TILT on your phone/);
+      await waitFor(() => me().motion?.tilt === 'needs-permission');
+      text = await words(tv); assert.match(text, /GO!/); assert.match(text, /Tap the dial to allow tilt/);
       await shot(tv, 'slalom-02-go-tilt-off-tv-1920x1080');
-      await phone.tap('tilt'); await sensors(phone, 0, -60);
+      await phone.tap('stick.left'); await sensors(phone, 0, -60);
       await waitFor(() => me().motion?.tilt === 'on' && me().motion.receiving);
       await phone.tap('calibrate'); await sensors(phone, 0, -60);
       // Steer with the phone toward the first ring: a rough aim is enough.

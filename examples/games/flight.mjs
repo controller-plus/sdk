@@ -299,7 +299,9 @@ const clock=(t)=>{const m=Math.floor(t/60),s=t-m*60;return `${m}:${s<10?'0':''}$
 export function view(g,id,options={}){
  const s=g.public,p=s.pilots.find(p=>p.id===id),alt=Math.round(p?.y||0),speed=Math.round((p?.speed||0)*1.8);
  const mode=p?.mode||options.mode||'flight';
- const tilt=mode==='flight'&&p?.motion&&!(p.motion.tilt==='on'&&p.motion.receiving)?(p.motion.tilt==='denied'?'ALLOW MOTION':p.motion.tilt==='on'?'MOVE YOUR PHONE':p.motion.tilt==='unavailable'?'DRAG TO FLY':'TAP FOR TILT'):null;
+ const motion=mode==='flight' && p?.motion;
+ const tilt=motion && ({'needs-permission':'TAP THE DIAL',off:'DRAG THE DIAL',denied:'ALLOW MOTION',
+  unavailable:'DRAG TO FLY',on:motion.receiving?null:'MOVE YOUR PHONE'})[motion.tilt];
  const fork=s.gates[p?.next??0]?.dare&&Math.hypot(s.gates[p.next].x-p.x,s.gates[p.next].z-p.z)<500;
  // A coming fork outranks the routine THROUGH! of the ring before it (at speed it would last the
  // whole approach); misses, drones and bumps still show first.

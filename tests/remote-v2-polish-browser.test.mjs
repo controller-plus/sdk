@@ -128,7 +128,8 @@ test('shared CENTER poses, 500ms hold, raw history, motion retry and permission 
       await local.tap('remote.view');await settle(local);
     }
     await local.evaluate("(()=>{DeviceOrientationEvent.requestPermission=()=>Promise.resolve('granted');DeviceMotionEvent.requestPermission=()=>Promise.resolve('granted');return true;})()");
-    await local.tap('remote.motion');await settle(local);await sample(local);await sample(local,{alpha:90,beta:90,gamma:0});
+    assert.ok(await local.evaluate("controllerPlusTest.controls().some(c=>c.id==='practice')"));
+    await local.setSetting('tilt',true);await settle(local);await sample(local);await sample(local,{alpha:90,beta:90,gamma:0});
     await local.tap('calibrate');await settle(local);near(await drawing(local),[Math.SQRT1_2,0,0,Math.SQRT1_2]);
     await shot(local,'unpaired-center');assert.deepEqual(local.errors(),[]);
   });

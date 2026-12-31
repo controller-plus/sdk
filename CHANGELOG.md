@@ -2,6 +2,16 @@
 
 Every release of the Controller+ SDK, newest first. From 0.9.1 on, each entry lists the SDK's own changes first and marks any **breaking** change; demo games (`examples/games`) and the docs follow apart. Earlier entries group their changes by area.
 
+## 0.45.0 (31 December 2026)
+
+**[Practice](docs/practice.md)** · Press PRACTICE on the scan screen to try small pixel games before joining. On the gamepad, tap the orange cartridge between L and R. The gamepad, wheel, flight stick and Remote each have their own games. The buttons shown in the games match your controller. The red BACK key has a return arrow and DISCONNECT has a power symbol. Joining ends Practice immediately. Set `practice: false` on the controller page or in `serveControllerAssets` to leave it out.
+
+**Wheel and Flight** · The browser controller's [big buttons](docs/input-api.md#big-buttons-beside-the-pedals) and START now have knurled steel rings and concave black caps. FIRE has a red cap, including on the regular flight stick. The line around BOOST turns from gray to red when you have enough charge. The caps and charge line respond instantly with reduced motion.
+
+**Tilt steering** · On supported phones, Wheel and Flight start with tilt on. If the browser needs permission, it asks when you lift your finger after the first touch. That touch still works. If you decline, drag to steer or fly. You can change **MENU → Controls → Tilt steering** at any time.
+
+**Demos and tests** · The driving and flying demos tell players when to tap the wheel or dial. Browser tests can tap `wheel` or `stick.left` for permission. The separate `tilt` touch target is gone from Wheel and Flight. `setSetting('tilt', true)` still uses the menu.
+
 ## 0.44.4 (30 December 2026)
 
 **A menu on the phone** · While your game's [`menu`](docs/input-api.md#a-menu-on-the-phone) is open, everything the player was holding counts as let go. A button that is still down presses again only after the player lets it go. The keyboard and a paired gamepad work the list too. A row counts when the finger lifts on the row it went down on. Screen readers read a row's help.

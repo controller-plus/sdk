@@ -492,9 +492,10 @@ export function planeStatus(p) {
   const tilt = p.motion?.tilt;
   if (tilt === 'on' && p.motion.receiving) return {state: 'tilt', tv: 'Tilt is on.', lcd: ['TILT ON', '']};
   if (tilt === 'on') return {state: 'waiting', tv: 'Tilt is on. Move your phone a little.', lcd: ['NO MOTION READINGS', 'MOVE YOUR PHONE']};
-  if (tilt === 'denied') return {state: 'denied', tv: 'Allow motion in the browser settings, then tap TAP FOR TILT. Or drag the dial.', lcd: ['ALLOW MOTION', 'THEN TAP FOR TILT']};
+  if (tilt === 'denied') return {state: 'denied', tv: 'Allow motion in your browser and turn on tilt in MENU, or drag the dial.', lcd: ['ALLOW MOTION', 'TURN ON TILT IN MENU']};
   if (tilt === 'unavailable') return {state: 'drag', tv: 'Drag the dial on your phone to fly.', lcd: ['DRAG TO FLY', 'TILT NEEDS SENSORS']};
-  return {state: 'off', tv: 'Tap TAP FOR TILT on your phone, or drag the dial.', lcd: ['TILT OFF', 'TAP FOR TILT']};
+  if (tilt === 'needs-permission') return {state: 'off', tv: 'Tap the dial to allow tilt, or drag it to fly.', lcd: ['TILT OFF', 'TAP THE DIAL']};
+  return {state: 'off', tv: 'Drag the dial to fly, or turn on tilt in MENU.', lcd: ['TILT OFF', 'DRAG THE DIAL']};
 }
 export function view(g, id) {
   const p = g.public.vehicle, status = planeStatus(p), mode = demoMode(p, 'plane');

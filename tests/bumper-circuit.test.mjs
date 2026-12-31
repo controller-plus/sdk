@@ -114,7 +114,9 @@ test('Bumper Circuit: the phone LCD names its own keys and says how to turn tilt
     const message = () => racer.view(g, 'me').instruments.lcd.at(-1);
     assert.match(message(), /HOLD GAS AT GREEN/);
     host.emit('status', {playerId: 'me', motion: {tilt: 'off', receiving: false}});
-    assert.equal(message(), 'TAP FOR TILT');
+    assert.equal(message(), 'DRAG THE WHEEL');
+    host.emit('status', {playerId: 'me', motion: {tilt: 'needs-permission', receiving: false}});
+    assert.equal(message(), 'TAP THE WHEEL');
     assert.equal(binding.setMode('me', 'gamepad'), true);
     assert.match(message(), /HOLD R2 AT GREEN/);
     const pad = racer.view(g, 'me');

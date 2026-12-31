@@ -1,6 +1,6 @@
 {
   "name": "@controller-plus/sdk",
-  "version": "0.44.4",
+  "version": "0.45.0",
   "private": true,
   "type": "module",
   "description": "Controller+ SDK: phone and physical input, QR pairing, private views, sound and rumble.",
@@ -176,6 +176,7 @@
     "!**/*.c3addon",
     "!**/*.yymps",
     "!**/*.wasm",
+    "web/pocket.wasm",
     "!**/*.class",
     "!**/node_modules/**",
     "!**/.env",

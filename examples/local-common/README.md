@@ -34,7 +34,11 @@ node examples/wheel-race/server.mjs
 
 Replace the paths and hostname. Keep keys outside the checkout. The server serves HTTPS and WSS on the same port. Trust is required on the phone and any native engine client; these examples do not disable certificate verification. The Godot and C starters use gamepad controls, so their normal HTTP setup needs no sensor permission.
 
-For Wheel or Flight, first choose that mode in **MENU**. The game's `modes` field suggests a mode; it does not replace the player's choice. Tap **TAP FOR TILT on the wheel or flight instrument**, allow motion access, then move the phone gently and check that the control responds. Wait for this first reading before tapping **CENTER** (Wheel) or **LEVEL** (Flight) in your comfortable hold. If permission is denied or no reading arrives, turn tilt off in **MENU → Controls** and drag the wheel or stick. Flight's throttle lever remains touch controlled. LEVEL also recenters the touch flight stick.
+The browser selects the first supported mode in a new game's `modes` list. You can switch modes in **MENU**.
+
+Wheel and Flight start with tilt on when the browser allows it. On iPhone, tap the wheel or tap the dial and allow motion when you lift your finger. Your first touch anywhere on those controls can bring up the prompt, even a press on a pedal or button. The control still works.
+
+Move the phone gently. Once it responds, hold it comfortably and tap **CENTER** (Wheel) or **LEVEL** (Flight). If you decline or no readings arrive, drag the wheel or dial. The browser won't ask again automatically on this page. Use **MENU → Controls → Tilt steering** to retry or switch tilt off. The throttle lever always works by touch. **LEVEL** also recenters the touch flight stick.
 
 ## Seats, output and shutdown
 

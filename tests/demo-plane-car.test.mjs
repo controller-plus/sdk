@@ -22,8 +22,9 @@ for(const id of ['plane-demo','car-demo']) {
       g.public.vehicle.motion=motion;const v=m.view(g,'me');validateInstruments(v.instruments);
       assert.deepEqual(v.modes,m.definition.modes);assert.ok(v.instruments.lcd.length<=3);assert.match(v.hint,/START opens the menu/);
       assert.match(v.instruments.lcd[0],/KM\/H/);
-      if(motion.tilt==='off')assert.match(v.instruments.lcd.join(' '),/TAP FOR TILT/);
-      if(motion.tilt==='on'&&motion.receiving)assert.doesNotMatch(v.instruments.lcd.join(' '),/TILT OFF|TAP FOR TILT|MOVE YOUR PHONE/);
+      if(motion.tilt==='needs-permission')assert.equal(v.instruments.lcd.at(-1),id==='plane-demo'?'TAP THE DIAL':'TAP THE WHEEL');
+      if(motion.tilt==='off')assert.equal(v.instruments.lcd.at(-1),id==='plane-demo'?'DRAG THE DIAL':'DRAG THE WHEEL');
+      if(motion.tilt==='on'&&motion.receiving)assert.doesNotMatch(v.instruments.lcd.join(' '),/TILT OFF|TAP THE (DIAL|WHEEL)|MOVE YOUR PHONE/);
     }
     assert.throws(()=>createGame(id,[...players,{id:'two',name:'Two'}],1));
   });

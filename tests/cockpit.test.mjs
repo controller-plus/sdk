@@ -7,9 +7,9 @@ import {privateView, mergeInstruments} from '../src/instruments.mjs';
 import {validateInstruments} from '../src/protocol.mjs';
 import {NEUTRAL} from '../src/controls.mjs';
 import {surfaceLayout, dashTargets, endTargets, traceDash, tracePod} from '../web/surface-layout.mjs';
-import {spinSpeed, burns, dashLines} from '../web/cockpit-paint.mjs';
+import {advanceKey, burns, dashLines, paintBigKey} from '../web/cockpit-paint.mjs';
 import {menuHands} from '../web/console-menu.mjs';
-import {capInk} from '../web/wheel-flight-paint.mjs';
+import {mountedKeys, updateKeys} from '../web/wheel-flight-paint.mjs';
 import {GAMES} from '../examples/games/index.mjs';
 import {openMenu, closeMenu, stepMenu, tapMenu, afterMenu, menuFields, menuLines, menuFoot, menuOnPhone} from '../examples/games/pause-menu.mjs';
 import {samplePath, inside, circlePoints, rectPoints, boundedScreens, boundedInsets} from './layout-geometry.mjs';
@@ -82,14 +82,51 @@ test('on a phone one button beside a pedal is about three times the width of a s
   }
 });
 
-test('DRIFT spins while held; BOOST spins only with something to burn; both run out and stop', () => {
-  let drift = 0, boost = 0;
-  for (let t = 0; t < .5; t += 1 / 60) {drift = spinSpeed(DRIFT, drift, {down: true}, 1 / 60); boost = spinSpeed(BOOST, boost, {down: true, charge: .4}, 1 / 60);}
-  assert.equal(drift, 900); assert.equal(boost, 1080);
-  assert.equal(spinSpeed(BOOST, 0, {down: true, charge: 0}, 1 / 60), 0, 'an empty boost does not start');
-  let left = 0; for (; left < 3 && boost; left += 1 / 60) boost = spinSpeed(BOOST, boost, {down: false, charge: .4}, 1 / 60);
-  assert.ok(left > .5 && left < 2, `it runs out in ${left.toFixed(1)} s`);
-  assert.equal(spinSpeed(FIRE, 0, {down: true}, 1), 0);
+test('the same cap takes 60 ms down and 120 ms up, even when a press reverses', () => {
+  for (const key of [DRIFT, BOOST, FIRE, STEADY, {look: 'start'}]) {
+    const state = {};
+    const step = (down, ms, reduced = false) => advanceKey(state, key, down, null, ms, reduced);
+    step(true, 30); assert.equal(state.depth, .5);
+    step(true, 30); assert.equal(state.depth, 1);
+    assert.equal(step(true, 16), false, 'held caps rest');
+    step(false, 60); assert.equal(state.depth, .5);
+    step(true, 15); assert.equal(state.depth, .75);
+    step(false, 90); assert.equal(state.depth, 0);
+    step(true, 0, true); assert.equal(state.depth, 1);
+    step(false, 0, true); assert.equal(state.depth, 0);
+  }
+});
+
+test('the BOOST line follows charge over 90 ms, settles and never delays ignition or empty', () => {
+  const state = {};
+  const step = (charge, ms, reduced = false) => advanceKey(state, BOOST, true, charge, ms, reduced);
+  step(0, 16);
+  step(1, 45);
+  assert.ok(state.level > 0 && state.level < .5);
+  assert.equal(state.burning, true);
+  step(1, 45);
+  assert.ok(Math.abs(state.level - (1 - Math.exp(-1))) < 1e-6);
+  step(0, 16);
+  assert.ok(state.level > 0);
+  assert.equal(state.burning, false);
+  for (let i = 0; i < 45; ++i) step(0, 16);
+  assert.equal(state.level, 0);
+  assert.equal(step(0, 16), false);
+  step(.6, 1, true);
+  assert.equal(state.level, .6);
+});
+
+test('regular Flight FIRE and the cockpit START use the same moving caps', () => {
+  const s = {fire: true, start: true, keys: new Set()}, status = {instruments: {}};
+  const flight = surfaceLayout(844, 390, {}, 'flight');
+  const [fire] = updateKeys(mountedKeys(flight), s, status, {'face.south': 'SIGNAL'}, 30, false);
+  assert.deepEqual([fire.look, fire.label, fire.r, fire.state.depth], ['fire', 'SIGNAL', flight.fire.r + 16, .5]);
+  const wheel = surfaceLayout(844, 390, {}, 'wheel', {cockpit: usableCockpit({left: DRIFT})});
+  const keys = updateKeys(mountedKeys(wheel), s, status, {}, 30, false);
+  const start = keys.at(-1);
+  assert.deepEqual([start.label, start.r, start.state.depth], ['START', wheel.start.w / 2 + 4, .5]);
+  updateKeys(keys, s, {...status, hostMissing: true}, {}, 30, false);
+  assert.equal(start.label, 'DISCONNECT');
 });
 
 test('BOOST burns from the press on once it is ready, and then until it is let go or empty', () => {
@@ -98,14 +135,30 @@ test('BOOST burns from the press on once it is ready, and then until it is let g
   assert.deepEqual([step(true, .29), step(true, .3), step(true, .1), step(true, 0), step(true, .1)], [false, true, true, false, false], 'held: waits for the mark, burns down to nothing, waits again');
   assert.deepEqual([step(false, 1), step(true, .9), step(false, .8), step(true, .2)], [false, true, false, false], 'let go below the mark: it takes the mark again');
   assert.equal(burns({look: 'boost'}, false, {down: true}), true, 'without a charge it burns while held'); assert.equal(burns({look: 'tire'}, true, {down: true, charge: 1}), false);
-  assert.equal(spinSpeed(boost, 0, {down: true, charge: .2}, 1 / 60), 0, 'held too early it does not turn'); assert.ok(spinSpeed(boost, 0, {down: true, charge: .2, burning: true}, 1 / 60) > 0);
+});
+
+test('BOOST remembers release or empty even between frames, without moving the charge line early', () => {
+  const keys = mountedKeys(surfaceLayout(844, 390, {}, 'wheel', {cockpit: usableCockpit({right: BOOST})}));
+  const change = (down, level) => {
+    const s = {keys: new Set(down ? [BOOST.button] : [])};
+    updateKeys(keys, s, {instruments: {charge: {[BOOST.button]: level}}}, {}, 0, false);
+    return keys[0].state.burning;
+  };
+  assert.equal(change(true, 1), true);
+  assert.equal(change(true, .05), true);
+  change(true, 0);
+  assert.equal(change(true, .05), false);
+  assert.equal(change(true, .1), true);
+  change(false, .05);
+  assert.equal(change(true, .05), false);
+  assert.equal(keys[0].state.level, 1);
 });
 
 test('the wide display leaves out only the meter that a ring beside it shows', () => {
   const big = [{button: 'face.south', label: 'Boost', look: 'boost'}, {button: 'face.west', label: 'DRIFT', look: 'tire'}], lines = ['128 KM/H', 'BOOST [####------]', 'BOOST READY'];
   assert.deepEqual(dashLines(lines, big, {'face.south': .4}), ['128 KM/H', 'BOOST READY']);
   assert.deepEqual(dashLines(lines, big, {}), lines, 'no charge, no ring: the line stays'); assert.deepEqual(dashLines(lines, big, null), lines);
-  assert.deepEqual(dashLines(['DRIFT [##--]', 'NITRO [##--]', 'BOOST [on]'], big, {'face.south': 1, 'face.west': 1}), ['DRIFT [##--]', 'NITRO [##--]', 'BOOST [on]'], 'a tyre has no ring, another word is another meter');
+  assert.deepEqual(dashLines(['DRIFT [##--]', 'NITRO [##--]', 'BOOST [on]'], big, {'face.south': 1, 'face.west': 1}), ['DRIFT [##--]', 'NITRO [##--]', 'BOOST [on]'], 'DRIFT has no meter, another word is another meter');
 });
 
 test('seven buttons can be big keys: a stick has no click on the Wheel or in Flight', () => {
@@ -114,8 +167,28 @@ test('seven buttons can be big keys: a stick has no click on the Wheel or in Fli
   for (const id of COCKPIT_BUTTONS) {assert.equal(usableCockpit({left: {button: id, label: 'HORN'}}).left[0].button, id); assert.equal(validCharge({[id]: .5}), true);}
 });
 
-test('the word on L, R or SELECT is dark on a light cap and white on a dark one', () => {
-  for (const [cap, word] of [['#ffffff', '#26222e'], ['#f0cd6a', '#26222e'], ['#d9d7d1', '#26222e'], ['#2a0e12', '#ffffff'], ['#38383e', '#ffffff']]) assert.equal(capInk(cap), word, cap);
+test('a plain cap and DRIFT fit the whole word by its ink bounds, including wide and tall scripts', t => {
+  const original = globalThis.Path2D;
+  globalThis.Path2D = class { arc() {} rect() {} };
+  t.after(() => { if (original) globalThis.Path2D = original; else delete globalThis.Path2D; });
+  const gradient = () => ({addColorStop() {}});
+  for (const [label, width, height] of [['WWWWWWWWWW', 340, 30], ['ปรับระดับ', 190, 75], ['🚀'.repeat(10), 420, 36]]) {
+    for (const look of ['plain', 'tire']) {
+      let sx, sy, printed;
+      const ctx = {
+        save() {}, restore() {}, translate() {}, scale(x, y) { sx = x; sy = y; },
+        fill() {}, clip() {}, stroke() {}, createLinearGradient: gradient, createRadialGradient: gradient,
+        measureText: () => ({width, actualBoundingBoxLeft: 3, actualBoundingBoxRight: width + 4, actualBoundingBoxAscent: height - 6, actualBoundingBoxDescent: 6}),
+        fillText(word) { printed = [word, this.fillStyle]; },
+      };
+      const key = {button: 'menu.select', look, x: 0, y: 0, r: 42, label};
+      const state = {};
+      advanceKey(state, key, false, null, 0, true);
+      paintBigKey(ctx, key, state, (id, value, rect, paint) => { if (id.includes('/cap/')) paint(ctx); });
+      assert.deepEqual(printed, [label, '#cdd0d4']);
+      assert.ok(Math.hypot(sx * (width + 7), sy * height) / 2 <= 73 * .805 + 1e-6);
+    }
+  }
 });
 
 test('round keys keep four units between them in every window, and on usual phones they are as large as before', () => {

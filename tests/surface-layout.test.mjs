@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {surfaceLayout,dashTargets,endTargets,gamepadInstruments,wheelLights,traceDash,tracePod} from '../web/surface-layout.mjs';
 
+import { practiceSurfaceLayout } from "../web/practice-layout.mjs";
 import {samplePath,inside,edgeDistance,circlePoints,rectPoints,boundedScreens,boundedInsets,screenInsets} from './layout-geometry.mjs';
 import {fitWrappedText} from '../web/surface-layout.mjs';
 import {applySurfacePatch} from '../web/surface-patch.mjs';
@@ -185,5 +186,28 @@ test('dash hit rectangles reach 44px without sharing space',()=>{
     const L=surfaceLayout(w,h,{},mode),hits=Object.values(dashTargets(L));
     for(const r of hits)assert.ok(r.w*L.scale>=44-1e-7&&r.h*L.scale>=44-1e-7);
     for(let i=0;i<hits.length;i++)for(const s of hits.slice(i+1)){const r=hits[i];assert.ok(r.x+r.w<=s.x+1e-7||s.x+s.w<=r.x+1e-7);}
+  }
+});
+
+test('Practice keeps each pedal, fits the glass between equal consoles and clears the dash keys', () => {
+  for (const [w,h,dpr] of [[568,320,2],[844,390,3],[874,402,3],[1024,768,2]]) for (const mode of ['wheel','flight']) {
+    const base = surfaceLayout(w,h,{left:44,bottom:21},mode,{cockpit:{left:[],right:[]}});
+    const keys = (mode === 'wheel' ? [0,1] : [0,1,2]).map(slot => ({slot}));
+    const l = practiceSurfaceLayout(base,dpr,keys), [a,b] = l.pods, f = l.bezel;
+    assert.equal(a.w,b.w);
+    assert.ok(a.w >= 222 && a.w <= 250 && f.x-a.x-a.w >= 7.5 && b.x-f.x-f.w >= 7.5);
+    assert.equal(Math.round(l.glass.h*l.scale*dpr),128*l.z);
+    assert.ok(mode === 'wheel' ? l.cy-l.R >= f.y+f.h+13 : l.plate.y >= f.y+f.h+7);
+    for (const [i,k] of l.big.entries()) {
+      const pod = k.slot ? b : a;
+      assert.ok(k.x-k.r >= pod.x+9 && k.x+k.r <= pod.x+pod.w-9);
+      assert.ok(k.y-k.r >= pod.y+86 && k.y+k.r <= pod.y+pod.h-9);
+      for (const other of l.big.slice(i+1)) assert.ok(Math.hypot(k.x-other.x,k.y-other.y) > k.r+other.r);
+      const pedal = mode === 'wheel' ? k.slot ? 'gas' : 'brake' : !k.slot && 'lever';
+      if (pedal) {
+        assert.deepEqual(l[pedal],base[pedal]);
+        assert.ok(k.slot ? k.x+k.r < l[pedal].x : k.x-k.r > l[pedal].x+l[pedal].w);
+      }
+    }
   }
 });

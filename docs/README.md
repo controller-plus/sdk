@@ -10,7 +10,7 @@ Start with [the guide for your engine or host](index.md). Use [search](search.md
 
 - [Node host](quickstart.md) and [hosted browser rooms](web-games.md).
 - [Input](input-api.md), [private views](private-views.md), [custom controllers](custom-controllers.md) and [feedback](feedback.md).
-- [Demo games](games.md), including [Rally Court](rally-court.md) and [Remote motion](remote.md).
+- [Demo games](games.md), including [Rally Court](rally-court.md), [Remote motion](remote.md) and [Practice](practice.md) on the phone.
 - [Connection quality and reconnects](connection-quality.md), [route setup](connections.md) and [status codes](status-codes.md).
 - [Simulated-phone tests](testing.md), [shipping](shipping.md), [engine readiness](integrations.md#engine-readiness) and [troubleshooting](troubleshooting.md#troubleshooting-for-developers).
 - [API reference](sdk-reference.md) and [wire protocol](protocol.md).

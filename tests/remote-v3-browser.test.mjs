@@ -170,10 +170,12 @@ test('F3: six sizes preserve the full status, deck clearance, large keys, both h
         for(const c of g.controls){const [x,y,w,h]=c.rect;assert.ok(w>=44&&h>=44&&c.hit&&x>=0&&y>=0&&x+w<=width+.5&&y+h<=height+.5,id+': '+c.id);}
         for(const mode of ['off','blocked','starting','live','stopped']){
           if(mode==='blocked'){
-            await p.evaluate("(()=>{DeviceOrientationEvent.requestPermission=()=>Promise.resolve('granted');DeviceMotionEvent.requestPermission=()=>Promise.resolve('denied');return true;})()");await p.tap('remote.motion');
+            await p.evaluate("(()=>{DeviceOrientationEvent.requestPermission=()=>Promise.resolve('granted');DeviceMotionEvent.requestPermission=()=>Promise.resolve('denied');return true;})()");
+            if (paired) await p.tap('remote.motion');
+            else await p.evaluate("document.getElementById('motion-button').click()");
           }
           if(mode==='starting'){
-            await p.evaluate("(()=>{DeviceMotionEvent.requestPermission=()=>Promise.resolve('granted');document.getElementById('status-motion').click();document.getElementById('motion-retry').click();return true;})()");
+            await p.evaluate(`(()=>{DeviceMotionEvent.requestPermission=()=>Promise.resolve('granted');document.getElementById('${paired?'status-motion':'motion-button'}').click();document.getElementById('motion-retry').click();return true;})()`);
           }
           if(mode==='stopped')await waitFor(async()=>(await state(p)).words[0]==='MOTION STOPPED',{timeoutMs:2000});
           if(mode==='live'&&captures){

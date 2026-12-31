@@ -22,7 +22,7 @@ This local host is for same-computer development and automated browser tests. It
 
 [Play Plane Demo](https://controller.plus/play#game=plane-demo)
 
-The phone switches to **Flight**. Tap **TAP FOR TILT** to enable motion. Tilt sideways to turn; pull the top of the phone toward you to climb, push it away to dive. The plane levels itself when you hold the phone still. Tilt all the way to one side and hold it to roll; pull all the way back and hold it to loop. The game names each loop and roll. The throttle lever sets the speed and stays where you leave it. Pull it below zero to brake; it goes back to zero when you let go.
+The phone switches to **Flight**. Tilt starts automatically where the browser allows it. On iPhone, tap the dial and allow motion. Tilt sideways to turn. Pull the top of the phone toward you to climb and push it away to dive. The plane levels itself when you hold the phone still. Tilt all the way to one side and hold it to roll; pull all the way back and hold it to loop. The game names each loop and roll. The throttle lever sets the speed and stays where you leave it. Pull it below zero to brake; it goes back to zero when you let go.
 
 The first ring waits in a bank of cloud straight ahead and is passed within about four seconds even with no input. After that a new ring always waits a few hundred metres on, following the river valley loosely. A ring you are already heading for draws the plane in; a missed ring gives way to a fresh one just ahead, and the TV says so. Each ring adds a burst of speed; a streak raises the chime.
 
@@ -42,7 +42,7 @@ With motion off, drag the attitude instrument to fly. In Gamepad mode the left s
 
 The phone LCD shows the speed and the ring count, then the tilt state, the streak and where the next ring is (RING LEFT, RING AHEAD and so on), or the moment's news (RING 3!, LOOP!, PULLING UP). The attitude instrument shows the plane's actual bank and pitch, including upside down.
 
-The TV keeps its words to one line at a time: the controller's state when it needs a hand (for example "Tap TAP FOR TILT on your phone, or drag the dial."), otherwise the next thing to try, from flying through the ring to turning, looping, rolling, boosting and fireworks. Each hint gives way after a few seconds. A small picture of the phone in the corner turns as far as the phone is tilted, with an arrow for a climb or dive, the speed lever and the keys being pressed. An arrow at the edge of the view points to the next ring when it is off screen. Ground, water and rocks still bounce and scrape the plane if it does reach them; hard hits tumble it briefly before it recovers. There is no game over.
+The TV keeps its words to one line at a time: the controller's state when it needs a hand (for example "Tap the dial to allow tilt, or drag it to fly."), otherwise the next thing to try, from flying through the ring to turning, looping, rolling, boosting and fireworks. Each hint gives way after a few seconds. A small picture of the phone in the corner turns as far as the phone is tilted, with an arrow for a climb or dive, the speed lever and the keys being pressed. An arrow at the edge of the view points to the next ring when it is off screen. Ground, water and rocks still bounce and scrape the plane if it does reach them; hard hits tumble it briefly before it recovers. There is no game over.
 
 ## Drive
 
@@ -50,11 +50,11 @@ The TV keeps its words to one line at a time: the controller's state when it nee
 
 [Play Car Demo](https://controller.plus/play#game=car-demo)
 
-![The phone in Car Demo: the brake and a large DRIFT tire on the left, the turned wheel in the middle, a large BOOST turbine with a ring of blue lights and the gas on the right](images/car-demo-wheel.webp)
+![The phone in Car Demo: the brake and DRIFT on the left, the turned wheel in the middle, and BOOST and the gas on the right](images/car-demo-wheel.webp)
 
-*The phone at the same time. The ring of lights around BOOST is the nitro tank.*
+*The line around BOOST shows how much nitro you have. It turns red when you can use it.*
 
-The phone switches to **Wheel**. Tap **TAP FOR TILT**, then tilt the phone to steer; dragging the wheel also works with motion off. Hold the phone comfortably and tap **CENTER** to make that hold straight ahead. Slide **GAS** up to drive. It stays where your thumb leaves it, so slide it down to slow. A boost pad and then a jump ramp are straight ahead, both within the first ten seconds.
+The phone switches to **Wheel**. Tilt to steer. On iPhone, tap the wheel and allow motion. With tilt off, drag the wheel. Hold the phone comfortably and tap **CENTER** to make that hold straight ahead. Slide **GAS** up to drive. It stays where your thumb leaves it, so slide it down to slow. A boost pad and then a jump ramp are straight ahead, both within the first ten seconds.
 
 | Phone key | What it does |
 | --- | --- |

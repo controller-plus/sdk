@@ -197,9 +197,12 @@ test('Car Demo: words name the keys of each mode; the LCD always fits', () => {
         if (mode === 'wheel') assert.ok(/^BOOST \[[#-]{12}\]$/.test(view.instruments.lcd[1]) && view.instruments.charge['face.south'] >= 0, 'the ring, and a line for phones without it');
         assert.equal(view.hint, car.definition.instructions[mode]);
         if (help) {seen.add(help.tv);
-          if (mode === 'keyboard') assert.doesNotMatch(help.tv, /\b(GAS|R2|START|TAP FOR TILT|CENTER)\b/);
-          if (mode === 'gamepad') assert.doesNotMatch(help.tv, /\b(GAS|Enter|TAP FOR TILT|CENTER)\b/);
-          if (mode === 'wheel' && motion.tilt === 'off' && p.connected && !p.paused && p.driven < 12) assert.match(help.tv, /TAP FOR TILT/);
+          if (mode === 'keyboard') assert.doesNotMatch(help.tv, /\b(GAS|R2|START|Tap the wheel|CENTER)\b/);
+          if (mode === 'gamepad') assert.doesNotMatch(help.tv, /\b(GAS|Enter|Tap the wheel|CENTER)\b/);
+          if (mode === 'wheel' && motion.tilt === 'needs-permission' && p.connected && !p.paused && p.driven < 12) {
+            assert.match(help.tv, /Tap the wheel/);
+            assert.equal(help.lcd, 'TAP THE WHEEL');
+          }
         }
       }
     }

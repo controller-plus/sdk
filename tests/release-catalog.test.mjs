@@ -64,6 +64,7 @@ test("the Unity package keeps its identity, dependency, links and .meta inventor
 const REQUIRED = [
   "package.json", "README.md", "CHANGELOG.md", "LICENSE.md", "SECURITY.md",
   "docs/index.md", "docs/integrations.md", "docs/agents.md", "docs/dotnet.md", "docs/unity.md",
+  "docs/practice.md", "web/practice.mjs", "web/pocket.mjs",
   "scripts/unity-smoke.mjs", "scripts/unity-webgl-smoke.mjs",
   "integrations/unity/package.json", "integrations/unity/Runtime/ControllerPlusInput.cs",
   "integrations/unity/Tests~/SmokeFixture/Assets/Editor/ControllerPlusSmokeEntry.cs",
@@ -80,12 +81,14 @@ const REQUIRED = [
   "examples/native-session/README.md", "examples/love-dots/main.lua",
 ];
 
-test("the npm archive carries every distributable file and no build output, binaries or secrets", { skip: !isCheckout, timeout: 120000 }, () => {
+test("the npm archive carries every distributable file and no build output, unintended binaries or secrets", { skip: !isCheckout, timeout: 120000 }, () => {
   const packed = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 }))[0];
   const files = packed.files.map(f => f.path);
   const set = new Set(files);
   assert.equal(packed.version, version);
   for (const file of REQUIRED) assert.ok(set.has(file), `archive is missing ${file}`);
+  // The browser loads this one runtime module on demand. No engine builds belong here.
+  assert.deepEqual(files.filter(f => f.endsWith(".wasm")), ["web/pocket.wasm"]);
   // Every tracked file under the engine packages, samples and the Unity scripts ships. The only
   // deliberate gaps are the demo-game PNGs and the root pictures, which the site serves itself, and .gitignore files, which npm never packs.
   const roots = /^(integrations\/|examples\/|scripts\/unity-|docs\/)/;
@@ -96,7 +99,7 @@ test("the npm archive carries every distributable file and no build output, bina
   const tracked = new Set(git("ls-files"));
   const untracked = files.filter(f => /^(integrations|examples|scripts|docs|tests)\//.test(f) && !tracked.has(f));
   assert.deepEqual(untracked, [], "archive files git does not track");
-  const forbidden = /(^|\/)(\.git|\.env(\..*)?|node_modules\/node_modules|obj|bin)(\/|$)|\.(dylib|so|dll|jar|nupkg|c3addon|yymps|wasm|class|pdb|pem|key|p12|jks|keystore|pyc|log)$/;
+  const forbidden = /(^|\/)(\.git|\.env(\..*)?|node_modules\/node_modules|obj|bin)(\/|$)|\.(dylib|so|dll|jar|nupkg|c3addon|yymps|class|pdb|pem|key|p12|jks|keystore|pyc|log)$/;
   const nested = files.filter(f => /^(integrations|examples|scripts|docs|tests|src|web|adapters)\//.test(f) && (forbidden.test(f) || /\/(build|dist|node_modules)\//.test(f)));
   assert.deepEqual(nested, [], "build output, binaries or secrets in the archive");
   // The runtime dependencies are bundled, as real files.

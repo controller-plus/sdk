@@ -889,7 +889,7 @@ export class ControllerHost extends EventEmitter {
 }
 
 // Mount the included browser controller without copying an application website.
-export async function serveControllerAssets(req, res, { supportEmail } = {}) {
+export async function serveControllerAssets(req, res, { supportEmail, practice } = {}) {
   if (supportEmail !== undefined && (typeof supportEmail !== "string" || supportEmail.length > 254 || !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(supportEmail))) throw new TypeError("Invalid support email address");
   const { default: fs } = await import("node:fs/promises");
   const { default: path } = await import("node:path");
@@ -938,6 +938,7 @@ export async function serveControllerAssets(req, res, { supportEmail } = {}) {
       ".svg": "image/svg+xml",
       ".ttf": "font/ttf",
       ".wav": "audio/wav",
+      ".wasm": "application/wasm",
     };
     res.writeHead(200, {
       "Content-Type": types[path.extname(real)] || "application/octet-stream",
@@ -947,6 +948,9 @@ export async function serveControllerAssets(req, res, { supportEmail } = {}) {
     let body;
     if (req.method !== "HEAD") {
       body = await fs.readFile(real);
+      if (resource === "web/controller.html" && practice === false) {
+        body = body.toString().replace("</head>", '<meta name="controller-plus-practice" content="false"></head>');
+      }
       if (resource === "web/controller.html" && supportEmail) {
         const escaped = supportEmail.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
         body = body.toString().replace("</head>", `<meta name="controller-plus-support" content="${escaped}"></head>`);

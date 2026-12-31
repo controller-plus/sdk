@@ -168,7 +168,9 @@ test('motion reports tilt, permission, samples arriving and stopping in all cont
   await fixture(t,async({driver,host,statuses})=>{
     for(const mode of ['gamepad','wheel','flight']){
       const phone=await driver.openPhone(host.credentials().joinURL,{name:'Ada',mode}),seat=await phone.ready();
-      await waitFor(()=>host.players.get(seat.playerId).motion);assert.ok(['off','needs-permission'].includes(host.players.get(seat.playerId).motion.tilt));
+      // Chrome allows the sensors by itself: Wheel and Flight tilt at once. The gamepad waits for its switch.
+      await waitFor(()=>(mode==='gamepad'?['off','needs-permission']:['on']).includes(host.players.get(seat.playerId).motion?.tilt));
+      if(mode!=='gamepad')assert.ok(!(await phone.controls()).some(c=>c.id==='tilt'));
       await phone.setSetting('tilt',true);await waitFor(()=>host.players.get(seat.playerId).motion.tilt==='on');
       await phone.orientation({beta:80,gamma:10});await waitFor(()=>host.players.get(seat.playerId).motion.receiving===true);
       await waitFor(()=>host.players.get(seat.playerId).motion.receiving===false,{timeoutMs:2000});
